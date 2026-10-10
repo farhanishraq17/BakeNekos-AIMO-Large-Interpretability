@@ -11,5 +11,3 @@ transformers==5.13.0
 
 # Local tooling, not in the evaluation runtime.
 pyarrow==25.0.0
-# klarge.py shells out to the CLI; its quota workaround targets 2.2.2's SDK bug.
-kaggle==2.2.2

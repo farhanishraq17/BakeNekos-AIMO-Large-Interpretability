@@ -9,19 +9,14 @@ same relative paths.
 | File | Used by | Why |
 | --- | --- | --- |
 | `COMPETITION.md` | `COMPETITION.md` | the long-form competition brief, shared by both tracks |
-| `datagen/perturb/answers.py` | `scripts/write_results.py` | the `\boxed{}` grader |
+| `datagen/perturb/answers.py` | `scripts/pipeline.py`, `scripts/write_results.py` | the `\boxed{}` grader |
 | `submission/e27d-familiarity/solution.py` | `submission/make_m11a.py` | the policy M11a edits and ships |
-| `datagen/tokenizer_check.py` | `submission/make_m11a.py` | shipped inside the M11a ZIP |
+| `datagen/tokenizer_check.py` | `submission/make_m11a.py`, `jobs/forward.py` | shipped inside the M11a ZIP; the tokenizer guard for every model load |
 
 Do not edit these here; they are this repository's own from now on. Changes in the small track do
 not flow here unless someone copies them over on purpose, then rebuilds with `make_m11a.py` and
 checks with `test_m11a.py`.
 
-**Referenced but not copied:** `PLAN.md` §4 Lane A reuses `datagen/perturb/transforms.py` and the
-output schema of `datagen/perturb/label.py`. Take both from commit `9ec200c` and copy them here
-when that lane starts:
-
-```bash
-git clone https://github.com/farhanishraq17/AIMO-Interpretability-Challenge---Team-BakeNekos small
-git -C small checkout 9ec200c
-```
+Nothing else is borrowed. The labelling programme (rewrite families, grading, labels) is this
+repository's own `scripts/pipeline.py`; it does not reuse the small track's `datagen/perturb/`
+toolkit, whose families (modulus, LaTeX-to-text, premise reorder) are not the official ones.

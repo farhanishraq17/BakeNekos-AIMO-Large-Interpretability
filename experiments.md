@@ -3,9 +3,9 @@
 One line per experiment, then the detail for each finished one. Numbers come from `RESULTS.md`
 (regenerate with `scripts/write_results.py`); interpretation lives in `PROGRESS.md`.
 
-Last updated: 27 September 2026. **Nothing is running on either track**
-(`scripts/klarge.py status` and the small track's `kaggle_launch.py status` both report zero
-RUNNING or QUEUED kernels).
+Last updated: 11 October 2026. **Nothing is running.** Kaggle is retired; GPU work now runs on a
+teammate's hardware from `Instructions_for_experiments/`, and comes back in
+`Response_for_experiments/`.
 
 ---
 
@@ -30,40 +30,32 @@ RUNNING or QUEUED kernels).
 | L5 | Is a label a property of the (model, problem) pair, or of the problem? | CPU, seconds | Done | **Of the problem.** All 11 problems labelled for ≥2 models agree, gpt-oss-120b included; a per-problem oracle scores 0.986 against 0.732 for always-robust (LF-12) |
 | L6 | Does `reasoning_effort` change the label? | CPU | Done | Almost never: 2 flips in 22 comparisons, both at `low`; high vs medium agree 10/10 (LF-13) |
 
-### Planned: the M programme (`PLAN.md` §4)
+### Planned: the M programme (`PLAN.md` §4), as instructions
 
-| ID | Question | Compute | Status | Gate |
-| --- | --- | --- | --- | --- |
-| M0 | vLLM on real GPUs, 32–65k context, gpt-oss-120b directly | GPU | **Next** | G-M0 |
-| M1 | Generate the five official perturbation families with verified answer preservation | GPU + 30 min of human reading | Planned | G-M1 |
-| M2 | Label ~500 pooled olympiad problems under the official rule, 7 (model, effort) cells | ~250–400 GPU-h | Planned | — |
-| M3 | **Do our labels agree with the 71 official ones?** | GPU | Planned | **G-M3**, pre-registered |
-| M4 | Problem-level predictor at n≈500 | CPU | Planned | G-M4 |
-| M5 | Is conditioning on effort worth anything? | CPU | Planned | — |
-| M6 | White-box on gpt-oss-120b: layer probes and **MoE router statistics** | GPU | Planned | G-M6 |
-| M7 | Perturbation sensitivity of internals, with labels this time | GPU | Planned | G-M7 |
-| M8 | Sparse (SAE) features on the prompt representation | GPU | Planned | G-M8 |
-| M9 | Does a signal fitted on 4B predict for 120B? | GPU | Planned | G-M9 |
-| M10 | Test-time budget audit on one 96 GB card | GPU | Planned | G-M10 |
-| M11a | Constants ZIP: small-track policy + `True` for gpt-oss-120b | CPU | **Built 27 Sep, awaiting upload** | G-L3 passed (LF-16) |
-| M11b | The problem-level model as a ZIP | CPU | After G-M4 | G-L3, G-M10 |
-| M12 | Technical report | — | 15 Nov | — |
+| ID | Question | Runs as | Volume | Status | Gate |
+| --- | --- | --- | --- | --- | --- |
+| M0 | Do the models answer usably at the chosen settings? | Instruction 1 | 520 completions | **Ready, not started** | G-M0 |
+| M2 base | Base accuracy: 672 problems × 7 cells × 8 samples | Instruction 2 | 37,632 completions | Ready | — |
+| M1 | Rewrites in the five official families, panel-verified | Instruction 3 | 21,504 + ≤ 161,280 completions | Ready | G-M1 |
+| M2 variants | Variant-phase sampling and labels | Instruction 4 | ≤ 376,320 completions | Ready | — |
+| M3 | **Do our labels agree with the official ones?** | team, on response 4 | CPU | Protocol amended 11 Oct | **G-M3** |
+| M4, M5 | Problem-level predictor; is effort worth conditioning on? | team, on responses 4, 5 | CPU | After 4, 5 | G-M4 |
+| M6, M7 | gpt-oss internals and router; drift under typos | Instruction 5 + team | forward passes | Ready | G-M6, G-M7 |
+| M10 | Test-time budget on one evaluation card | Instruction 6 | small | Ready | G-M10 |
+| M11a | Constants ZIP: small-track policy + `True` for gpt-oss-120b | CPU | — | **Built 27 Sep, awaiting upload** | G-L3 passed (LF-16) |
+| M11b | The problem-level predictor as a ZIP, tested by Instruction 7 | team + Instruction 7 | — | After G-M3, G-M4 | G-L3, G-M10 |
+| M12 | Technical report | — | — | 15 Nov | — |
+| M8, M9 | Sparse features; cross-scale transfer | — | — | **Deferred** (cannot change the submission before 1 Nov) | — |
 
 ---
 
 ## 2. Running now
 
-**Nothing, on either track.** Checked 27 September: every one of the 18 launched kernels reports
-`COMPLETE`, and all 12 panel outputs are downloaded.
+**Nothing.** Instructions 1–6 are written and ready; Instruction 1 goes to the teammate first.
 
-**No Main-Track submission exists yet**, so there is no leaderboard reading for this track. The
-small track's board, for reference, tops out at `e27k` = 12/14 = 0.86.
-
-**M11a is built and waiting to be uploaded**:
-`dist/solution-m11a-constant-gptoss-main.zip`, rebuildable with
-`python submission/make_m11a.py` (no GPU). It passed the contract check through the Codabench
-ingestion and scoring programs at coverage 1.0 and 0 invalid predictions (LF-16). The upload is
-the user's to make, and its accuracy will also tell us how many cases the Main-Track task has.
+**No Main-Track submission exists yet.** M11a is built and waiting to be uploaded:
+`dist/solution-m11a-constant-gptoss-main.zip`, rebuildable with `python submission/make_m11a.py`
+(no GPU). Its accuracy will also tell us how many cases the Main-Track task has.
 
 ---
 

@@ -4,19 +4,19 @@ Narrative log of what was built and measured. Findings are numbered **LF-n**, se
 the small track's `PROGRESS.md`. Every number comes from a script in this folder; the tables
 behind them are in `RESULTS.md` (regenerate with `scripts/write_results.py`).
 
-## 1. What exists (27 Sep 2026)
+## 1. What exists (11 Oct 2026)
 
 | Piece | What it does |
 | --- | --- |
-| `scripts/download_data.py` | Mirrors every public `aimo-interp` HF dataset at a pinned revision into `data/hf/`; records failures (`problems-public` still answers 401) in `data/MANIFEST.json` |
-| `scripts/build_items.py` | Builds the panel list `data/panel/items.jsonl`: 36 `train-main-v2` originals + 10 reference originals (k=4) and 453 official variant texts (k=1); official per-variant outcomes go to `official_variants.jsonl` (821 rows) |
-| `scripts/klarge.py` | Main-Track Kaggle launcher: H100/T4 shapes, model and kernel mounts, payload embedding, per-account tokens, quota check (works around the CLI 2.2.2 `kaggle quota` crash), `runs/launches.json` log |
-| `jobs/probe.py` | L0 hardware probe |
-| `jobs/ollama_panel.py` | L1 panel: Ollama on T4x2, append-per-completion `records-<payload sha>.jsonl`, sample-major order so a timeout leaves full coverage at lower k, resumes from keys earlier sessions finished |
-| `scripts/write_results.py` | Regenerates `RESULTS.md`, including the coverage table LF-11 needed |
+| `scripts/pipeline.py` | The labelling programme on CPU: pinned inputs (672 problems, typos rewrites, generator exemplars), every request file the GPU side runs, grading, panel keys, candidate checks and acceptance, variant-phase requests, labels. `scripts/test_pipeline.py` checks it end to end |
+| `jobs/forward.py` | Forward-pass features (familiarity, hidden states, gpt-oss router statistics) and the evaluation-container budget audit, loading models exactly as a submission does |
+| `Instructions_for_experiments/` | What the teammate's GPUs run (Instructions 1–6); answers land in `Response_for_experiments/` |
+| `scripts/download_data.py`, `scripts/build_items.py`, `scripts/write_results.py` | The `aimo-interp` mirror, the L1 panel item list, and `RESULTS.md` |
+| `submission/make_m11a.py`, `submission/test_m11a.py` | The first Main-Track ZIP and its CPU test |
 
-The small-track launcher (`datagen/kaggle_launch.py`) was not reused: it hard-codes T4x2, the
-transformers pins and the small-track bundle, and has no model or competition mounts.
+The Kaggle-era launcher and jobs (`scripts/klarge.py`, `jobs/ollama_panel.py`, `jobs/probe.py`)
+were removed on 11 Oct when Kaggle was retired; they are in git history, and the L0/L1 runs they
+produced stay in `runs/` and `RESULTS.md`.
 
 ## 2. Findings
 
@@ -260,33 +260,22 @@ reading at all. The fallback only fires on an exception, so this changes nothing
 fails to load - but if a Main-Track submission ever ships constants as its primary path, the
 official labels are the better evidence for this track.
 
-## 3. Fleet state (25 Sep, ~15:10 UTC; quota resets 26 Sep 00:00 UTC)
+**LF-17. Only 16 of the 36 official problems have a published answer, and the official set is
+mostly recent AIME.** `scripts/pipeline.py inputs` matches each `train-main-v2` problem against
+pinned MathArena and pool sources: 14 match an AIME 2025 or AIME 2026 problem exactly, and 2 more
+differ only in wording (`$5$` / "five"; "the terms at position $10$" / "the $10$th terms"), so
+their published answer holds. The other 20 change a constant, a sign or the asked quantity (one
+asks for $N$ where AIME asked for $N \bmod 1000$), or come from no public source; their answer is
+unknown. Two consequences, both now in the M3 protocol (Amendment 1): G-M3 is scored on the 16
+published-key problems only, and the 20 get a consensus key from the three-model verification
+panel, reported but not gated. The 10 AIME 2026 problems of the official set also leave the pool
+(20 of AIME 2026's 30 stay), and 2 pool problems are flagged as near-duplicates of a calibration
+problem (`template_overlaps_calibration`), to be dropped whenever the official rows are the test.
 
-GPU hours used of 30, from `klarge.py accounts`:
-
-| Account | Used | Note |
-| --- | --- | --- |
-| MUBAMAN | 0.0 | new; still no GPU at 15:27 and 19:47 UTC despite reported verification (LF-5, LF-8) |
-| Eshad | 0.0 | slots held by small-track kernels |
-| Nasif | 0.2 | |
-| RSD | 10.8 | new to this track; same account as MEDIUM on the teammate's machine |
-| Labib | 13.0 | new to this track; same account as CHOTON on the teammate's machine |
-| ISHRAQ | 16.1 | L0 probe s0 still holding a slot |
-| Mashrafi | 17.5 | |
-| Samin | 19.8 | |
-| DIDHITI, TASHIN, SALAM | 30+ | exhausted until the reset |
-
-## 4. Open items (superseded by `PLAN.md` §4; kept for the record)
-
-- After the first-launch jobs end (~23:45 UTC), download them and push continuation sessions
-  (11 h each) for every job that did not finish (LF-6). Scheduled task
-  `aimo-large-l1-continuations` does this at 00:30 UTC on 26 Sep. Accounts running five
-  `kagri-mk2-*` kernels will refuse pushes until those finish (LF-8).
-- Helpers (LF-8) run until ~07:00-07:45 UTC on 26 Sep; download them with `klarge.py output <job>-b`.
-- Two Ollama servers per kernel, one per GPU, would roughly double throughput for models that fit
-  one T4 (qwen3-4b, DeepSeek-8B). Not built; add if continuation time runs short.
-- Reference answers, needed to grade L1 (L1-a): the 10 AIMO-2025 reference problems have none in
-  the repo; the E24a key covers only 14 of the 36 `train-main-v2` problems, and it is model-derived (LF-9).
-- Confirm Ollama's `deepseek-r1:8b` digest is DeepSeek-R1-0528-Qwen3-8B before comparing it with
-  the official `qwen3-8b:low` rows.
-- AIMO3 rules acceptance on one account, if the team wants to test L4.
+**LF-18. Half of the official reference problems are official training problems.** 5 of the 10
+problems in `aimo-interp-challenge-sample-full`, whose rewrites the organizers publish, are also
+`train-main-v2` problems. Showing the rewrite generator an official rewrite of a problem we then
+label would leak the very quantity M3 measures, so the generator's style exemplars come only from
+the other 5 (`pipeline.py inputs` prints the count). The same overlap means the reference table's
+per-variant outcomes exist for 5 of our calibration problems; they use the older
+`absolute_accuracy_decay` rule and stay out of every label comparison.

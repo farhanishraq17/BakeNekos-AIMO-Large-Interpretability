@@ -1,7 +1,8 @@
 # M3: do our own labels reproduce the organizers' labels?
 
-Status: **pre-registered 27 September 2026, not yet run.** Nothing in §"Frozen decision" may be
-changed after the first comparison between one of our labels and one official label.
+Status: **pre-registered 27 September 2026, amended 11 October 2026 (Amendment 1, below), not yet
+run.** Nothing in §"Frozen decision" may be changed after the first comparison between one of our
+labels and one official label. The run is Instructions 1–4 in `Instructions_for_experiments/`.
 
 ## Motivation
 
@@ -90,18 +91,50 @@ organizers labelled (and the reverse).
 - Variant acceptance under M1 uses a re-solving panel whose members are **not** the model being
   labelled, so a model cannot certify its own perturbations.
 
+## Amendment 1 (11 October 2026, before any sample was drawn)
+
+Written when the programme moved to `Instructions_for_experiments/`. No sample of ours exists yet,
+so nothing here was chosen with knowledge of a result. The frozen decision (cut-point grid,
+leave-one-template-out kappa, the three gate conditions) is unchanged.
+
+1. **Which rows the gate scores.** `scripts/pipeline.py inputs` matches the 36 problems against the
+   pinned published sources: **14 match a MathArena AIME 2025 or AIME 2026 problem exactly, and 2
+   differ in wording only** (`$5$` / "five"; "the terms at position $10$" / "the $10$th terms"), so
+   **16 problems have a published answer**. The other 20 change a constant, a sign or the question,
+   and have none. G-M3 is computed on the labelled rows of the 16 only. The 20 get a **consensus
+   key** (all three verification-panel models give the same strict-majority answer over 4 samples)
+   and their rows are reported separately, **not gated**: a key from models is not ground truth.
+2. **Eligibility.** The gated rule stays base accuracy = 1.0. But it was already known
+   (`COMPETITION.md` §6, before this protocol) that official `max_drop` goes as low as −0.09, which
+   is impossible unless the organizers label some pairs with base accuracy below 1. So the variant
+   phase runs for every pair solved at least once (base ≥ 1/8), and the M3 report also gives kappa
+   under base ≥ 0.5 and base > 0, **not gated**.
+3. **Families present.** `max_drop` is the maximum over the families that have at least one
+   selected variant. A row is labelled only when **at least 3 of the 5 families** are present;
+   others are reported as unlabelled.
+4. **Variants.** M1 as built in `scripts/pipeline.py`: 5 candidates per family per problem from the
+   generator, mechanical checks (numbers kept, no answer leak, no `\boxed`, length), then the
+   3-model panel at 4 samples each; a candidate is accepted when every panel model's strict-majority
+   answer equals the problem's answer; the first 4 accepted per family are kept. `typos` are
+   mechanical (4 per problem) and answer-preserving by construction.
+5. **Style exemplars.** The generator sees two official variant texts per family as style
+   examples, taken only from the reference problems that are **not** in our problem set: 5 of the
+   10 reference problems are also `train-main-v2` problems (`pipeline.py inputs` prints the count),
+   and an official rewrite of a problem we label would leak the quantity under test.
+
 ## Recorded before the run
 
-Fill these in before the first sample, and do not edit afterwards:
+Fill these in before the first sample, and do not edit afterwards (the remaining fields come from
+`Response_for_experiments/response_1.md`):
 
 | Field | Value |
 | --- | --- |
 | Hardware | _to record_ |
 | Inference engine and version | _to record_ |
-| Checkpoint revisions (5 models) | _to record_ |
+| Checkpoint revisions (5 models) | Qwen/Qwen3.5-4B `851bf6e`, Skywork/Skywork-OR1-Math-7B `fcef970`, allenai/Olmo-3-7B-Think `d97e442`, deepseek-ai/DeepSeek-R1-0528-Qwen3-8B `6e8885a`, openai/gpt-oss-120b `b5c939d` (full shas in `scripts/pipeline.py`) |
 | gpt-oss-120b precision (MXFP4 or bf16) | _to record_ |
-| Generator model and revision (M1) | _to record_ |
-| Verification panel (3 models) | _to record_ |
-| Sampling seeds | _to record_ |
-| Date frozen | 27 September 2026 |
+| Generator model and revision (M1) | moonshotai/Kimi-K2-Instruct-0905 `ac6c49f` |
+| Verification panel (3 models) | Qwen/Qwen3.5-397B-A17B-FP8 `ea5b4f8`, deepseek-ai/DeepSeek-R1-0528 `4236a6a`, zai-org/GLM-5.1-FP8 `f396cf8` |
+| Sampling seeds | each request's `sample` index (0–7 base, 0–3 variants), carried in the request files |
+| Date frozen | 27 September 2026; amended 11 October 2026 |
 | Date run | _to record_ |

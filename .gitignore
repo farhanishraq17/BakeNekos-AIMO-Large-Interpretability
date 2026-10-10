@@ -13,7 +13,6 @@ __pycache__/
 # because the rules require the implementation to be open-sourced.
 data/
 runs/
-kaggle_runs/
 
 # Local tooling
 .claude/
