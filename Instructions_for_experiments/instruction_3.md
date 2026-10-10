@@ -37,7 +37,8 @@ when all three panel models agree on it.
 Change no prompt, seed, parameter or request file; never look at the official labels; record
 rather than repair; commit no secrets and no `data/`; if something looks wrong, stop that part and
 report it with evidence. In particular: **never edit, filter or regenerate a candidate by hand**,
-and never feed the generator anything except the requests as built.
+and never feed the generator anything except the requests as built. Save any model weights you
+produce locally in `model_weights/` (no GitHub upload). GPU usage is yours.
 
 ## 3. Models and settings
 
@@ -53,7 +54,7 @@ and never feed the generator anything except the requests as built.
 for the panel). No chat-template arguments: each panel model thinks by its template's default.
 Released precision only (FP8 for all three panel models).
 
-**Runner contract** (full text: Instruction 1 §6): file order; prompt token ids from the pinned
+**Runner contract** (full text: Instruction 1 §6): calibration → recent → pool priority; prompt token ids from the pinned
 chat template with `add_generation_prompt=True` and `return_dict=False`; the request's `messages`
 untouched (generator requests carry their own system message: keep it); one completion per request
 with the request's `seed`; append to `data/records/<phase>/<model_key>.jsonl` every request field
@@ -63,7 +64,7 @@ once at the end.
 
 ## 4. Steps
 
-### Step A — panel on the originals, and the generator (independent; run both at once if you can)
+### Step A — panel on the originals, and the generator (independent of each other)
 
 ```bash
 <your runner> data/requests/panel_originals.jsonl    # 8,064: 672 problems x 3 panel models x 4 samples

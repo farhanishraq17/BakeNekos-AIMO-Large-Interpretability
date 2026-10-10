@@ -38,7 +38,8 @@ competition's own runtime.
 
 Do not edit `jobs/forward.py`, the inputs or the prompt; never look at the official labels; commit
 no secrets and no `data/`; if something fails, report it with the full error rather than working
-around it silently.
+around it silently; save any model weights you produce locally in `model_weights/` (no GitHub
+upload).
 
 ## 3. Environment
 

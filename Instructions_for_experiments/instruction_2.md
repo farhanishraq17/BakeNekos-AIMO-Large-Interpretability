@@ -25,7 +25,8 @@ once, because a model that never solves a problem has no accuracy left to lose.
 
 Change no prompt, seed, parameter or request file; never look at the official labels
 (`is_robust`, `max_drop` in `aimo-interp/train-main-v2`); record rather than repair; commit no
-secrets and no `data/`; if something looks wrong, stop that part and report it with evidence.
+secrets and no `data/`; if something looks wrong, stop that part and report it with evidence; save
+any model weights you produce locally in `model_weights/` (no GitHub upload). GPU usage is yours.
 
 ## 3. What to run
 
@@ -48,7 +49,7 @@ python scripts/pipeline.py inputs               # only if data/ is missing on th
   | `gptoss-120b-medium` | same | `reasoning_effort="medium"` | 1.0 / 1.0 / off / 0 |
   | `gptoss-120b-high` | same | `reasoning_effort="high"` | 1.0 / 1.0 / off / 0 |
 
-- **Runner contract** (full text: Instruction 1 §6): file order; prompt token ids from the
+- **Runner contract** (full text: Instruction 1 §6): calibration → recent → pool priority; prompt token ids from the
   pinned chat template with `add_generation_prompt=True`; one completion per request with the
   request's `seed`; append to `data/records/base/<model_key>.jsonl` every request field except
   `messages`, plus `text` (special tokens kept), `finish_reason`, `prompt_tokens`,

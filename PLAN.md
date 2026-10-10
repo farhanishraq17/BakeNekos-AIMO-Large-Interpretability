@@ -79,7 +79,7 @@ Ten lines of state, for whoever picks this up.
 | Side | Does | Never does |
 | --- | --- | --- |
 | **Team** (this repo, CPU) | **Proposes the math models that need to run** and every experiment; writes the instructions and the scripts they run; reads responses; computes G-M3, trains and evaluates predictors, builds and uploads ZIPs; writes the report (Small track only for now) | Anything that needs a GPU; deciding how GPUs are used |
-| **GPU side** (a friend on the team, own agent) | Receives the instruction files, forwarded unchanged, and runs them on very high-end GPUs: models on request files, `jobs/forward.py` in the competition image. Decides everything about GPU usage. Returns `Response_for_experiments/response_<n>.md` + small files, commits any trained weights to `model_weights/`, keeps raw records on their own machine | Choose models, prompts, seeds, parameters, thresholds; look at official labels |
+| **GPU side** (a friend on the team, own agent) | Receives the instruction files, forwarded unchanged, and runs them on very high-end GPUs: models on request files, `jobs/forward.py` in the competition image. Decides everything about GPU usage. Returns `Response_for_experiments/response_<n>.md` + small files; saves any trained weights locally in `model_weights/` and keeps raw records on their own machine (neither is uploaded) | Choose models, prompts, seeds, parameters, thresholds; look at official labels |
 
 The instructions specify everything except how GPUs are used. **Compute is not our headache, and
 neither is how experiments are spread over the GPUs**: the friend's hardware is very high-end and
@@ -92,7 +92,8 @@ not used; its era is history (LF-3 to LF-11, `RESULTS.md` L0/L1).
 As each response lands, its values go into `RESULTS.md` and it is recorded in `experiments.md`.
 When a batch closes, `PLAN.md` and `PROGRESS.md` are updated and the GitHub repository is pushed
 (`CLAUDE.md`, "The experiment loop"). `RESULTS.md` is where results are saved; fine-tuned weights
-go to `model_weights/` on GitHub (`CLAUDE.md`, "Saving results").
+are saved locally by the friend in `model_weights/`, with no GitHub upload (`CLAUDE.md`, "Saving
+results").
 
 | Batch | Instructions | Closes when | What it decides |
 | --- | --- | --- | --- |
@@ -306,7 +307,7 @@ calibration labels or the budget audit.
 1. **Upload M11a to the Main-Track task** (no `small.txt`) and record the task id and the score;
    the score's denominator is the case count.
 2. **Forward Instruction 1 to the friend**, and give them write access to the repository, so
-   responses and weights (through Git LFS) push straight to GitHub.
+   responses push straight to GitHub.
 3. **Read the 50 variants** in `Response_for_experiments/response_3/human_check.md` (G-M1). Half an
    hour; the only human-verified link in the label chain.
 4. **Ask the organizers:** may a solution load a cached model other than the `model_id` it was
@@ -333,8 +334,8 @@ calibration labels or the budget audit.
   official rows are the test set.
 - **Official variant texts are calibration and style only**, and never from a problem we label.
 - **A result that is not in `RESULTS.md` is not saved.** Every experiment's values go there,
-  through `write_results.py`, from the committed response files. Fine-tuned weights go to
-  `model_weights/` through Git LFS. Raw records stay on the friend's machine, listed by sha256
+  through `write_results.py`, from the committed response files. Fine-tuned weights and raw
+  records stay on the friend's machine (`model_weights/`, `data/`), listed by sha256
   (`CLAUDE.md`, "Saving results").
 - **Never commit `Secrets.env`, `*.env` or `data/`.** Before every commit,
   `git grep --cached -nE "KGAT_[0-9A-Za-z]{20,}|hf_[A-Za-z0-9]{25,}"` must print nothing.

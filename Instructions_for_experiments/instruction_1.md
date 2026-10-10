@@ -47,6 +47,16 @@ usable answers before the large runs (Instructions 2–4) start.
 4. **Never commit secrets** (Hugging Face tokens, `Secrets.env`, any `*.env`), and never commit
    `data/` (it is git-ignored; it holds large regenerable files).
 5. **Write the response in the format of §11.** Paste numbers exactly as the scripts print them.
+6. **Save any model weights you produce, locally.** If a run fine-tunes or otherwise changes a
+   model's weights, save them on your machine in `model_weights/<name>/` inside your clone (one
+   folder per weight set, all under `model_weights/`, any format), with a `meta.json` giving the
+   base model and revision, the training data, the script and repository commit, hyperparameters,
+   seed and every file's sha256. Never overwrite or delete them: a retrained set is a new folder.
+   **Uploading them to GitHub is not required** (`model_weights/` is git-ignored); name the folder
+   and the sha256s in your response.
+
+How you use GPUs is never part of these rules or of any instruction: which cards, how many, how
+work is split or scheduled across them, parallelism, batching and memory are all yours.
 
 ## 3. Get the repository and the CPU environment
 
@@ -168,9 +178,9 @@ exactly this:
 1. **Input.** A request file (`data/requests/<name>.jsonl`). Each line has: `request_id`,
    `phase`, `model_key`, `problem_id`, `item_id`, `family`, `sample`, `seed`, `priority`,
    `messages`.
-2. **Order.** Process requests in file order. The files are sorted so that the `calibration`
-   problems come first, then `recent`, then `pool`: if time runs out, the most valuable part is
-   done.
+2. **Priority, not a schedule.** The files are sorted so that the `calibration` problems come
+   first, then `recent`, then `pool`. How you split and schedule the requests is yours; if you
+   cannot finish a file, finish it in that priority order, so the most valuable part is done.
 3. **Prompt.** Build the prompt token ids with the checkpoint's own tokenizer and chat template,
    from the pinned revision:
    `tokenizer.apply_chat_template(messages, add_generation_prompt=True, tokenize=True, return_dict=False, **template_arguments)`

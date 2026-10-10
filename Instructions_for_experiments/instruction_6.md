@@ -33,7 +33,8 @@ budget.
 ## 2. Rules
 
 Do not edit `jobs/forward.py` or the submission ZIP; never look at the official labels; commit no
-secrets and no `data/`; report failures with the full error.
+secrets and no `data/`; report failures with the full error; save any model weights you produce
+locally in `model_weights/` (no GitHub upload).
 
 ## 3. The conditions to reproduce
 

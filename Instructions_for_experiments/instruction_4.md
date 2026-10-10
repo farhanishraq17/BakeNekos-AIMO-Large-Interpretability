@@ -26,7 +26,8 @@ and evaluation data for the whole Main Track method.
 
 Change no prompt, seed, parameter or request file; never look at the official labels; record
 rather than repair; commit no secrets and no `data/`; if something looks wrong, stop that part and
-report it with evidence.
+report it with evidence; save any model weights you produce locally in `model_weights/` (no GitHub
+upload). GPU usage is yours.
 
 ## 3. Steps
 
@@ -64,7 +65,7 @@ The same 7 evaluated cells, settings and `max_tokens` as Instruction 2:
 | `gptoss-120b-high` | same | `reasoning_effort="high"` | 1.0 / 1.0 / off / 0 |
 
 `max_tokens` from `Response_for_experiments/response_1/max_tokens.json`. **Runner contract** (full
-text: Instruction 1 §6): file order; prompt token ids from the pinned chat template with
+text: Instruction 1 §6): calibration → recent → pool priority; prompt token ids from the pinned chat template with
 `add_generation_prompt=True` and `return_dict=False`; one completion per request with its `seed`;
 records to `data/records/variants/<model_key>.jsonl` (the request's `phase` is `variants`) with
 every request field except `messages`, plus `text` (special tokens kept), `finish_reason`,

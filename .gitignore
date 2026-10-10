@@ -13,6 +13,8 @@ __pycache__/
 # because the rules require the implementation to be open-sourced.
 data/
 runs/
+# Fine-tuned weights: saved locally by whoever trains them, never uploaded.
+model_weights/
 
 # Local tooling
 .claude/

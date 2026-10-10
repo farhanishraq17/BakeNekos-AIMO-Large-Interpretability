@@ -24,15 +24,18 @@ every later instruction reuses.
     └── 6
 ```
 
-After 1, run 2, 3, 5 and 6 at the same time; 4 starts as soon as 2 and 3 have finished the
+2, 3, 5 and 6 need only Instruction 1. 4 needs 2 and 3, and can start once both have finished the
 calibration problems (every request file is ordered calibration → recent → pool, and the pipeline
-is incremental). Instruction 7, testing the team's final ZIP in the evaluation container, will be
-written once the team has built it from the responses to 4 and 5.
+is incremental). When and how each one runs, and on which GPUs, is the runner's decision.
+Instruction 7, testing the team's final ZIP in the evaluation container, will be written once the
+team has built it from the responses to 4 and 5.
 
 **Deadline.** Competition submissions close **1 Nov 2026, 12:55 UTC**. The team needs the
 calibration labels of Instruction 4 by **22 Oct** and everything else by **25 Oct** to build,
 test and upload the final submission.
 
-Every instruction shares five rules (Instruction 1 §2): change no prompt, seed, parameter or
+Every instruction shares six rules (Instruction 1 §2): change no prompt, seed, parameter or
 request file; never look at the official labels; record rather than repair; commit no secrets and
-no `data/`; report anything that looks wrong instead of working around it.
+no `data/`; report anything that looks wrong instead of working around it; save any model weights
+you produce locally in `model_weights/<name>/` (GitHub upload not required). How GPUs are used is
+never specified.
