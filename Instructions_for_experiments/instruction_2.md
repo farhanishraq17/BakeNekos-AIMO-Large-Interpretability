@@ -91,7 +91,8 @@ grades the calibration problems too. Report both versions if you have both.
 4. **Throughput.** Generated tokens and wall-clock hours per cell, if you measured them.
 5. **Deviations.** "None" if none.
 6. **Observations.** Anything odd.
-7. **Files.** Each file below with its sha256, raw files included.
+7. **Files.** Each file below with its sha256, and the sha256 of every raw record file (kept on
+   your machine).
 
 Files in `Response_for_experiments/response_2/`:
 
@@ -101,6 +102,6 @@ Files in `Response_for_experiments/response_2/`:
 | `base_summary.graded.parquet` | the same command; one row per completion, answers and correctness, no text |
 | `code/` | only if the runner changed since Instruction 1 (it should not have) |
 
-Raw records (`data/records/base/`): gzip into `Response_for_experiments/response_2/raw/base/` and
-commit them through Git LFS, as in Instruction 1 §10. Commit the response files (never `data/`
-itself) and push, or open a pull request.
+Raw records (`data/records/base/`): keep them on your machine and list each file's sha256, as in
+Instruction 1 §10; they are not committed. Commit the response files (never `data/`) and push, or
+open a pull request.

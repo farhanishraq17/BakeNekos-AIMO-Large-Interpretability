@@ -149,7 +149,8 @@ Instruction 4 can start on them.
 7. **Deviations.** "None" if none.
 8. **Observations.** For example: generator refusals, a family whose candidates fail one check
    repeatedly, panel models that often disagree.
-9. **Files.** Each file below with its sha256, raw files included.
+9. **Files.** Each file below with its sha256, and the sha256 of every raw record file (kept on
+   your machine).
 
 Files in `Response_for_experiments/response_3/`:
 
@@ -163,7 +164,6 @@ Files in `Response_for_experiments/response_3/`:
 | `graded_panel_originals.parquet`, `graded_panel_variants.parquet` | Steps B and D (no text) |
 | `generation_summary.csv`, `panel_summary.csv` | `pipeline.py summary --out` on the step A and step C records |
 
-Raw records (`data/records/panel_originals/`, `generation/`, `panel_variants/`): gzip into
-`Response_for_experiments/response_3/raw/<phase>/` and commit them through Git LFS, as in
-Instruction 1 §10. Commit the response files (never `data/` itself) and push, or open a pull
-request.
+Raw records (`data/records/panel_originals/`, `generation/`, `panel_variants/`): keep them on your
+machine and list each file's sha256, as in Instruction 1 §10; they are not committed. Commit the
+response files (never `data/`) and push, or open a pull request.
