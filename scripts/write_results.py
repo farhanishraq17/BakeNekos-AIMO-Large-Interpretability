@@ -6,7 +6,7 @@ label inventory, the official reference-problem table, the panel item list, the 
 probes, and the health of every downloaded L1 panel run (completions, truncation, boxed answers).
 Nothing is graded here: the public tables carry no reference answers.
 
-Run: python scripts/write_results.py   (with the small track's venv; see CLAUDE.md)
+Run: python scripts/write_results.py   (with .venv; see CLAUDE.md)
 """
 
 from __future__ import annotations

@@ -205,7 +205,8 @@ Their five surface families are reproducible without it, and the 453 official va
    a wrong one corrupts a label.
 3. **A human reads 50 accepted variants** (10 per family) and marks each answer-preserving or not.
 
-Reuse: `datagen/perturb/transforms.py` in the small track has the mechanical machinery and the
+Reuse: `datagen/perturb/transforms.py` in the small-track repository (pinned in
+`vendor/README.md`; copy it into `vendor/small_track/` before use) has the mechanical machinery and the
 `Variant` type, but only three non-official families — the official five are new work. Keep its
 `compliance` tag: the report must be able to state exactly which families a label came from.
 
@@ -247,7 +248,8 @@ tokens measured), so run `low` first — it is the cell with the fewest official
 most to gain.
 
 **Output:** `data/labels/perturbation_rows.parquet` and `instances.parquet`, in the same schema as
-the small track's `label.py` writes, so its training code reads them with no new code paths.
+the small track's `datagen/perturb/label.py` writes (same pin), so training code written for that
+schema reads them with no new code paths.
 
 **The compliance line.** Labels derived from **official variant texts** (the 453 in the reference
 table) are **calibration only, never training data**. Labels derived from **our own variants of

@@ -1,0 +1,15 @@
+# The competition runtime's pins (getting-started's Dockerfile.competition), so a ZIP built and
+# tested here loads the same way on Codabench. torch is version-pinned, not build-pinned: on a
+# laptop pip installs the CPU wheel, the evaluation image ships CUDA.
+accelerate==1.13.0
+huggingface-hub==1.22.0
+pandas==3.0.3
+safetensors==0.8.0
+tokenizers==0.22.2
+torch==2.12.1
+transformers==5.13.0
+
+# Local tooling, not in the evaluation runtime.
+pyarrow==25.0.0
+# klarge.py shells out to the CLI; its quota workaround targets 2.2.2's SDK bug.
+kaggle==2.2.2

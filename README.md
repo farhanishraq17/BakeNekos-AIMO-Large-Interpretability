@@ -46,18 +46,21 @@ scripts/      download_data, build_items, klarge (Kaggle launcher), write_result
 jobs/         one script per Kaggle job shape, embedded into a kernel by klarge.py
 submission/   make_m11a.py builds the ZIP in dist/; test_m11a.py checks it on CPU
 dist/         built submission ZIPs
-vendor/       frozen copies of the small-track files this repo imports (see vendor/README.md)
+vendor/       frozen copies of the shared brief and the small-track files this repo imports
 ```
 
 `data/`, `runs/`, `kaggle_runs/` and `Secrets.env` are local and git-ignored.
 
 ## Running
 
-The scripts use the small track's pinned virtual environment (Python with pandas, transformers
-and the Hugging Face hub; see `CLAUDE.md`). Every script resolves its own paths, so run it from
-anywhere.
+`requirements.txt` pins the competition runtime (plus pyarrow and the Kaggle CLI). Every script
+resolves its own paths, so run it from anywhere.
 
 ```bash
+python -m venv .venv
+source .venv/Scripts/activate    # Git Bash on Windows; Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+
 python scripts/download_data.py      # mirror the public aimo-interp datasets into data/hf/
 python scripts/build_items.py        # build the panel item list into data/panel/
 python scripts/write_results.py      # regenerate RESULTS.md

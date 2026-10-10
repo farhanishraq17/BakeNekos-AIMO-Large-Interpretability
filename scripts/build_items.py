@@ -14,7 +14,7 @@ Originals get k=4 samples; each official variant gets k=1, as in the organisers'
 (10 variants x 1 prediction per family). Originals sort first so a slow model covers them before
 any variant. The official per-variant outcomes go to data/panel/official_variants.jsonl for scoring.
 
-Run: python scripts/build_items.py   (with the small track's venv; see CLAUDE.md)
+Run: python scripts/build_items.py   (with .venv; see CLAUDE.md)
 """
 
 from __future__ import annotations
