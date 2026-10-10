@@ -3,8 +3,9 @@
 **This folder's entry:** the **Main Track** (no model-size cap, five evaluated models including
 `openai/gpt-oss-120b`).
 
-The small track's `../AIMO - Interpretability - Small Models track/COMPETITION.md` is the long-form
-brief: official links, organizer contacts, key dates, the data inventory, the allowed runtime
+The small track's `COMPETITION.md` (in the small-track repository,
+`https://github.com/farhanishraq17/AIMO-Interpretability-Challenge---Team-BakeNekos`, folder
+`AIMO - Interpretability - Small Models track/`) is the long-form brief: official links, organizer contacts, key dates, the data inventory, the allowed runtime
 libraries, the starter-kit walkthrough. All of it applies here. **This file records only what is
 different for the Main Track**, so the two never drift into contradicting each other.
 

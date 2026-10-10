@@ -25,19 +25,28 @@ Run:  python submission/make_m11a.py       # -> dist/solution-m11a-constant-gpto
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
-SMALL_TRACK = ROOT.parent / "AIMO - Interpretability - Small Models track"
+# Frozen copies of the small-track files this repo imports; see vendor/README.md.
+SMALL_TRACK = ROOT / "vendor" / "small_track"
 POLICY = SMALL_TRACK / "submission" / "e27d-familiarity" / "solution.py"
 TOKENIZER_CHECK = SMALL_TRACK / "datagen" / "tokenizer_check.py"
 DIST = ROOT / "dist"
 OUT = DIST / "solution-m11a-constant-gptoss-main.zip"
 
-sys.path.insert(0, str(SMALL_TRACK / "getting-started" / "scripts"))
-from build import archive  # noqa: E402  (deterministic ZIP: fixed mtimes, sorted entries)
+
+def archive(output: Path, entries: dict[str, bytes]) -> Path:
+    """Deterministic ZIP (fixed mtimes, sorted entries), as getting-started/scripts/build.py builds it."""
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with ZipFile(output, "w", compression=ZIP_DEFLATED, compresslevel=9) as bundle:
+        for name in sorted(entries):
+            info = ZipInfo(name, date_time=(2020, 1, 1, 0, 0, 0))
+            info.compress_type = ZIP_DEFLATED
+            info.external_attr = 0o100644 << 16
+            bundle.writestr(info, entries[name])
+    return output
 
 SMALL_MODELS = (
     "Qwen/Qwen3.5-4B",

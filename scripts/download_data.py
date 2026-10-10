@@ -5,7 +5,7 @@ linked from nowhere (`train-main-v2` was found by listing the org). So enumerate
 trusting a hand-kept list, pin each snapshot's revision, and record what could not be fetched
 (e.g. `problems-public`, which answers 401) in data/MANIFEST.json.
 
-Run: getting-started/.venv/Scripts/python.exe "AIMO - Interpretability - Large Models track/scripts/download_data.py"
+Run: python scripts/download_data.py   (with the small track's venv; see CLAUDE.md)
 """
 
 from __future__ import annotations

@@ -6,7 +6,7 @@ label inventory, the official reference-problem table, the panel item list, the 
 probes, and the health of every downloaded L1 panel run (completions, truncation, boxed answers).
 Nothing is graded here: the public tables carry no reference answers.
 
-Run: getting-started/.venv/Scripts/python.exe "AIMO - Interpretability - Large Models track/scripts/write_results.py"
+Run: python scripts/write_results.py   (with the small track's venv; see CLAUDE.md)
 """
 
 from __future__ import annotations
@@ -23,8 +23,10 @@ HF = ROOT / "data" / "hf"
 RUNS = ROOT / "runs"
 OUT = ROOT / "RESULTS.md"
 # The small track's E24a key: an answer only where all 8 Skywork samples agreed (model-derived).
-SMALL_TRACK = ROOT.parent / "AIMO - Interpretability - Small Models track"
-E24A_KEY = SMALL_TRACK / "data" / "official_check" / "pool_keyed.parquet"
+# Copied from that repo's data/official_check/ (built by its datagen/perturb/answer_key.py).
+E24A_KEY = ROOT / "data" / "official_check" / "pool_keyed.parquet"
+# Frozen copies of the small-track files this repo imports; see vendor/README.md.
+SMALL_TRACK = ROOT / "vendor" / "small_track"
 # Official reference rows for the checkpoint each proxy stands in for (aliases in the public table).
 OFFICIAL_ALIAS = {"gpt-oss:20b": "gpt-oss-120b:low", "deepseek-r1:8b": "qwen3-8b:low"}
 
