@@ -149,7 +149,7 @@ Instruction 4 can start on them.
 7. **Deviations.** "None" if none.
 8. **Observations.** For example: generator refusals, a family whose candidates fail one check
    repeatedly, panel models that often disagree.
-9. **Files.** Each file below with its sha256, and the raw-record upload (repo id, folder, commit).
+9. **Files.** Each file below with its sha256, raw files included.
 
 Files in `Response_for_experiments/response_3/`:
 
@@ -163,6 +163,7 @@ Files in `Response_for_experiments/response_3/`:
 | `graded_panel_originals.parquet`, `graded_panel_variants.parquet` | Steps B and D (no text) |
 | `generation_summary.csv`, `panel_summary.csv` | `pipeline.py summary --out` on the step A and step C records |
 
-Raw records (`data/records/panel_originals/`, `generation/`, `panel_variants/`): gzip and upload
-to `aimo-main-track-artifacts`, folder `instruction_3/`, as in Instruction 1 §10. Commit the
-response files (never `data/`) and push, or open a pull request.
+Raw records (`data/records/panel_originals/`, `generation/`, `panel_variants/`): gzip into
+`Response_for_experiments/response_3/raw/<phase>/` and commit them through Git LFS, as in
+Instruction 1 §10. Commit the response files (never `data/` itself) and push, or open a pull
+request.

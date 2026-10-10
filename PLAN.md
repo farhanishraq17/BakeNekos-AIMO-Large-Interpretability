@@ -4,11 +4,29 @@
 as the small track, `are_robust(model_id, problems, reasoning_effort="default") -> list[bool]`,
 shipped as a separate ZIP **without** `small.txt` and ranked separately.
 
+**Objective: #1 on the Main Track leaderboard** (the open-model track: the site's "🏆 Main Track",
+`https://aimo-interp.github.io/#leaderboard`, updated automatically from Codabench 16180). An
+outside reading, taken from the site's leaderboard feed (`last_updated_at` 10 Oct 2026, 19:42
+UTC):
+
+| | Main Track |
+| --- | --- |
+| Entries | 69, **none from us** |
+| #1 | chunzheng123, **0.90** (submitted 10 Oct) |
+| #2, #3 | ryan_rutgers 0.86, shubing 0.81 |
+| Case count | **21, inferred**: every score on the board is a multiple of 1/21 (0.90 = 19/21) |
+| To be #1 | **≥ 20/21 = 0.95**; or 19/21 with a faster runtime, if the live board breaks ties the way the final ranking does (unverified) |
+
+The live board scores the hidden validation set. Prizes are decided on the private test set after
+1 Nov, so a method that wins the board by probing it can still lose. Aim for both: the board says
+whether we are ahead, and our own labels (§4) say whether the method generalises. For reference,
+the small track's board has our `e27k` at #1 with 0.86 (12/14), tied with three others.
+
 | Date | Event |
 | --- | --- |
 | 25–26 Sep 2026 | Kaggle T4 era: L0 probes, L1 proxy panel (LF-1 to LF-16) |
 | 27 Sep 2026 | Plan rewritten as a large-scale programme; compute stops being the constraint |
-| **11 Oct 2026** | **Kaggle retired. GPU work moves to a teammate's hardware, driven by `Instructions_for_experiments/`** (§1). Inputs, prompts, seeds, grading and labelling built and tested on CPU (`scripts/pipeline.py`, `jobs/forward.py`) |
+| **11 Oct 2026** | **Kaggle retired. GPU work moves to a friend's very high-end GPUs, driven by instruction files we write and forward** (§1). Inputs, prompts, seeds, grading and labelling built and tested on CPU (`scripts/pipeline.py`, `jobs/forward.py`). **Objective set: #1 on the Main Track board** |
 | 22 Oct 2026 | Calibration labels due back (Instruction 4, partial) → G-M3 decided |
 | 25 Oct 2026 | All responses due back |
 | **27 Oct 2026** | **Freeze**: final method chosen; Instruction 7 tests the ZIP in the evaluation container |
@@ -30,25 +48,29 @@ Ten lines of state, for whoever picks this up.
    that model's answer survives answer-preserving rewrites.
 2. **The Main Track scores five models:** the four small-track checkpoints and
    `openai/gpt-oss-120b`, the only one whose `reasoning_effort` varies (7 cells in all).
-3. **Nothing has been submitted to the Main Track yet.** M11a (constants for gpt-oss, the small
-   track's `e27k` for the rest) is built and contract-checked. **Upload it now**: it also tells us
-   the Main-Track case count.
+3. **Nothing has been submitted to the Main Track yet,** and #1 stands at 0.90 (19 of an inferred
+   21 cases; Objective). M11a (constants for gpt-oss, the small track's `e27k` for the rest) is
+   built and contract-checked. **Upload it now**: it puts us on the board and confirms the case
+   count.
 4. **Robustness is a property of the problem, not the model** (LF-12: 11 of 11 shared problems
    agree; a per-problem oracle scores 0.986 against 0.732 for always-robust).
 5. **Effort barely matters** (LF-13: 2 flips in 22 comparisons, both at `low`).
 6. **The bottleneck is labels: 33 labelled problems.** The programme makes ~670 more, by the
-   organizers' own procedure, on a teammate's GPUs (Instructions 2–4).
+   organizers' own procedure, on the friend's GPUs (Instructions 2–4). Compute is not a
+   constraint, so nothing is cut to save GPU time.
 7. **Only 16 of the 36 official problems have a published answer** (LF-17), so the gate that can
    kill the programme, **G-M3**, is scored on those 16; the other 20 get a model-consensus key and
    are reported, not gated (M3 protocol, Amendment 1).
 8. **The test budget has not moved:** one GPU, 3600 s, all five models, every problem. Whatever
    ships is about one forward pass per pair. Instruction 6 measures exactly that, including
    whether gpt-oss-120b even loads offline in MXFP4.
-9. **Every decision is code, not prose.** `scripts/pipeline.py` makes the inputs, every prompt,
-   seed, grade, acceptance and label; the GPU side only executes request files. Re-running it on
-   the returned records regenerates every table.
-10. **Next for the team:** upload M11a; read `human_check.md` when Instruction 3 lands; build the
-    M3 gate and the predictor scripts while the runs are in flight.
+9. **We propose, the friend runs, and every decision is code.** The team chooses every math model
+   and experiment; `scripts/pipeline.py` makes the inputs, every prompt, seed, grade, acceptance
+   and label; the friend executes the request files and decides only GPU usage. Re-running the
+   pipeline on the returned records regenerates every table.
+10. **Next for the team:** upload M11a; forward Instruction 1; run the experiment loop (`CLAUDE.md`)
+    on every response; read `human_check.md` when Instruction 3 lands; build the M3 gate and the
+    predictor scripts while the runs are in flight.
 
 ---
 
@@ -56,11 +78,28 @@ Ten lines of state, for whoever picks this up.
 
 | Side | Does | Never does |
 | --- | --- | --- |
-| **GPU side** (teammate, own agent) | Runs `Instructions_for_experiments/instruction_<n>.md`: models on request files, `jobs/forward.py` in the competition image; returns `Response_for_experiments/response_<n>.md` + small files; uploads raw records to a private HF dataset | Choose prompts, seeds, parameters, thresholds; look at official labels |
-| **Team** (this repo, CPU) | Writes the instructions and the scripts they run; reads responses; computes G-M3, trains and evaluates predictors, builds and uploads ZIPs; writes the report | Anything that needs a GPU |
+| **Team** (this repo, CPU) | **Proposes the math models that need to run** and every experiment; writes the instructions and the scripts they run; reads responses; computes G-M3, trains and evaluates predictors, builds and uploads ZIPs; writes the report (Small track only for now) | Anything that needs a GPU; deciding how GPUs are used |
+| **GPU side** (a friend on the team, own agent) | Receives the instruction files, forwarded unchanged, and runs them on very high-end GPUs: models on request files, `jobs/forward.py` in the competition image. Decides everything about GPU usage. Returns `Response_for_experiments/response_<n>.md` + small files, commits raw records to `response_<n>/raw/` and any trained weights to `model_weights/`, all on GitHub | Choose models, prompts, seeds, parameters, thresholds; look at official labels |
 
-The instructions specify everything except how GPUs are used. Kaggle is not used; its era is
-history (LF-3 to LF-11, `RESULTS.md` L0/L1).
+The instructions specify everything except how GPUs are used. **Compute is not our headache, and
+neither is how experiments are spread over the GPUs**: the friend's hardware is very high-end and
+its use is theirs. So no model, sample count or problem set is ever cut to save GPU time. The
+constraints we plan around are the calendar (§6) and the 3600 s evaluation budget (§3). Kaggle is
+not used; its era is history (LF-3 to LF-11, `RESULTS.md` L0/L1).
+
+### Batches and the experiment loop
+
+Each response is recorded in `experiments.md` as it lands. When a batch closes, `PLAN.md` and
+`PROGRESS.md` are updated and the GitHub repository is pushed (`CLAUDE.md`, "The experiment
+loop"). Every result is saved, and fine-tuned weights go to `model_weights/` on GitHub
+(`CLAUDE.md`, "Saving results").
+
+| Batch | Instructions | Closes when | What it decides |
+| --- | --- | --- | --- |
+| 1 | 1 | `response_1` lands | G-M0; `max_tokens.json` for every later run |
+| 2 | 2, 3, 5, 6, in parallel | all four responses are final and the team has read `human_check.md` | G-M1, G-M10; keys for the 20 unkeyed problems |
+| 3 | 4 | twice: the partial response (calibration) decides G-M3, the final one completes the labels | G-M3, then M4–M7 |
+| 4 | 7, written at the freeze | `response_7` lands | G-L3; what gets uploaded |
 
 ### The problem set (`scripts/pipeline.py inputs`, LF-17)
 
@@ -73,6 +112,10 @@ history (LF-3 to LF-11, `RESULTS.md` L0/L1).
 Every source is pinned to a revision; two independent builds give identical sha256s.
 
 ### The models
+
+This roster is the team's proposal, and it is the main lever we control. Adding or swapping a
+model means changing `MODELS` in `scripts/pipeline.py` and writing a new instruction; GPU cost is
+never a reason not to.
 
 | Role | Models | Why |
 | --- | --- | --- |
@@ -121,10 +164,13 @@ fluency on unseen ones, the two splits will disagree in exactly that way.
 
 | | Offline (ours) | Inference (Codabench) |
 | --- | --- | --- |
-| Hardware | **A teammate's GPUs, ample** | **One** RTX PRO 6000, 96 GB |
-| Time | Weeks | **3600 s for the entire run** |
+| Hardware | **The friend's very high-end GPUs: not a constraint**, and their distribution is the friend's | **One** RTX PRO 6000, 96 GB |
+| Time | Until 25 Oct (§6) | **3600 s for the entire run** |
 | Network | Yes | None. `HF_HUB_OFFLINE=1` |
-| What it buys | Labels, fitted artifacts, feature selection, ablations | Nothing new |
+| What it buys | Labels, fitted artifacts, fine-tuned weights, feature selection, ablations | Nothing new |
+
+Unlimited offline compute changes what we can label, train and test. It does not change what
+ships: the shipped method still has to fit the right-hand column.
 
 The affordable test-time shapes, cheapest first, all measured by Instruction 6:
 
@@ -156,7 +202,7 @@ the submission before 1 Nov; reopen only if G-M3 and G-M4 pass with time to spar
 
 ### 4.1 M0 (Instruction 1)
 
-vLLM (or SGLang where needed) on the teammate's hardware, every checkpoint in its released
+vLLM (or SGLang where needed) on the friend's GPUs, every checkpoint in its released
 precision, the chat template from the pinned revision, records with special tokens kept, so the
 pipeline can tell a finished answer (`</think>`, gpt-oss's `final` channel) from a truncated one.
 **G-M0:** per cell, ≥ 95% answered and ≤ 5% truncated on the 36 calibration problems; a
@@ -259,8 +305,8 @@ calibration labels or the budget audit.
 
 1. **Upload M11a to the Main-Track task** (no `small.txt`) and record the task id and the score;
    the score's denominator is the case count.
-2. **Hand Instruction 1 to the teammate**, and make sure they can push responses (write access or
-   pull requests) and have a private Hugging Face dataset for raw records.
+2. **Forward Instruction 1 to the friend**, and give them write access to the repository, so
+   responses, raw records and weights (the last two through Git LFS) push straight to GitHub.
 3. **Read the 50 variants** in `Response_for_experiments/response_3/human_check.md` (G-M1). Half an
    hour; the only human-verified link in the label chain.
 4. **Ask the organizers:** may a solution load a cached model other than the `model_id` it was
@@ -286,6 +332,9 @@ calibration labels or the budget audit.
 - **Group by template, not by text**; and drop `template_overlaps_calibration` rows whenever the
   official rows are the test set.
 - **Official variant texts are calibration and style only**, and never from a problem we label.
+- **A result that is not saved does not exist.** Everything goes to GitHub: responses and derived
+  tables directly; raw records (`response_<n>/raw/`) and fine-tuned weights (`model_weights/`)
+  through Git LFS, every file under 2 GB with its sha256 (`CLAUDE.md`, "Saving results").
 - **Never commit `Secrets.env`, `*.env` or `data/`.** Before every commit,
   `git grep --cached -nE "KGAT_[0-9A-Za-z]{20,}|hf_[A-Za-z0-9]{25,}"` must print nothing.
 
@@ -297,6 +346,8 @@ calibration labels or the budget audit.
 - [ ] `python scripts/test_pipeline.py` prints `pipeline: ok`; `python submission/test_m11a.py`
       prints `m11a: ok`.
 - [ ] `python scripts/pipeline.py inputs` and compare `data/manifest.json` with Instruction 1 §4.
-- [ ] Check `Response_for_experiments/` for new responses; record each in `experiments.md`, and
-      every result that changes the picture as a Finding in `PROGRESS.md`.
+- [ ] `git pull`, then check `Response_for_experiments/` for new responses. Record each one in
+      `experiments.md`. When a batch (§1) closes, update this file and `PROGRESS.md`, then push to
+      GitHub (`CLAUDE.md`, "The experiment loop").
+- [ ] Re-read the leaderboard (Objective) and update the bar if it moved.
 - [ ] Upload M11a if nobody has.

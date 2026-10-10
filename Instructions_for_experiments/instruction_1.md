@@ -288,11 +288,19 @@ your response (§11), and do not change them later without saying so:
 
 ## 10. Raw records
 
-Records hold full reasoning traces (gigabytes), so they are not committed. Keep `data/records/` and
-also upload it, gzip-compressed, to a **private** Hugging Face dataset repository named
-`aimo-main-track-artifacts` under your account, in a folder per instruction (`instruction_1/…`).
-Give the team read access (or share it however the team agrees), and put the repo id and the
-commit sha in your response. Do this for every instruction.
+Records hold full reasoning traces (gigabytes). **Every one is kept, and they go to GitHub with
+your response**, through Git LFS. Do this for every instruction:
+
+1. Once per clone: `git lfs install`. The repository's `.gitattributes` already sends everything
+   under `Response_for_experiments/*/raw/` (and `model_weights/`) to LFS.
+2. gzip each record file into `Response_for_experiments/response_<n>/raw/`, keeping the
+   `data/records/` layout: `raw/<phase>/<model_key>.jsonl.gz`.
+3. LFS takes files up to 2 GB each: split anything larger with
+   `split -b 1900m <file> <file>.part-`.
+4. List every raw file (every part) with its sha256 in your response's Files section, then commit
+   and push with the rest of the response.
+
+Keep `data/records/` on your machine as well.
 
 ## 11. Your response
 
@@ -320,6 +328,7 @@ And these files in `Response_for_experiments/response_1/`:
 | `max_tokens.json` | §8 |
 | `code/` | your runner and any helper you wrote |
 | `environment.txt` | `pip freeze` of the inference environment, and the engine's version banner |
+| `raw/smoke/…`, `raw/smoke-ceiling/…` | the gzipped records of §8, as in §10 (Git LFS) |
 
-Commit those files (never `data/`) and push to the repository, or open a pull request if you do
-not have write access.
+Commit those files (never `data/` itself) and push to the repository, or open a pull request if
+you do not have write access.

@@ -105,7 +105,7 @@ For every model:
    NaN counts, from each `meta.json`.
 4. **Deviations.** "None" if none.
 5. **Observations.** Warnings at load time, unusually slow models, anything else.
-6. **Files.** Each file below with its sha256, and the array upload (repo id, folder, commit).
+6. **Files.** Each file below with its sha256, arrays (and their parts) included.
 
 Files in `Response_for_experiments/response_5/<model-key>/` for each model:
 
@@ -114,6 +114,8 @@ Files in `Response_for_experiments/response_5/<model-key>/` for each model:
 | `meta.json` | as written |
 | `index.jsonl.gz` | `index.jsonl`, gzip-compressed |
 
-The `.npy` arrays are 0.5–2.2 GB each: gzip and upload them to `aimo-main-track-artifacts`,
-folder `instruction_5/<model-key>/`, as in Instruction 1 §10, with their sha256 in the response.
-Commit the response files (never `data/`) and push, or open a pull request.
+The `.npy` arrays are 0.5–2.2 GB each: gzip them into
+`Response_for_experiments/response_5/raw/<model-key>/` and commit them through Git LFS, as in
+Instruction 1 §10. LFS takes files up to 2 GB, so split any larger `.gz` with
+`split -b 1900m <file> <file>.part-`, and give the sha256 of every file and part in the response.
+Commit the response files (never `data/` itself) and push, or open a pull request.

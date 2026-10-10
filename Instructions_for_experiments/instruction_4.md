@@ -118,7 +118,7 @@ in this order:
 5. **Step C.** The `labels` table as printed, and the `families_present` breakdown of §4.3.
 6. **Deviations.** "None" if none.
 7. **Observations.**
-8. **Files.** Each file below with its sha256, and the raw-record upload (repo id, folder, commit).
+8. **Files.** Each file below with its sha256, raw files included.
 
 Files in `Response_for_experiments/response_4/`:
 
@@ -129,6 +129,6 @@ Files in `Response_for_experiments/response_4/`:
 | `graded_base.parquet` | written by Step A (base graded with the final keys) |
 | `variant_summary.csv` | Step C |
 
-Raw records (`data/records/variants/`): gzip and upload to `aimo-main-track-artifacts`, folder
-`instruction_4/`, as in Instruction 1 §10. Commit the response files (never `data/`) and push, or
-open a pull request.
+Raw records (`data/records/variants/`): gzip into `Response_for_experiments/response_4/raw/variants/`
+and commit them through Git LFS, as in Instruction 1 §10. Commit the response files (never `data/`
+itself) and push, or open a pull request.
