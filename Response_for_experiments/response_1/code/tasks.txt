@@ -1,0 +1,8 @@
+# Task queue for the use-gpu dispatcher (TimeWarp/.claude/skills/use-gpu/dispatch.sh), run with
+# ONLY='grn030|grn075|grn073' (the notchpeak cards belong to another project until it releases them).
+# The dispatcher puts task 1 on the biggest free allocation (grn030, 8xH200: the giants, then the
+# evaluated cells) and each further task on the next biggest; every task uses all $N cards of its node.
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh giants
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh

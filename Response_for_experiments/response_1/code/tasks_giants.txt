@@ -1,0 +1,2 @@
+# Relaunch of task 1 alone (grn030), after the DeepGEMM/gcc fix: ONLY=grn030
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh giants

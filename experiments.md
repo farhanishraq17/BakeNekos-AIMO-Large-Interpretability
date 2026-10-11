@@ -51,7 +51,18 @@ teammate's hardware from `Instructions_for_experiments/`, and comes back in
 
 ## 2. Running now
 
-**Nothing.** Instructions 1–6 are written and ready; Instruction 1 goes to the teammate first.
+**Instructions 1–6, all at once, on CHPC granite (since 10 Oct 2026, 17:59 MDT).** 15 GPUs:
+`grn030` 8×H200 (generator + panel, TP=8, then the evaluated cells), `grn075` 4× and `grn073`
+2+1× RTX PRO 6000 (the seven evaluated cells, one vLLM 0.30.0 server per card). A work-stealing
+scheduler (`Response_for_experiments/response_1/code/fleet.py`) runs the smoke gate G-M0 per cell,
+then base, variant phase, features and the audit in calibration → recent → pool order; the
+8×H200 node runs `giants.py` (Instruction 3, staged calibration → recent → pool). Records stay in
+`data/records/`; responses land in `Response_for_experiments/response_<n>/` as phases finish.
+
+Known before any result: the inputs' sha256s match Instruction 1 §4 only after LF→CRLF (the
+published hashes come from a Windows build; contents identical). DeepSeek's AutoTokenizer is lossy
+under transformers 5 in vLLM too, so the runner builds prompts and decodes completions with the
+round-trip-checked tokenizer (`vendor/small_track/datagen/tokenizer_check.py`).
 
 **No Main-Track submission exists yet.** M11a is built and waiting to be uploaded:
 `dist/solution-m11a-constant-gptoss-main.zip`, rebuildable with `python submission/make_m11a.py`
