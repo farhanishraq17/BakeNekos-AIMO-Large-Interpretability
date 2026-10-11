@@ -64,12 +64,15 @@ PLACEMENT = {
     "allenai/Olmo-3-7B-Think": dict(tp=1, max_pos=65536),
     "deepseek-ai/DeepSeek-R1-0528-Qwen3-8B": dict(tp=1, max_pos=131072),
     "openai/gpt-oss-120b": dict(tp=1, max_pos=131072, big=True),
-    "Qwen/Qwen3.5-397B-A17B-FP8": dict(tp=8, max_pos=262144, extra=["--language-model-only"], gcc13=True),
+    "Qwen/Qwen3.5-397B-A17B-FP8": dict(tp=8, max_pos=262144, gcc13=True,
+                                       extra=["--language-model-only", "--profiler-config",
+                                              '{"profiler": "torch", "torch_profiler_dir": "/scratch/general/vast/u1592009/aimo_logs/profiles"}']),
     "deepseek-ai/DeepSeek-R1-0528": dict(tp=8, max_pos=163840, gcc13=True),
     "zai-org/GLM-5.1-FP8": dict(tp=8, max_pos=202752, gcc13=True),
     "moonshotai/Kimi-K2-Instruct-0905": dict(tp=8, max_pos=262144, mem=0.95, gcc13=True),
 }
 GCC13 = "/uufs/chpc.utah.edu/sys/spack/v10/linux-rocky8-nehalem/gcc-8.5.0/gcc-13.4.0-r5tlvf4ek2zw3zuofly3smlbfhggisrh"
+MOE_CONFIGS = "/scratch/general/vast/u1592009/aimo_envs/moe_configs"
 PROMPT_MARGIN = 8192   # room for the prompt on top of max_tokens; prompts here are < 4k tokens
 
 
@@ -213,13 +216,14 @@ class Server:
     """One `vllm serve` process for one checkpoint on the GPUs in CUDA_VISIBLE_DEVICES."""
 
     def __init__(self, hf_id: str, revision: str, max_model_len: int, tp: int, log_path: Path,
-                 max_num_seqs: int = 256):
+                 max_num_seqs: int = 256, pp: int = 1, gpus: str | None = None):
         p = PLACEMENT[hf_id]
         self.hf_id, self.revision, self.max_model_len, self.tp = hf_id, revision, max_model_len, tp
         self.port, self.max_num_seqs = free_port(), max_num_seqs
         cmd = [VLLM_BIN, "serve", hf_id, "--revision", revision, "--tokenizer-revision", revision,
                "--host", "127.0.0.1", "--port", str(self.port), "--served-model-name", hf_id,
                "--max-model-len", str(max_model_len), "--tensor-parallel-size", str(tp),
+               *(["--pipeline-parallel-size", str(pp)] if pp > 1 else []),
                "--gpu-memory-utilization", str(p.get("mem", 0.92)), "--max-num-seqs", str(max_num_seqs),
                "--seed", "0", "--trust-remote-code",
                "--disable-uvicorn-access-log", *p.get("extra", [])]
@@ -233,6 +237,14 @@ class Server:
                    VLLM_USE_FLASHINFER_SAMPLER="0")
         # FlashInfer (gpt-oss attention on Blackwell) JIT-compiles with nvcc; its kernel cache stays
         # node-local because file locks on the shared scratch do not reach across nodes
+        env.update(p.get("env", {}))
+        if gpus is not None:
+            env["CUDA_VISIBLE_DEVICES"] = gpus
+        if tp > 1:
+            # torch's symmetric-memory (NVLS multimem) all-reduce took ~1.9 ms per call on the
+            # 8xH200 node, 82% of every decode step (torch profile, 10 Oct); vLLM's custom
+            # all-reduce does the same sum in tens of microseconds
+            env["VLLM_ALLREDUCE_USE_SYMM_MEM"] = "0"
         for cuda in ("/usr/local/cuda-13.3", "/usr/local/cuda-13"):
             if Path(cuda, "bin", "nvcc").exists():
                 env["CUDA_HOME"], env["PATH"] = cuda, f"{cuda}/bin:{env.get('PATH', '')}"
@@ -243,13 +255,16 @@ class Server:
             # JIT-compiles with nvcc 13.3, whose libcu++ needs C++17 that the system gcc 8.5 lacks
             env["PATH"] = f"{GCC13}/bin:{env['PATH']}"
             env["LD_LIBRARY_PATH"] = f"{GCC13}/lib64:{env.get('LD_LIBRARY_PATH', '')}"
+            # vLLM ships no tuned fused-MoE tiling for some (experts, shard, H200) shapes and falls
+            # back to a default that ran Qwen3.5-397B ~10x too slow; H100 tilings fit (same SMs)
+            env["VLLM_TUNED_CONFIG_FOLDER"] = MOE_CONFIGS
         log_path.parent.mkdir(parents=True, exist_ok=True)
         self.log_path = log_path
         self.log_file = open(log_path, "a")
         self.log_file.write(f"\n=== {now_iso()} {' '.join(cmd)}\n")
         self.log_file.flush()
-        log(f"start server {hf_id} tp={tp} len={max_model_len} port={self.port} "
-            f"gpus={os.environ.get('CUDA_VISIBLE_DEVICES')} log={log_path}")
+        log(f"start server {hf_id} tp={tp} pp={pp} len={max_model_len} port={self.port} "
+            f"gpus={env.get('CUDA_VISIBLE_DEVICES')} log={log_path}")
         self.proc = subprocess.Popen(cmd, stdout=self.log_file, stderr=subprocess.STDOUT, env=env,
                                      start_new_session=True)
         self.url = f"http://127.0.0.1:{self.port}"

@@ -39,8 +39,8 @@ def merge(phase: str) -> None:
         tmp = out.with_suffix(".jsonl.collect-tmp")
         with open(tmp, "wb") as dst:
             for part in sorted(mk.glob("*.jsonl")):
-                with open(part, "rb") as src:
-                    shutil.copyfileobj(src, dst, 1 << 24)
+                data = part.read_bytes()          # a worker may be appending: whole lines only
+                dst.write(data[: data.rfind(b"\n") + 1])
         tmp.replace(out)
 
 

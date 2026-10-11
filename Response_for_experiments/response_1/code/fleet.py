@@ -272,6 +272,17 @@ def gate(model_key: str) -> dict:
     return state
 
 
+def heal_gates() -> None:
+    """A gate left undecided by a worker that died after its smoke unit: decide it now."""
+    for k in EVALUATED:
+        status = gate_state(k)["status"]
+        smoke_done = done_marker(unit_id("smoke", k, 0, 0)) >= 72
+        ceiling_done = done_marker(unit_id("smoke-ceiling", k, 0, 0)) >= 72
+        if (status in ("none", "smoke-incomplete") and smoke_done) or (status == "ceiling-pending" and ceiling_done):
+            gate(k)
+    write_max_tokens()
+
+
 def write_max_tokens() -> bool:
     states = {k: gate_state(k) for k in EVALUATED}
     if not all(s["status"] in ("pass", "ceiling") for s in states.values()):
@@ -299,8 +310,8 @@ def merge(phase: str | None = None) -> None:
             tmp = out.with_suffix(f".jsonl.tmp-{socket.gethostname()}-{os.getpid()}")
             with open(tmp, "wb") as dst:
                 for part in sorted(mk_dir.glob("*.jsonl")):
-                    with open(part, "rb") as src:
-                        shutil.copyfileobj(src, dst, 1 << 24)
+                    data = part.read_bytes()      # another node may be appending: whole lines only
+                    dst.write(data[: data.rfind(b"\n") + 1])
             tmp.replace(out)
 
 
@@ -388,6 +399,7 @@ def worker(slot: str, vram: float) -> None:
     drain = FLEET / "drain" / f"{host}-{job}"
     drain.parent.mkdir(parents=True, exist_ok=True)
     stamp = code_stamp()
+    no_alloc = bool(os.environ.get("AIMO_NO_ALLOC_JOBS"))   # spare cards beside a running giant
     log(f"worker {name}: vram={vram} GB, gpus={os.environ.get('CUDA_VISIBLE_DEVICES')}, allocation cards={ngpu}")
     server, idle_since, failures = None, time.time(), {}
     try:
@@ -410,7 +422,9 @@ def worker(slot: str, vram: float) -> None:
                         time.sleep(30)
                     ack.unlink(missing_ok=True)
                     continue
-            cands = [u for u in claimable(units()) if failures.get(u["hf_id"] or u["id"], 0) < 3]
+            heal_gates()
+            cands = [u for u in claimable(units()) if failures.get(u["hf_id"] or u["id"], 0) < 3
+                     and not (no_alloc and u["kind"] == "job" and u["scope"] == "alloc")]
             u = choose(cands, vram, server.hf_id if server else None, ngpu)
             if u is None or not claim(u["id"], name):
                 if server and time.time() - idle_since > IDLE_STOP_S:

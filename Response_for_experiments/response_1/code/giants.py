@@ -102,32 +102,124 @@ def requests_for(model_key: str, parts) -> list[tuple[str, list[dict]]]:
     return out
 
 
-def start_server(model_key: str) -> runner.Server:
+def run_concurrently(server: runner.Server, batches: list[tuple[str, list[dict]]], name: str) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(len(batches)) as pool:
+        futures = {phase: pool.submit(runner.run_requests, server, rows, phase, NAME, label=f"{name}/{phase}")
+                   for phase, rows in batches}
+        for phase, fut in futures.items():
+            log(f"{name}/{phase}: {fut.result()}")
+
+
+def node_gpus() -> tuple[list[int], list[int]]:
+    """(healthy, faulty) card indices of this allocation; faulty ones come from bad_gpus.json,
+    since a card with a cooling fault reads healthy again once it has cooled while idle."""
+    import json
+    import subprocess
+    out = subprocess.run(["nvidia-smi", "--query-gpu=index", "--format=csv,noheader"], capture_output=True, text=True)
+    cards = [int(x) for x in out.stdout.split()]
+    bad_file = FLEET / "bad_gpus.json"
+    host = os.uname().nodename.split(".")[0]
+    bad = {int(k) for k in json.loads(bad_file.read_text()).get(host, {})} if bad_file.exists() else set()
+    return [c for c in cards if c not in bad], [c for c in cards if c in bad]
+
+
+def placements(model_key: str) -> list[dict]:
+    """GPUs, tensor and pipeline sizes for a giant on this node, best first.
+
+    grn030's H200s are power-capped at 200 W (SM clock 345 MHz under load, TimeWarp/gpu.md), so a
+    giant's speed scales with how many cards compute for it and how large a batch its KV cache
+    holds; and a tensor-parallel group runs at its slowest card, GPU 2 here. So every giant that
+    fits is pipelined over the healthy cards; only Kimi-K2 (1.03 TB) needs all 8 in one TP group.
+    """
+    good, bad = node_gpus()
+    every = dict(gpus=sorted(good + bad), tp=len(good + bad), pp=1)
+    if model_key == "generator" or not bad:
+        return [every]
+    first = dict(gpus=good, tp=1, pp=len(good))
+    if model_key == "panel-qwen":
+        return [first, dict(gpus=good[:4], tp=4, pp=1), every]
+    return [first, every]
+
+
+class Spares:
+    """Fleet workers (evaluated cells) on the healthy cards a giant does not use."""
+
+    def __init__(self):
+        import threading
+        self.procs, self.wanted, self.lock = {}, set(), threading.Lock()
+        threading.Thread(target=self._supervise, daemon=True).start()
+
+    def _supervise(self) -> None:
+        """A worker exits by design when the code changes; start it again while its card is spare."""
+        while True:
+            time.sleep(60)
+            with self.lock:
+                for c in sorted(self.wanted):
+                    if c in self.procs and self.procs[c].poll() is not None:
+                        log(f"spare worker on GPU {c} exited rc={self.procs.pop(c).returncode}; restarting")
+                        self._spawn(c)
+
+    def start(self, cards: list[int]) -> None:
+        with self.lock:
+            for c in cards:
+                self.wanted.add(c)
+                if c not in self.procs:
+                    self._spawn(c)
+
+    def _spawn(self, c: int) -> None:
+        import subprocess
+        log_path = FLEET / "logs" / f"{os.uname().nodename.split('.')[0]}-{os.environ.get('SLURM_JOB_ID', 'nojob')}-g{c}.worker.log"
+        env = dict(os.environ, CUDA_VISIBLE_DEVICES=str(c), AIMO_NO_ALLOC_JOBS="1")
+        self.procs[c] = subprocess.Popen([sys.executable, str(Path(__file__).with_name("fleet.py")), "worker",
+                                          "--slot", f"g{c}", "--vram", "140"], env=env, start_new_session=True,
+                                         stdout=open(log_path, "a"), stderr=subprocess.STDOUT)
+        log(f"spare worker on GPU {c}: pid {self.procs[c].pid}")
+
+    def stop(self, keep: list[int] = ()) -> None:
+        import signal
+        with self.lock:
+            self.wanted &= set(keep)
+            leaving = [c for c in self.procs if c not in keep]
+        for c in leaving:
+            p = self.procs.pop(c)
+            if p.poll() is None:
+                p.send_signal(signal.SIGTERM)       # the worker stops its server and releases its lease
+                try:
+                    p.wait(timeout=180)
+                except Exception:
+                    os.killpg(p.pid, signal.SIGKILL)
+            log(f"spare worker on GPU {c} stopped")
+
+
+def start_server(model_key: str, spares: Spares) -> runner.Server:
     m = MODELS[model_key]
     marker = Path(runner.HF_HOME) / "done" / DOWNLOAD_KEY[model_key]
     while not marker.exists():
         log(f"waiting for the {model_key} download")
         time.sleep(60)
     mt = runner.max_tokens_for(model_key)
-    attempts = [dict(max_num_seqs=256), dict(max_num_seqs=64, eager=True)]
-    for i, a in enumerate(attempts):
-        if a.get("eager"):
-            runner.PLACEMENT[m["hf_id"]]["extra"] = runner.PLACEMENT[m["hf_id"]].get("extra", []) + ["--enforce-eager"]
-        server = runner.Server(m["hf_id"], m["revision"], runner.server_len(m["hf_id"], mt), 8,
-                               FLEET / "logs" / f"{NAME}-{model_key}.server.log", max_num_seqs=a["max_num_seqs"])
+    good, _ = node_gpus()
+    options = placements(model_key)
+    for i, pl in enumerate(options):
+        spares.stop(keep=[c for c in good if c not in pl["gpus"]])
+        server = runner.Server(m["hf_id"], m["revision"], runner.server_len(m["hf_id"], mt), pl["tp"],
+                               FLEET / "logs" / f"{NAME}-{model_key}.server.log", max_num_seqs=512,
+                               pp=pl["pp"], gpus=",".join(map(str, pl["gpus"])))
         try:
             server.wait_ready()
+            spares.start([c for c in good if c not in pl["gpus"]])
             return server
         except runner.ServerDied as exc:
-            log(f"{model_key} server failed to start ({a}): {exc}")
+            log(f"{model_key} server failed to start with {pl}: {exc}")
             server.stop()
-            if i == len(attempts) - 1:
+            if i == len(options) - 1:
                 raise
 
 
 def main() -> None:
     STATE.mkdir(parents=True, exist_ok=True)
-    server, server_key = None, None
+    server, server_key, spares = None, None, Spares()
     try:
         for step in STEPS:
             name = step[1]
@@ -142,21 +234,23 @@ def main() -> None:
                 if server_key != model_key or server is None or not server.alive():
                     if server:
                         server.stop()
-                    server, server_key = start_server(model_key), model_key
-                for phase, rows in requests_for(model_key, parts):
-                    for attempt in range(3):
-                        try:
-                            res = runner.run_requests(server, rows, phase, NAME, label=f"{name}/{phase}")
-                            log(f"{name}/{phase}: {res}")
-                            break
-                        except runner.ServerDied as exc:
-                            log(f"SERVER DIED in {name}/{phase} (attempt {attempt + 1}): {exc}")
-                            server.stop()
-                            server = start_server(model_key)
-                    else:
-                        raise SystemExit(f"{name}: server keeps dying")
+                    server, server_key = start_server(model_key, spares), model_key
+                batches = requests_for(model_key, parts)
+                for attempt in range(3):
+                    try:
+                        # every phase of a step at once (e.g. the 4 smoke requests alongside the
+                        # originals), so the node never idles on a short phase's long tail
+                        run_concurrently(server, batches, name)
+                        break
+                    except runner.ServerDied as exc:
+                        log(f"SERVER DIED in {name} (attempt {attempt + 1}): {exc}")
+                        server.stop()
+                        server = start_server(model_key, spares)
+                else:
+                    raise SystemExit(f"{name}: server keeps dying")
             (STATE / f"{name}.done").write_text(f"{now_iso()} {time.time() - t0:.0f}s\n")
     finally:
+        spares.stop()
         if server:
             server.stop()
     (fleet.FLAGS / "giants_done").write_text(now_iso())
