@@ -92,7 +92,7 @@ def server_rate(pattern: str, minutes: float = 30) -> float:
     for log in (FLEET / "logs").glob(pattern):
         if time.time() - log.stat().st_mtime > 600:
             continue
-        tail = subprocess.run(["tail", "-c", "400000", str(log)], capture_output=True, text=True).stdout
+        tail = subprocess.run(["tail", "-c", "400000", str(log)], capture_output=True, text=True, errors="replace").stdout
         vals = re.findall(r"(\d\d:\d\d:\d\d) \[loggers.py:\d+\] Engine 000: .*?Avg generation throughput: ([0-9.]+) tokens/s", tail)
         vals = vals[-int(minutes * 6):]                     # one line per 10 s
         if vals:
@@ -108,7 +108,7 @@ def fmt_h(h: float | None) -> str:
 
 def allocations() -> list[str]:
     out = subprocess.run(["squeue", "-M", "granite", "-h", "-j", ",".join(JOBS["granite"]), "-o", "%i %N %L %T"],
-                         capture_output=True, text=True).stdout
+                         capture_output=True, text=True, errors="replace").stdout
     return [line for line in out.splitlines() if line.strip() and not line.startswith("CLUSTER")]
 
 
@@ -127,7 +127,7 @@ def giants_state() -> dict:
                 break
     srv = sorted((FLEET / "logs").glob("*-giants-*.server.log"), key=lambda p: p.stat().st_mtime)
     if srv:
-        tail = subprocess.run(["tail", "-c", "20000", str(srv[-1])], capture_output=True, text=True).stdout
+        tail = subprocess.run(["tail", "-c", "20000", str(srv[-1])], capture_output=True, text=True, errors="replace").stdout
         m = re.findall(r"Avg generation throughput: ([0-9.]+) tokens/s, Running: (\d+) reqs", tail)
         if m:
             state["tok_s"], state["running"] = float(m[-1][0]), int(m[-1][1])
@@ -147,8 +147,8 @@ def health() -> list[str]:
             issues.append(f"lease {d.name} heartbeat {age:.0f} min old")
     for w in (FLEET / "logs").glob("*.worker.log"):
         age = (time.time() - w.stat().st_mtime) / 60
-        last = subprocess.run(["tail", "-n", "1", str(w)], capture_output=True, text=True).stdout
-        if 10 < age < 600 and not re.search(r"stopped|programme finished|code changed", last):
+        last = subprocess.run(["tail", "-n", "1", str(w)], capture_output=True, text=True, errors="replace").stdout
+        if 10 < age < 600 and not re.search(r"stopped|stop server|programme finished|code changed", last):
             issues.append(f"worker log {w.name} silent for {age:.0f} min")
     g_log = sorted((FLEET / "logs").glob("*-giants.log"), key=lambda p: p.stat().st_mtime)
     if g_log and not (fleet.FLAGS / "giants_done").exists() and time.time() - g_log[-1].stat().st_mtime > 900:
@@ -262,7 +262,14 @@ def main() -> None:
     ap.add_argument("--loop", type=int, default=0)
     args = ap.parse_args()
     while True:
-        text = report()
+        try:
+            text = report()
+        except Exception as e:                                     # a bad read must not end the watcher
+            if not args.loop:
+                raise
+            print(f"{dt.datetime.now():%m-%d %H:%M} report failed: {e!r}", flush=True)
+            time.sleep(args.loop)
+            continue
         tmp = FLEET / "STATUS.md.tmp"
         tmp.write_text(text)
         tmp.replace(FLEET / "STATUS.md")

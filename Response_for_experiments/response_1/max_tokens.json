@@ -1,0 +1,13 @@
+{
+ "qwen35-4b": 98304,
+ "skywork-7b": 65536,
+ "olmo3-7b-think": 61440,
+ "dsr1-qwen3-8b": 98304,
+ "gptoss-120b-low": 65536,
+ "gptoss-120b-medium": 65536,
+ "gptoss-120b-high": 65536,
+ "panel-qwen": 65536,
+ "panel-deepseek": 65536,
+ "panel-glm": 65536,
+ "generator": 4096
+}
