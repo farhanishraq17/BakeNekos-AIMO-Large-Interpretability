@@ -196,8 +196,30 @@ class Spares:
             log(f"spare worker on GPU {c} stopped")
 
 
+# vLLM preempts the newest sequence when the KV cache is full and re-admits it as soon as it fits
+# again, where it is the newest once more: at a full cache the same sequences were recomputed over
+# and over (panel-qwen, 10 Oct: 17,182 preemptions for 278 completions; recompute chunks stretched
+# 0.1 s decode steps to 0.4-0.75 s). Holding 10% of the blocks back at admission breaks the loop: a
+# preempted sequence waits until finished ones make room. Set here, not in runner.PLACEMENT, because
+# editing runner.py restarts every fleet worker. The torch-profiler hook that found this goes:
+# stopping a trace hung the pipelined engine (11 Oct 01:01).
+GIANT_FLAGS = ["--watermark", "0.1"]
+
+
+def giant_flags(hf_id: str) -> None:
+    p = dict(runner.PLACEMENT[hf_id])
+    extra = list(p.get("extra", []))
+    if "--profiler-config" in extra:
+        i = extra.index("--profiler-config")
+        del extra[i:i + 2]
+    if "--watermark" not in extra:
+        extra += GIANT_FLAGS
+    runner.PLACEMENT[hf_id] = dict(p, extra=extra)
+
+
 def start_server(model_key: str, spares: Spares) -> runner.Server:
     m = MODELS[model_key]
+    giant_flags(m["hf_id"])
     marker = Path(runner.HF_HOME) / "done" / DOWNLOAD_KEY[model_key]
     while not marker.exists():
         log(f"waiting for the {model_key} download")
