@@ -1,0 +1,18 @@
+# Notchpeak allocations (all free since AlmostAgents finished, 11 Oct): evaluated-cell fleet workers.
+# Run with ONLY='^notch'. One line per allocation, with spares for allocations the gpu-watcher adds later.
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh
