@@ -1,0 +1,6 @@
+# Further granite allocations (grn074 8x RTX PRO 6000, grn009 2x L40S, found idle 11 Oct 17:20): evaluated-cell fleet workers.
+# Run with ONLY='grn074|grn009'; spare lines for later granite allocations.
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh
