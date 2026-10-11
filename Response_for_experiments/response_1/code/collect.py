@@ -109,6 +109,18 @@ def main() -> None:
         raw = records("variants")
     elif n == 5:
         raw = []
+        expected = {"gptoss-120b": 10080}
+        rows = ["| model_key | rows | expected | seconds | load_seconds | packed_params | dtypes | hidden shape | "
+                "NaN nll_mean | NaN next_token_entropy | tokenizer_round_trip |", "| --- | ---: | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: | --- |"]
+        for d in sorted((DATA / "features").iterdir()):
+            m = json.loads((d / "meta.json").read_text())
+            idx = [json.loads(line) for line in (d / "index.jsonl").read_text().splitlines() if line.strip()]
+            nan = lambda key: sum(1 for r in idx if r.get(key) is None or r[key] != r[key])  # noqa: E731
+            rows.append(f"| {d.name} | {m['rows']} | {expected.get(d.name, 3360)} | {m['seconds']:.0f} | "
+                        f"{m['load_seconds']:.1f} | {m['packed_params']} | {', '.join(m['dtypes'])} | "
+                        f"{tuple([m['rows']] + m['hidden_shape'])} | {nan('nll_mean')} | {nan('next_token_entropy')} | "
+                        f"{m.get('tokenizer_round_trip')} |")
+        report.append("\n".join(rows))
         for d in sorted((DATA / "features").iterdir()):
             (out / d.name).mkdir(exist_ok=True)
             shutil.copy(d / "meta.json", out / d.name / "meta.json")

@@ -17,7 +17,8 @@ GS=${AIMO_GETTING_STARTED:-/scratch/general/vast/u1592009/getting-started}
 export HF_HOME=$HFC HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false PYTHONUNBUFFERED=1
 
 offline() {  # run "$@" with no network and a read-only model cache
-  unshare -rmn bash -c 'mount --bind "$0" "$0" && mount -o remount,bind,ro "$0" && cd "$1" && shift 2 && exec "$@"' \
+  # bash -c 'script' $0 $1 ...: $0 = cache, $1 = repository, the command from $2 on
+  unshare -rmn bash -c 'mount --bind "$0" "$0" && mount -o remount,bind,ro "$0" && cd "$1" && shift && exec "$@"' \
     "$HFC" "$ROOT" "$@"
 }
 export -f offline; export HFC ROOT PY
@@ -52,7 +53,7 @@ audit)
     fi
   done
   echo "[comp] $(date -Is) M11a through run_local.py"
-  ( cd "$GS" && unshare -rmn bash -c 'mount --bind "$0" "$0" && mount -o remount,bind,ro "$0" && shift && exec "$@"' "$HFC" \
+  ( cd "$GS" && unshare -rmn bash -c 'mount --bind "$0" "$0" && mount -o remount,bind,ro "$0" && exec "$@"' "$HFC" \
       /usr/bin/time -v "$PY" scripts/run_local.py "$ROOT/dist/solution-m11a-constant-gptoss-main.zip" \
       --input-dir data/val-sample/input --reference-dir data/val-sample/reference ) > "$out/run_local.log" 2>&1
   echo "run_local rc=$?" >> "$out/run_local.log"

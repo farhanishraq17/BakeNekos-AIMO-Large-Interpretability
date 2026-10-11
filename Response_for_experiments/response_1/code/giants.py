@@ -136,7 +136,11 @@ def placements(model_key: str) -> list[dict]:
     every = dict(gpus=sorted(good + bad), tp=len(good + bad), pp=1)
     if model_key == "generator" or not bad:
         return [every]
-    first = dict(gpus=good, tp=1, pp=len(good))
+    # under the cap the cards are busy but far from their FLOP ceiling at small micro-batches, and a
+    # pipelined giant spreads max_num_seqs over its in-flight micro-batches: so many more sequences
+    # (the 7-card KV cache holds ~10M tokens); the sampler's warmup at that batch needs headroom
+    # outside the KV cache, which 0.92 did not leave (NCCL "unhandled cuda error" in warmup)
+    first = dict(gpus=good, tp=1, pp=len(good), seqs=1536, mem=0.88)
     if model_key == "panel-qwen":
         return [first, dict(gpus=good[:4], tp=4, pp=1), every]
     return [first, every]
@@ -204,8 +208,8 @@ def start_server(model_key: str, spares: Spares) -> runner.Server:
     for i, pl in enumerate(options):
         spares.stop(keep=[c for c in good if c not in pl["gpus"]])
         server = runner.Server(m["hf_id"], m["revision"], runner.server_len(m["hf_id"], mt), pl["tp"],
-                               FLEET / "logs" / f"{NAME}-{model_key}.server.log", max_num_seqs=512,
-                               pp=pl["pp"], gpus=",".join(map(str, pl["gpus"])))
+                               FLEET / "logs" / f"{NAME}-{model_key}.server.log", max_num_seqs=pl.get("seqs", 512),
+                               pp=pl["pp"], gpus=",".join(map(str, pl["gpus"])), mem=pl.get("mem"))
         try:
             server.wait_ready()
             spares.start([c for c in good if c not in pl["gpus"]])

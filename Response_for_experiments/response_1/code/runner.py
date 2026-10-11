@@ -216,7 +216,7 @@ class Server:
     """One `vllm serve` process for one checkpoint on the GPUs in CUDA_VISIBLE_DEVICES."""
 
     def __init__(self, hf_id: str, revision: str, max_model_len: int, tp: int, log_path: Path,
-                 max_num_seqs: int = 256, pp: int = 1, gpus: str | None = None):
+                 max_num_seqs: int = 256, pp: int = 1, gpus: str | None = None, mem: float | None = None):
         p = PLACEMENT[hf_id]
         self.hf_id, self.revision, self.max_model_len, self.tp = hf_id, revision, max_model_len, tp
         self.port, self.max_num_seqs = free_port(), max_num_seqs
@@ -224,7 +224,7 @@ class Server:
                "--host", "127.0.0.1", "--port", str(self.port), "--served-model-name", hf_id,
                "--max-model-len", str(max_model_len), "--tensor-parallel-size", str(tp),
                *(["--pipeline-parallel-size", str(pp)] if pp > 1 else []),
-               "--gpu-memory-utilization", str(p.get("mem", 0.92)), "--max-num-seqs", str(max_num_seqs),
+               "--gpu-memory-utilization", str(mem or p.get("mem", 0.92)), "--max-num-seqs", str(max_num_seqs),
                "--seed", "0", "--trust-remote-code",
                "--disable-uvicorn-access-log", *p.get("extra", [])]
         env = dict(os.environ, HF_HOME=HF_HOME, HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1",
