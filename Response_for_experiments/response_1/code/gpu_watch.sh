@@ -2,7 +2,8 @@
 # Wait for a GPU event worth acting on, print it, and exit, so whoever started this wakes up:
 #   IDLE  an allocation has cards with no resident process in IDLE_CHECKS straight snapshots, and
 #         either no AIMO dispatcher task runs on it or it is the giants' node
-#   OUT   an allocation present at start (or since) is gone (ended, preempted, cancelled)
+#   OUT   an allocation present at start (or since) is gone (ended, preempted, cancelled) while it
+#         held fleet units, or it is grn030/grn074; other losses are only logged
 # New allocations are logged but do not end the wait.
 # Reads the same cache ./gpu_top.sh draws (TimeWarp/.gpu_state.tsv, kept fresh by the gpu-watchers
 # collector; refreshed here through gpu_top.sh --once when older than 3 min). A card counts as busy
@@ -19,6 +20,7 @@ IGNORE=$ROOT/data/fleet/watch_ignore.tsv
 POLL=${POLL:-120}
 IDLE_CHECKS=${IDLE_CHECKS:-5}
 GIANTS_JOB=${GIANTS_JOB:-2063860}   # grn030: idle there is always news
+KEEP_JOBS=${KEEP_JOBS:-"2063860 2153134"}   # grn030, grn074: losing them is always news
 
 snapshot() {   # jobid node ngpu busy gpuname timeleft, one line per allocation
   local age=$(( $(date +%s) - $(stat -c %Y "$CACHE" 2>/dev/null || echo 0) ))
@@ -59,7 +61,15 @@ while :; do
     fi
   done <<< "$snap"
   for j in "${!known[@]}"; do
-    [[ -n ${now[$j]:-} ]] || events+="OUT   job $j is gone"$'\n'
+    [[ -n ${now[$j]:-} ]] && continue
+    # a lost allocation matters if it held fleet units (their leases are orphaned until stale) or is
+    # one of the long-lived nodes; an idle one recycled by the GPU watcher is only logged
+    held=$(grep -l -- "-$j-" "$ROOT"/data/fleet/leases/*/owner 2>/dev/null | xargs -r -n1 dirname | xargs -r -n1 basename | paste -sd' ')
+    if [[ -n $held || " $KEEP_JOBS " == *" $j "* ]]; then
+      events+="OUT   job $j is gone${held:+; it held: $held}"$'\n'
+    else
+      echo "$(date '+%m-%d %H:%M') OUT job $j is gone (held no unit)"
+    fi
   done
   if [[ -n $events ]]; then
     echo "$(date '+%m-%d %H:%M') GPU events:"
