@@ -158,13 +158,13 @@ def placements(model_key: str) -> list[dict]:
     # With that, the long tail of orig-deepseek still filled 1.84M tokens with ~50 sequences (each
     # decodes ~2.6 tok/s at the power cap, so throughput is the running count). vLLM's CUDA-graph
     # estimate holds back 12.6 GiB per card for graphs that took 4.7 GiB: dropping the estimate
-    # gives the cache ~8 GiB more per stage. GLM-5.1 (705 GB) leaves almost no cache over 7 stages,
-    # so it goes over all 8 cards first, the hot GPU 2 included.
+    # gives the cache ~8 GiB more per stage. GLM-5.1 over all 8 cards (12 Oct) got 3.2M tokens of
+    # cache but ran 0.7 tok/s per sequence: GPU 2 sits at 345 MHz and 97 C (thermal and power
+    # throttle) while the others run up to 1,965 MHz, and a pipeline goes at its slowest stage.
+    # Over the 7 healthy cards GLM still keeps ~2.8M tokens, so every giant now leaves GPU 2 out.
     roomy = dict(gpus=good, tp=1, pp=len(good), seqs=512, mem=0.95, extra=["--max-num-batched-tokens", "4096"],
                  env={"VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS": "0"})
     roomy_all = dict(roomy, gpus=sorted(good + bad), pp=len(good + bad))
-    if model_key == "panel-glm":
-        return [roomy_all, roomy, first, every]
     return [roomy, roomy_all, first, every]
 
 
