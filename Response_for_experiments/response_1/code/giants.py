@@ -1,34 +1,36 @@
 """The giants' programme: generator, panel, and the CPU steps between them (Instruction 3), then the
 evaluated cells (Instructions 2 and 4) once the giants are done. One or two nodes run it at once:
 
-  h200  grn030, 8xH200 (power-capped): every step. The only node that holds GLM-5.1 (705 GB) and
-        the generator, Kimi-K2 (1 TB), which do not fit 8 x 96 GB.
-  rtx   grn074, 8x RTX PRO 6000 Blackwell (96 GB, PCIe): the Qwen and DeepSeek rewrite checks, so
-        that they run beside GLM's on grn030 instead of after them; and the accept steps.
+  h200  grn030, 8xH200 (power-capped): the only node that holds GLM-5.1 (705 GB) and the
+        generator, Kimi-K2 (1 TB), which do not fit 8 x 96 GB; DeepSeek's calibration checks and
+        60% of its recent ones, which it runs two to three times as fast as rtx.
+  rtx   grn074, 8x RTX PRO 6000 Blackwell (96 GB, PCIe): Qwen's rewrite checks and the other 40%
+        of DeepSeek's recent ones, beside grn030's work instead of after it; and the accept steps.
 
-The four giants (0.4-1 TB each) take a whole node, one at a time. The order keeps a loaded model
-busy across adjacent steps and gets the calibration problems through every step first, as
-Instructions 3 and 4 ask:
+The four giants (0.4-1 TB each) take a whole node, one at a time. Calibration comes before recent
+on every node, as Instructions 3 and 4 ask:
 
   originals  panel-qwen, panel-deepseek  (each with its 4 smoke requests)          h200
   generation generator                   (with its 4 smoke requests)               h200
   originals  panel-glm                                                             h200
   CPU        panel-requests              keys.json, candidates.parquet, panel_variants.jsonl
-  rewrites   calibration: glm (h200); deepseek, qwen (rtx, or h200 when no rtx node can)
+  rewrites   calibration: glm, deepseek (h200); qwen (rtx)
   CPU        accept + variant-requests   (Instruction 4 starts)                    either node
-  rewrites   recent:      qwen, deepseek (rtx, or h200 when no rtx node can); glm (h200)
+  rewrites   recent:      glm, deepseek part h (h200); qwen, deepseek part r (rtx)
   CPU        accept + variant-requests                                             either node
   rewrites   pool:        glm, deepseek, qwen, then accept + variant-requests (final)
   then each node runs fleet workers on the evaluated cells like every other node.
 
 A node runs a step under a lease (data/fleet/giants/<step>.lease), so no step runs on two nodes,
 and marks it done (<step>.done). Every step is resumable (the runner skips finished request_ids),
-so a restart, or a node taking over a dead node's lease, picks up where it stopped. With no rtx
-node alive, the h200 node runs every step in the order above, as it did alone.
+so a restart, or a node taking over a dead node's lease, picks up where it stopped. A step goes to
+another role only while no live node of its own can run it; with no rtx node alive, the h200 node
+runs every step, in the order of STEPS.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -70,10 +72,24 @@ FREE_MIB = 1024           # a card holding more is still in use by some process
 # run that logs one is over, whatever the process does next.
 FATAL = re.compile(rb"OutOfMemoryError|CUDA out of memory|WorkerProc hit an exception"
                    rb"|Engine core initialization failed|EngineCore failed to start")
+# The step list's version, in every node's alive file (the giants.py before versions leaves it empty:
+# version 1, where DeepSeek's recent checks were one step). Nodes of different versions name the
+# same work differently and see neither each other's leases nor done markers for it, so no node
+# runs DeepSeek's recent checks while a live node runs another version (versioned_out). Every other
+# step is the same in both.
+STEPS_VERSION = 2
 
 
-class LeaseLost(RuntimeError):
+class Abandon(RuntimeError):
+    """This node must stop the step and leave it, unfinished and unmarked, to whoever may run it."""
+
+
+class LeaseLost(Abandon):
     """The step's lease passed to another node: this node stops the step and leaves it to that one."""
+
+
+class VersionClash(Abandon):
+    """A live node runs another step list: no DeepSeek recent work until every node runs this one."""
 
 
 class Unrunnable(RuntimeError):
@@ -133,22 +149,38 @@ def panel_requests():
               "--panel-records", "data/records/panel_originals/*.jsonl")
 
 
-def gpu(step: str, model_key: str, parts: list[tuple[str, int | None]], deps=(), roles=(H200,), prefer=None) -> dict:
-    """A step on a giant. `roles` may run it; `prefer`, if given, get it while a node of theirs can."""
+def gpu(step: str, model_key: str, parts: list[tuple[str, int | None]], deps=(), roles=(H200,), prefer=None,
+        part: str | None = None) -> dict:
+    """A step on a giant. `roles` may run it; `prefer`, if given, get it while a live node of theirs
+    can; `part`, only the requests of problems in that part (part_of)."""
     return dict(kind="gpu", name=step, model_key=model_key, parts=parts, deps=list(deps), roles=tuple(roles),
-                prefer=tuple(prefer or roles))
+                prefer=tuple(prefer or roles), part=part)
 
 
 def cpu(step: str, fn, deps=(), roles=(H200, RTX)) -> dict:
-    return dict(kind="cpu", name=step, fn=fn, model_key=None, deps=list(deps), roles=tuple(roles), prefer=tuple(roles))
+    return dict(kind="cpu", name=step, fn=fn, model_key=None, deps=list(deps), roles=tuple(roles), prefer=tuple(roles),
+                part=None)
+
+
+# DeepSeek's recent checks are split by problem between the nodes, in proportion to their speed
+# (12 Oct: ~600-900 tok/s on grn030's 7-stage pipeline, ~270 on grn074, where the TRITON_MLA decode
+# buffer limits it to 32 sequences): GLM's ~180M recent tokens and DeepSeek's ~190M on grn030 alone
+# would outlast its allocation (19 Oct 13:23). A hash of the problem id, so the parts never move
+# when pipeline.py regenerates the request file, and a problem's variants stay together.
+H_SHARE = 60
+
+
+def part_of(problem_id: str) -> str:
+    return "h" if int(hashlib.sha1(problem_id.encode()).hexdigest(), 16) % 100 < H_SHARE else "r"
 
 
 ORIG = [("smoke", None), ("panel_originals", None)]
 PV = ["panel-requests"]
-# Qwen3.5-397B and DeepSeek-R1 fit grn074's 8 x 96 GB: their rewrite checks go there, beside GLM's on
-# grn030, which takes them only when no rtx node can (none alive, or the model does not start there)
-# or when it has nothing of its own left to run.
-EITHER = dict(roles=(H200, RTX), prefer=(RTX,))
+TO_H200 = dict(roles=(H200, RTX), prefer=(H200,))
+TO_RTX = dict(roles=(H200, RTX), prefer=(RTX,))
+# In order of preference on h200. GLM's recent checks before DeepSeek's: only grn030 can run GLM,
+# and DeepSeek's part h passes to grn074 if grn030's allocation ends first. DeepSeek's calibration
+# checks stay whole and go to h200 (~12 h there, ~38 h on rtx: the calibration labels wait on them).
 STEPS = [
     gpu("orig-qwen", "panel-qwen", ORIG),
     gpu("orig-deepseek", "panel-deepseek", ORIG),
@@ -156,26 +188,30 @@ STEPS = [
     gpu("orig-glm", "panel-glm", ORIG),
     cpu("panel-requests", panel_requests, deps=["orig-qwen", "orig-deepseek", "generation", "orig-glm"], roles=(H200,)),
     gpu("pv-cal-glm", "panel-glm", [("panel_variants", 0)], PV),
-    gpu("pv-cal-deepseek", "panel-deepseek", [("panel_variants", 0)], PV, **EITHER),
-    gpu("pv-cal-qwen", "panel-qwen", [("panel_variants", 0)], PV, **EITHER),
+    gpu("pv-cal-deepseek", "panel-deepseek", [("panel_variants", 0)], PV, **TO_H200),
+    gpu("pv-cal-qwen", "panel-qwen", [("panel_variants", 0)], PV, **TO_RTX),
     cpu("accept-cal", accept_and_request(0), deps=["pv-cal-glm", "pv-cal-deepseek", "pv-cal-qwen"]),
-    gpu("pv-rec-qwen", "panel-qwen", [("panel_variants", 1)], PV, **EITHER),
-    gpu("pv-rec-deepseek", "panel-deepseek", [("panel_variants", 1)], PV, **EITHER),
     gpu("pv-rec-glm", "panel-glm", [("panel_variants", 1)], PV),
+    gpu("pv-rec-deepseek-h", "panel-deepseek", [("panel_variants", 1)], PV, **TO_H200, part="h"),
+    gpu("pv-rec-deepseek-r", "panel-deepseek", [("panel_variants", 1)], PV, **TO_RTX, part="r"),
+    gpu("pv-rec-qwen", "panel-qwen", [("panel_variants", 1)], PV, **TO_RTX),
     # after accept-cal as well: two accepts at once would write the same derived files
-    cpu("accept-rec", accept_and_request(1), deps=["accept-cal", "pv-rec-qwen", "pv-rec-deepseek", "pv-rec-glm"]),
+    cpu("accept-rec", accept_and_request(1),
+        deps=["accept-cal", "pv-rec-glm", "pv-rec-deepseek-h", "pv-rec-deepseek-r", "pv-rec-qwen"]),
     gpu("pv-pool-glm", "panel-glm", [("panel_variants", 2)], PV),
-    gpu("pv-pool-deepseek", "panel-deepseek", [("panel_variants", 2)], PV, **EITHER),
-    gpu("pv-pool-qwen", "panel-qwen", [("panel_variants", 2)], PV, **EITHER),
+    gpu("pv-pool-deepseek", "panel-deepseek", [("panel_variants", 2)], PV, **TO_RTX),
+    gpu("pv-pool-qwen", "panel-qwen", [("panel_variants", 2)], PV, **TO_RTX),
     cpu("accept-final", accept_and_request(None, final=True),
         deps=["accept-rec", "pv-pool-glm", "pv-pool-deepseek", "pv-pool-qwen"]),
 ]
-# Each role's order of preference, calibration before recent before pool. h200 keeps the single-node
-# order above. rtx goes the same way about it: the model loaded at the end of one split starts the
-# next (Qwen, DeepSeek | DeepSeek, Qwen | Qwen, DeepSeek), one giant load fewer per split change.
+# Each role's order of preference, calibration before recent before pool; accept-cal as soon as it
+# is ready, wherever, since a node looks for its next step only between steps. rtx keeps Qwen loaded
+# from its calibration to its recent checks and then loads DeepSeek once; a step of another role
+# (DeepSeek's calibration and part h on rtx, Qwen's and part r on h200) is its own only while no
+# live node of that role can run it, and then follows the model already loaded where it can.
 ORDER = {H200: [s["name"] for s in STEPS],
-         RTX: ["pv-cal-qwen", "pv-cal-deepseek", "accept-cal", "pv-rec-deepseek", "pv-rec-qwen", "accept-rec",
-               "pv-pool-qwen", "pv-pool-deepseek", "accept-final"]}
+         RTX: ["pv-cal-qwen", "pv-cal-deepseek", "accept-cal", "pv-rec-qwen", "pv-rec-deepseek-r", "pv-rec-deepseek-h",
+               "accept-rec", "pv-pool-qwen", "pv-pool-deepseek", "accept-final"]}
 assert all(s["name"] in ORDER[r] for s in STEPS for r in s["roles"])
 FILES = {"smoke": "smoke.jsonl", "panel_originals": "panel_originals.jsonl", "generation": "generation.jsonl",
          "panel_variants": "panel_variants.jsonl"}
@@ -187,12 +223,13 @@ MAX_SPLIT = 1
 DEFERRED = {"pv-pool-glm", "pv-pool-deepseek", "pv-pool-qwen"}
 
 
-def requests_for(model_key: str, parts) -> list[tuple[str, list[dict]]]:
+def requests_for(model_key: str, parts, part: str | None = None) -> list[tuple[str, list[dict]]]:
     out = []
     for phase, split in parts:
         rows = [r for r in runner.read_jsonl(DATA / "requests" / FILES[phase])
                 if r["model_key"] == model_key and int(r["priority"]) <= MAX_SPLIT
-                and (split is None or int(r["priority"]) == split)]
+                and (split is None or int(r["priority"]) == split)
+                and (part is None or part_of(r["problem_id"]) == part)]
         out.append((phase, rows))
     return out
 
@@ -301,13 +338,16 @@ def rtx_placements(model_key: str) -> list[dict]:
     2 GiB, 1.7 GiB were free; 12 Oct), so it keeps the estimate and more headroom, then less again.
     DeepSeek-R1's heaviest pipeline stage (84-87 GiB) cannot fit a card, so it runs tensor-parallel
     only, which splits it evenly; decode context parallelism shards MLA's KV cache, which every
-    tensor-parallel rank would otherwise hold whole. GLM-5.1 and Kimi-K2 have none."""
+    tensor-parallel rank would otherwise hold whole. Its TRITON_MLA decode reserves max_num_seqs x
+    heads x KV splits x 513 fp32 for logits: 32 GiB at 128 sequences ran out of memory, ~8 GiB at 32
+    fits, with 780,672 tokens of KV cache and ~270 tok/s at 32 running (measured 12 Oct). GLM-5.1 and
+    Kimi-K2 have none."""
     good, _ = node_gpus()
     if model_key == "panel-qwen":
         return [dict(gpus=good, tp=1, pp=len(good), seqs=512, mem=0.90, extra=["--max-num-batched-tokens", "4096"]),
                 dict(gpus=good, tp=1, pp=len(good), seqs=256, mem=0.85, extra=["--max-num-batched-tokens", "2048"])]
     if model_key == "panel-deepseek":
-        return [dict(gpus=good, tp=len(good), pp=1, seqs=128, mem=0.94,
+        return [dict(gpus=good, tp=len(good), pp=1, seqs=32, mem=0.94,
                      extra=["--decode-context-parallel-size", str(len(good)), "--max-num-batched-tokens", "2048"])]
     return []
 
@@ -499,15 +539,12 @@ def wait_cards_free(gpus: list[int]) -> None:
         time.sleep(CARDS_POLL_S)
 
 
-def start_server(model_key: str, spares: Spares, role: str = H200, beat: Beat | None = None) -> runner.Server:
+def start_server(model_key: str, spares: Spares, role: str = H200, mind=lambda: None) -> runner.Server:
     """The giant's server under the first of its placements that starts. If none does: on h200 the
     programme stops, as it always has; on rtx the model is Unrunnable there and the h200 node gets
-    its steps. A start whose log shows a FATAL line has failed, whether or not the process exits."""
-    def mind() -> None:     # once a minute of a long start: is the step still this node's?
-        if beat is not None:
-            beat.ensure()
-            if beat.lost:
-                raise LeaseLost(f"while starting {model_key}")
+    its steps. A start whose log shows a FATAL line has failed, whether or not the process exits.
+    `mind`, called once a minute of a long start, raises Abandon when the step is no longer this
+    node's to run."""
     m = MODELS[model_key]
     marker = Path(runner.HF_HOME) / "done" / DOWNLOAD_KEY[model_key]
     while not marker.exists():
@@ -545,7 +582,7 @@ def start_server(model_key: str, spares: Spares, role: str = H200, beat: Beat | 
             mind()
             if i == len(options) - 1 and role != RTX:
                 raise
-        except BaseException:           # a lost lease, a SIGTERM: no server left behind
+        except BaseException:           # a step abandoned, a SIGTERM: no server left behind
             server.stop()
             raise
     raise Unrunnable(f"no placement of {model_key} starts on {role} ({len(options)} tried)")
@@ -759,6 +796,35 @@ def live_roles() -> set[str]:
     return out
 
 
+def versioned_out() -> dict[str, int]:
+    """Live nodes on another step list than this one's, host -> its STEPS_VERSION (an empty alive
+    file: 1). A node without a role runs no step and does not count; nor does a file not read."""
+    out = {}
+    try:
+        files = list(STATE.glob("node-*.alive"))
+    except OSError:
+        return out
+    for f in files:
+        role, _, host = f.name[len("node-"):-len(".alive")].partition("-")
+        if role == "none":
+            continue
+        try:
+            if time.time() - f.stat().st_mtime >= ALIVE_STALE_S:
+                continue
+            text = f.read_text().strip()
+        except OSError:
+            continue
+        version = int(text) if text.isdigit() else 1
+        if version != STEPS_VERSION:
+            out[host] = version
+    return out
+
+
+def versioned(s: dict) -> bool:
+    """A step named differently in another step list: DeepSeek's recent checks."""
+    return s["name"].startswith("pv-rec-deepseek")
+
+
 def legacy_giants() -> str | None:
     """A host whose giants log is fresh but that never wrote an alive file: a giants.py from before
     leases (grn030's, until the restart that follows panel-requests), which runs every step in order
@@ -779,23 +845,29 @@ def runnable(s: dict, role: str) -> bool:
     return (role in s["roles"] and name not in DEFERRED and not done(name) and not failed_marker(name).exists()
             and all(settled(d) for d in s["deps"])
             and not (s["model_key"] and unrunnable_marker(s["model_key"], role).exists())
-            and lease_holder(name) is None)
+            and lease_holder(name) is None
+            and not (versioned(s) and versioned_out()))
+
+
+def mine(s: dict, role: str, live: set[str]) -> bool:
+    """A step this role prefers, or one no live node of a preferring role can run (none alive, or
+    the model will not start there). A busy node of the preferring role keeps its steps: the work
+    is split so that each node has its own, and a step taken over by the slower node for want of
+    anything else to do could leave the faster one idle at the end."""
+    return role in s["prefer"] or not any(r in live and not unrunnable_marker(s["model_key"], r).exists()
+                                          for r in s["prefer"])
 
 
 def pick(role: str) -> dict | None:
-    """The next step for a node of this role, in the role's order: its own steps first (those its
-    role is preferred for, and those no live node of a preferred role can run); with none of those
-    runnable, a step another role prefers that nobody holds."""
+    """The next of this node's own runnable steps, in the role's order."""
     live = live_roles() | {role}
-    ready = [s for s in STEPS if runnable(s, role)]
-    own = [s for s in ready if role in s["prefer"]
-           or not any(r in live and not unrunnable_marker(s["model_key"], r).exists() for r in s["prefer"])]
-    return min(own or ready, key=lambda s: ORDER[role].index(s["name"]), default=None)
+    return min((s for s in STEPS if runnable(s, role) and mine(s, role, live)),
+               key=lambda s: ORDER[role].index(s["name"]), default=None)
 
 
 def waiting_on(role: str) -> str:
     """Why nothing runs here: each open step this role may run, and what holds it."""
-    out = []
+    out, live, other = [], live_roles() | {role}, versioned_out()
     for s in STEPS:
         name = s["name"]
         if role not in s["roles"] or settled(name):
@@ -804,7 +876,10 @@ def waiting_on(role: str) -> str:
         deps = [d for d in s["deps"] if not settled(d)]
         why = ("failed, see fleet/failed" if failed_marker(name).exists() else f"run by {holder}" if holder
                else "will not start here" if s["model_key"] and unrunnable_marker(s["model_key"], role).exists()
-               else f"needs {', '.join(deps)}" if deps else "left to the preferred node")
+               else f"needs {', '.join(deps)}" if deps
+               else "left to the preferred node" if not mine(s, role, live)
+               else f"waits for {', '.join(f'{h} (steps version {v})' for h, v in other.items())} to run steps "
+                    f"version {STEPS_VERSION}" if versioned(s) and other else "ready")
         out.append(f"{name} ({why})")
     return "; ".join(out)
 
@@ -823,16 +898,29 @@ def finish() -> bool:
 
 class Beat:
     """This node's pulse, from a thread, so that a long server start or CPU step never misses one:
-    it touches node-<role>-<host>.alive, and the heartbeat of the step lease the node holds while
-    that lease is still its own. A lease found to be another's LOST_AFTER beats in a row makes the
-    step `lost`, and the main thread stops it (Node.tick, start_server, the accept wait)."""
+    it keeps node-<role>-<host>.alive fresh, holding STEPS_VERSION, and the heartbeat of the step
+    lease the node holds while that lease is still its own. A lease found to be another's
+    LOST_AFTER beats in a row makes the step `lost`, and the main thread stops it (Node.mind)."""
 
     def __init__(self, role: str):
         self.alive = STATE / f"node-{role}-{HOST}.alive"
         self.lock, self.stopping, self.thread = threading.Lock(), threading.Event(), None
         self.held, self.misses, self.lost = None, 0, False
-        self.alive.touch()      # before anything is logged: see legacy_giants
+        self._alive()           # before anything is logged: see legacy_giants
         self.ensure()
+
+    def _alive(self) -> None:
+        """Fresh, and holding this node's step-list version; written whole (a reader never sees it
+        empty, which would read as version 1), so only when it is not already right."""
+        try:
+            if self.alive.read_text().strip() == str(STEPS_VERSION):
+                self.alive.touch()
+                return
+        except FileNotFoundError:
+            pass
+        tmp = self.alive.with_name(f".{self.alive.name}.{os.getpid()}")
+        tmp.write_text(f"{STEPS_VERSION}\n")
+        tmp.replace(self.alive)
 
     def ensure(self) -> None:
         """Start the thread, or start it again if it died: a dead heartbeat lets the lease go stale
@@ -857,7 +945,7 @@ class Beat:
 
     def _run(self) -> None:
         while not self.stopping.is_set():
-            for fn in (self._lease, self.alive.touch):
+            for fn in (self._lease, self._alive):
                 try:
                     fn()
                 except Exception as exc:  # noqa: BLE001  (a missed beat is retried in a minute)
@@ -895,7 +983,7 @@ class Node:
         good, bad = node_gpus()
         self.role, self.beat, self.cards, self.bad = role, beat, sorted(good + bad), bad
         self.spares, self.server, self.server_key = Spares(card_vram()), None, None
-        self.watch, self.gen, self.moved = None, None, None
+        self.watch, self.gen, self.moved, self.step = None, None, None, None
         self.spares.start(bad)
 
     def stop_server(self) -> None:
@@ -905,9 +993,20 @@ class Node:
 
     def load(self, model_key: str) -> None:
         self.stop_server()
-        self.server, self.server_key = start_server(model_key, self.spares, self.role, self.beat), model_key
+        self.server, self.server_key = start_server(model_key, self.spares, self.role, self.mind), model_key
         self.watch = LogWatch(self.server.log_path)     # from here on: what the running server logs
         self.gen = self.moved = None
+
+    def mind(self) -> None:
+        """Raise Abandon if the running step is no longer this node's to run: its lease passed to
+        another node, or (DeepSeek's recent checks) a live node runs another step list."""
+        self.beat.ensure()
+        if self.beat.lost:
+            raise LeaseLost("the step's lease is another node's now")
+        other = versioned_out() if self.step and versioned(self.step) else {}
+        if other:
+            raise VersionClash(f"{', '.join(f'{h} runs steps version {v}' for h, v in other.items())}, "
+                               f"this node version {STEPS_VERSION}")
 
     def close(self) -> None:
         self.spares.stop()
@@ -936,10 +1035,14 @@ class Node:
             self.beat.ensure()
             if not (self.server and self.server.alive()):
                 return
-            why = "the step's lease is another node's now" if self.beat.lost else self.hung()
+            try:
+                self.mind()
+                why = self.hung()
+            except Abandon as exc:
+                why = str(exc)
             if why:
                 log(f"stopping the server: {why}")
-                self.server.stop()      # the runs end with ServerDied: lost lease, or a retry
+                self.server.stop()      # the runs end with ServerDied: abandoned (run_gpu), or a retry
         except Exception as exc:  # noqa: BLE001  (must not raise inside run_concurrently)
             log(f"tick failed: {exc!r}")
 
@@ -962,14 +1065,14 @@ class Node:
     def run(self, step: dict, token: str) -> None:
         name = step["name"]
         log(f"=== step {name}")
-        t0 = time.time()
+        t0, self.step = time.time(), step
         try:
             if step["kind"] == "cpu":
                 step["fn"]()
             else:
                 self.run_gpu(step)
-        except LeaseLost as exc:
-            log(f"step {name} stopped {exc}; its new holder finishes it")
+        except Abandon as exc:
+            log(f"step {name} left unfinished: {exc}")
             return
         except Unrunnable as exc:
             # the lease goes first: a node that saw the marker while the lease still held would
@@ -988,6 +1091,8 @@ class Node:
                 failed_marker(name).parent.mkdir(parents=True, exist_ok=True)
                 failed_marker(name).write_text(f"{now_iso()} {NAME}: {exc!r}\n")
             raise
+        finally:
+            self.step = None
         if holds(name, token):
             mark_done(name, t0)
         else:
@@ -995,8 +1100,9 @@ class Node:
 
     def run_gpu(self, step: dict) -> None:
         name, model_key = step["name"], step["model_key"]
-        batches = requests_for(model_key, step["parts"])
+        batches = requests_for(model_key, step["parts"], step["part"])
         for attempt in range(3):
+            self.mind()
             left = sum(len({r["request_id"] for r in rows} - runner.done_ids(phase, model_key)) for phase, rows in batches)
             if not left:        # finished by an earlier holder or attempt: no giant to load for nothing
                 log(f"{name}: every request already has a record")
@@ -1010,8 +1116,7 @@ class Node:
                 run_concurrently(self.server, batches, name, tick=self.tick)
                 return
             except runner.ServerDied as exc:
-                if self.beat.lost:
-                    raise LeaseLost("(lease lost)") from exc
+                self.mind()     # stopped by tick for a lost lease or another step list: no retry
                 log(f"SERVER DIED in {name} (attempt {attempt + 1}): {exc}")
                 self.stop_server()
         if self.role == RTX:    # the h200 node can still run it; crashing would idle this node too
