@@ -1,0 +1,7 @@
+# Second giants node (role rtx) on any 8x RTX PRO 6000 allocation; spare lines for re-placement after preemption.
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh giants
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh giants
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh giants
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh giants
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh giants
+bash /scratch/general/nfs1/u1592009/AIMO-Interpretability-Challenge-LARGE---Team-BakeNekos/Response_for_experiments/response_1/code/node.sh giants
