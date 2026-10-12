@@ -20,7 +20,10 @@ workers run on one node and several nodes share the work, so each worker appends
 file, data/fleet/parts/<phase>/<model_key>/<worker>.jsonl, plus a tiny id sidecar used for resume
 and scheduling. `fleet.py merge` concatenates the parts into the contract's
 data/records/<phase>/<model_key>.jsonl; pipeline.py keeps the last error-free record per
-request_id, so a duplicate can never count twice.
+request_id, so a duplicate can never count twice. A fleet unit can be shared by its owner and
+helpers on other cards (fleet.py, "helping"): a worker sends a request only once it holds the
+request's claim and keeps the result only while it still does, so payloads and records are
+exactly those of a single worker.
 
 Standalone use (one node, all its GPUs, every model_key in the file one after another):
     python runner.py data/requests/smoke.jsonl [--model-key K] [--phase-dir smoke-ceiling --max-tokens N]
@@ -38,6 +41,7 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -74,6 +78,9 @@ PLACEMENT = {
 GCC13 = "/uufs/chpc.utah.edu/sys/spack/v10/linux-rocky8-nehalem/gcc-8.5.0/gcc-13.4.0-r5tlvf4ek2zw3zuofly3smlbfhggisrh"
 MOE_CONFIGS = "/scratch/general/vast/u1592009/aimo_envs/moe_configs"
 PROMPT_MARGIN = 8192   # room for the prompt on top of max_tokens; prompts here are < 4k tokens
+REFRESH_S = 60         # how stale a worker's view of the others' progress on a shared unit may get
+WAIT_S = 30            # how often an owner looks again at a request a helper holds
+LOAD_S = 5             # how old a reading of an engine's /metrics may be
 
 
 def now_iso() -> str:
@@ -174,6 +181,69 @@ def done_ids(phase_dir: str, model_key: str) -> set[str]:
     return done
 
 
+class _Sidecars:
+    """done_ids for the once-a-minute view of a shared unit, read incrementally: sidecars are
+    append-only, so a refresh opens each (which revalidates its size over NFS) and reads only the
+    bytes added since. A sidecar that shrank or vanished takes its ids with it. Resume and the done
+    marker use done_ids, a fresh full read."""
+
+    def __init__(self, path: Path):
+        self.path, self.files, self.ids, self.t = path, {}, set(), 0.0    # files: name -> [offset, ids]
+        self.lock = threading.Lock()
+
+    def refresh(self) -> None:
+        dropped, names = False, set()
+        for side in self.path.glob("*.tsv"):
+            names.add(side.name)
+            entry = self.files.get(side.name)
+            try:
+                with open(side, "rb") as handle:
+                    size = os.fstat(handle.fileno()).st_size
+                    if entry is not None and size < entry[0]:     # rewritten: its old ids go
+                        entry, dropped = None, True
+                    if entry is not None and size == entry[0]:
+                        continue
+                    off = entry[0] if entry else 0
+                    handle.seek(off)
+                    chunk = handle.read(size - off)
+            except OSError:
+                continue
+            if entry is None:
+                entry = self.files[side.name] = [0, set()]
+            # Whole lines only. Another node's NFS client can show a file's new size before its bytes
+            # (NULs until they land), so the offset stops at the line holding the first NUL, to be
+            # read again; the lines past it count now too, in case that hole never fills.
+            end = chunk.rfind(b"\n") + 1
+            for line in chunk[:end].replace(b"\0", b"\n").decode("utf-8", "replace").splitlines():
+                parts = line.split("\t")
+                if len(parts) >= 2 and parts[1] == "1":
+                    entry[1].add(parts[0])
+                    self.ids.add(parts[0])
+            nul = chunk.find(b"\0", 0, end)
+            entry[0] = off + (end if nul < 0 else chunk.rfind(b"\n", 0, nul) + 1)
+        for name in set(self.files) - names:
+            if not (self.path / name).exists():  # gone, not just missed by a listing
+                del self.files[name]
+                dropped = True
+        if dropped:
+            self.ids = set().union(*(entry[1] for entry in self.files.values()))
+        self.t = time.time()
+
+
+_SIDECARS: dict[tuple[str, str], _Sidecars] = {}
+_SIDECARS_LOCK = threading.Lock()
+
+
+def done_view(phase_dir: str, model_key: str, max_age: float = 0.0) -> set[str]:
+    """The incremental done_ids, refreshed if older than max_age: a live set, not to be changed."""
+    with _SIDECARS_LOCK:
+        view = _SIDECARS.setdefault((phase_dir, model_key), _Sidecars(ids_dir(phase_dir, model_key)))
+    with view.lock:
+        if time.time() - view.t >= max_age:
+            view.refresh()
+        return view.ids
+
+
 class RecordWriter:
     def __init__(self, phase_dir: str, model_key: str, worker: str):
         part = FLEET / "parts" / phase_dir / model_key / f"{worker}.jsonl"
@@ -192,6 +262,7 @@ class RecordWriter:
         ok = "1" if record["error"] is None else "0"
         self.side.write(f"{record['request_id']}\t{ok}\t{max_tokens}\t{self.worker}\t{record['utc']}\n")
         self.side.flush()
+        os.fsync(self.side.fileno())    # other nodes decide from it what is left to send
 
     def close(self) -> None:
         self.part.close()
@@ -272,10 +343,16 @@ class Server:
     def alive(self) -> bool:
         return self.proc.poll() is None
 
-    def wait_ready(self, timeout: float = 5400) -> None:
+    def wait_ready(self, timeout: float = 5400, heartbeat=None) -> None:
         import urllib.request
-        t0 = time.time()
+        t0 = beat = time.time()
         while time.time() - t0 < timeout:
+            if heartbeat and time.time() - beat >= 60:   # a long start must not let the caller's lease go stale
+                try:
+                    heartbeat()
+                except OSError:
+                    pass
+                beat = time.time()
             if not self.alive():
                 raise ServerDied(f"server exited rc={self.proc.returncode}; see {self.log_path}")
             try:
@@ -349,36 +426,122 @@ async def _complete(session, server: Server, req: dict, ids: list[int], max_toke
     return record
 
 
+_GAUGES = {"vllm:num_requests_running": "running", "vllm:num_requests_waiting": "waiting",
+           "vllm:kv_cache_usage_perc": "kv",
+           "vllm:generation_tokens_total": "gen"}      # a counter: the engine's progress, optional
+
+
+async def engine_load(session, server: Server) -> dict | None:
+    """The engine scheduler's gauges from /metrics, or None if they cannot be read."""
+    import aiohttp
+    try:
+        async with session.get(server.url + "/metrics", timeout=aiohttp.ClientTimeout(total=20)) as resp:
+            text = await resp.text()
+        out = {}
+        for line in text.splitlines():
+            name = line.split("{", 1)[0].split(" ", 1)[0]
+            if name in _GAUGES:
+                out[_GAUGES[name]] = out.get(_GAUGES[name], 0.0) + float(line.rsplit(" ", 1)[1])
+        return out if {"running", "waiting", "kv"} <= set(out) else None
+    except Exception:  # noqa: BLE001  (without a reading, sharing a unit only gets more cautious)
+        return None
+
+
 async def _run(server: Server, reqs: list[dict], ids: dict, writer, max_tokens_of, concurrency: int,
-               label: str, heartbeat=None) -> list[dict]:
+               label: str, heartbeat=None, share=None) -> list[dict]:
+    """Send `reqs` in order through `concurrency` slots. With a `share` (fleet.py OwnerShare or
+    HelperShare), the share decides at each slot whether to send the request (it claims it first),
+    a result is kept only while the claim is still this worker's, and once a minute requests are
+    aborted whose claim has passed to another worker or whose unit is done. Nothing else is
+    aborted: a request aborted and sent again would keep whichever draw finished first."""
     import aiohttp
     errored, sem = [], asyncio.Semaphore(concurrency)
     stats = dict(done=0, tokens=0, t0=time.time())
+    flight, aborted, tasks = {}, set(), []      # flight: this worker's requests in its engine, request_id -> task
+    load = dict(t=0.0, value=None)
+
+    async def engine(session):
+        if time.time() - load["t"] >= LOAD_S:
+            load["value"], load["t"] = await engine_load(session, server), time.time()
+        return load["value"]
+
+    async def send(session, req):
+        rid, mt = req["request_id"], max_tokens_of(req["model_key"])
+        if share is None:
+            return await _complete(session, server, req, ids[rid], mt), mt
+        task = asyncio.ensure_future(_complete(session, server, req, ids[rid], mt))
+        flight[rid] = task
+        share.started(rid)
+        rec = None
+        try:
+            try:
+                rec = await task
+            except asyncio.CancelledError:
+                if rid not in aborted or asyncio.current_task().cancelling():
+                    raise                   # the run itself is being cancelled
+            # Kept only while the claim is still this worker's: of two copies the claimer survives,
+            # never the first to finish. An abort reported as a connection error is no failure.
+            if rec is not None and (not share.keep(rid) or (rid in aborted and rec["error"] is not None)):
+                rec = None
+        finally:
+            flight.pop(rid, None)
+            aborted.discard(rid)
+            share.finished(rid, rec is not None and rec["error"] is None)
+        return rec, mt
 
     async def one(session, req):
-        async with sem:  # FIFO wake-up keeps the file's priority order
-            mt = max_tokens_of(req["model_key"])
-            rec = await _complete(session, server, req, ids[req["request_id"]], mt)
+        while True:
+            async with sem:  # FIFO wake-up keeps the file's priority order
+                # Decided only once the slot is ours: the wait for it can be long, and meanwhile
+                # another worker sharing the unit may have finished or claimed the request.
+                verdict = await share.verdict(req["request_id"], lambda: engine(session)) if share else "run"
+                if verdict == "run":
+                    rec, mt = await send(session, req)
+                    if rec is not None:
+                        break
+                    continue                # aborted or not kept: look again
+            if verdict == "skip":
+                share.skipped += 1
+                return
+            await asyncio.sleep(WAIT_S)     # "wait": a live helper holds it
         writer.write(rec, mt)
         stats["done"] += 1
         stats["tokens"] += rec["completion_tokens"] or 0
         if rec["error"] is not None:
             errored.append(req)
 
-    async def progress():
+    async def tend(session):
+        """Take in the other workers' progress; abort what is no longer this worker's to finish."""
+        share.refresh(await engine(session))
+        await share.slow()
+        for rid in [r for r in flight if share.abort(r)]:
+            aborted.add(rid)
+            flight[rid].cancel()
+
+    async def progress(session):
         while True:
-            await asyncio.sleep(60)
+            await asyncio.sleep(REFRESH_S if share else 60)
             el = time.time() - stats["t0"]
             log(f"{label}: {stats['done']}/{len(reqs)} done, {stats['tokens'] / max(el, 1):.0f} tok/s, "
-                f"{len(errored)} errors")
+                f"{len(errored)} errors" + (f", {share.skipped} skipped, {len(flight)} in flight" if share else ""))
             if heartbeat:
-                heartbeat()
+                try:
+                    heartbeat()
+                except OSError as exc:      # one NFS hiccup must not end the heartbeat, and the lease, for good
+                    log(f"{label}: heartbeat failed: {exc!r}")
+            if share:
+                try:
+                    await tend(session)
+                except Exception as exc:  # noqa: BLE001  (sharing is an optimisation; the unit goes on)
+                    log(f"{label}: sharing step failed: {exc!r}")
 
     timeout = aiohttp.ClientTimeout(total=None, sock_connect=60, sock_read=None)
     connector = aiohttp.TCPConnector(limit=0)
     async with aiohttp.ClientSession(timeout=timeout, connector=connector) as session:
-        ticker = asyncio.create_task(progress())
-        tasks = [asyncio.create_task(one(session, r)) for r in reqs]
+        if share:
+            share.begin()
+        ticker = asyncio.create_task(progress(session))
+        tasks += [asyncio.create_task(one(session, r)) for r in reqs]
         try:
             for fut in asyncio.as_completed(tasks):
                 await fut
@@ -393,8 +556,10 @@ async def _run(server: Server, reqs: list[dict], ids: dict, writer, max_tokens_o
 
 
 def run_requests(server: Server, reqs: list[dict], phase_dir: str, worker: str, max_tokens_of=max_tokens_for,
-                 concurrency: int | None = None, label: str = "", heartbeat=None) -> dict:
-    """Send every not-yet-done request; retry the errored ones once; return counts."""
+                 concurrency: int | None = None, label: str = "", heartbeat=None, share=None) -> dict:
+    """Send every not-yet-done request; retry the errored ones once; return counts. With a `share`
+    (fleet.py), workers on other cards run requests of the same unit; `skipped` counts those this
+    worker left to them, which are neither errors nor retried."""
     if not reqs:
         return dict(sent=0, errors=0)
     done = {mk: done_ids(phase_dir, mk) for mk in {r["model_key"] for r in reqs}}
@@ -419,17 +584,20 @@ def run_requests(server: Server, reqs: list[dict], phase_dir: str, worker: str, 
 
     log(f"{label}: sending {len(todo)} requests (longest prompt {longest} tokens)")
     try:
-        errored = asyncio.run(_run(server, todo, ids, Fan(), max_tokens_of, concurrency, label, heartbeat))
+        errored = asyncio.run(_run(server, todo, ids, Fan(), max_tokens_of, concurrency, label, heartbeat, share))
         retried = 0
-        if errored:
+        if errored and (share is None or share.retry):
             log(f"{label}: retrying {len(errored)} errored requests once")
             retried = len(errored)
             errored = asyncio.run(_run(server, errored, ids, Fan(), max_tokens_of, concurrency, label + " retry",
-                                       heartbeat))
+                                       heartbeat, share))
     finally:
         for w in writers.values():
             w.close()
-    return dict(sent=len(todo), retried=retried, errors=len(errored))
+    out = dict(sent=len(todo), retried=retried, errors=len(errored))
+    if share is not None:
+        out["skipped"] = share.skipped
+    return out
 
 
 # ---------------------------------------------------------------------------------------------

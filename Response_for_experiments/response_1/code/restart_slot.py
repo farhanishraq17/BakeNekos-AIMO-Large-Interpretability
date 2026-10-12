@@ -49,7 +49,8 @@ for w in workers:
                 except ProcessLookupError:
                     pass
 host = os.uname().nodename.split(".")[0]
-leases = Path(__file__).resolve().parents[3] / "data" / "fleet" / "leases"
+fleet_dir = Path(__file__).resolve().parents[3] / "data" / "fleet"
+leases = fleet_dir / "leases"
 for d in leases.iterdir() if leases.exists() else []:
     owner = d / "owner"
     if owner.exists() and owner.read_text().strip() == f"{host}-{job}-{slot}":
@@ -57,3 +58,16 @@ for d in leases.iterdir() if leases.exists() else []:
             f.unlink()
         d.rmdir()
         print(f"released {d.name}")
+# Its helper slots too (fleet.py, helping): a request claim is live only while its claimer's slot
+# is, so the requests the killed worker held are free for the owner at once, not after 20 minutes.
+for d in fleet_dir.glob("help/*/h*"):
+    if d.parent.name.startswith("."):           # a done unit's, being removed
+        continue
+    try:
+        if (d / "owner").read_text().strip() == f"{host}-{job}-{slot}":
+            for f in d.iterdir():
+                f.unlink()
+            d.rmdir()
+            print(f"released helper slot {d.parent.name}/{d.name}")
+    except OSError as exc:
+        print(f"helper slot {d.parent.name}/{d.name} left as it is: {exc!r}")
