@@ -91,13 +91,20 @@ STEPS = [
 ]
 FILES = {"smoke": "smoke.jsonl", "panel_originals": "panel_originals.jsonl", "generation": "generation.jsonl",
          "panel_variants": "panel_variants.jsonl"}
+# Pool deferred (team decision, 11 Oct). With the three-model panel the pool split's rewrite checks
+# alone need ~50 days of giant time and grn030 ends on 19 Oct, so every step runs calibration and
+# recent only: Instruction 3 §4 "Partial completion" (take calibration and recent through all four
+# steps before pool). The pool steps stay listed and are skipped; a later run drops MAX_SPLIT to 2.
+MAX_SPLIT = 1
+DEFERRED = {"pv-pool-glm", "pv-pool-deepseek", "pv-pool-qwen"}
 
 
 def requests_for(model_key: str, parts) -> list[tuple[str, list[dict]]]:
     out = []
     for phase, split in parts:
         rows = [r for r in runner.read_jsonl(DATA / "requests" / FILES[phase])
-                if r["model_key"] == model_key and (split is None or int(r["priority"]) == split)]
+                if r["model_key"] == model_key and int(r["priority"]) <= MAX_SPLIT
+                and (split is None or int(r["priority"]) == split)]
         out.append((phase, rows))
     return out
 
@@ -143,7 +150,13 @@ def placements(model_key: str) -> list[dict]:
     first = dict(gpus=good, tp=1, pp=len(good), seqs=1536, mem=0.88)
     if model_key == "panel-qwen":
         return [first, dict(gpus=good[:4], tp=4, pp=1), every]
-    return [first, every]
+    # DeepSeek-R1 and GLM-5.1 put ~97 GB of weights on a card per stage; at 0.88 with 8,192-token
+    # prefill chunks (17.5 GiB activation peak) panel-deepseek kept 0.7M tokens of KV and ran 47 of
+    # 2,300 queued sequences (11 Oct). 0.95 and 4,096-token chunks leave several times that cache,
+    # and 512 sequences is about what it holds. If that does not start, an 8-stage pipeline over
+    # every card (the hot GPU 2 included) spreads the weights thinner before the old settings.
+    roomy = dict(gpus=good, tp=1, pp=len(good), seqs=512, mem=0.95, extra=["--max-num-batched-tokens", "4096"])
+    return [roomy, dict(roomy, gpus=sorted(good + bad), pp=len(good + bad)), first, every]
 
 
 class Spares:
@@ -206,35 +219,39 @@ class Spares:
 GIANT_FLAGS = ["--watermark", "0.1"]
 
 
-def giant_flags(hf_id: str) -> None:
-    p = dict(runner.PLACEMENT[hf_id])
-    extra = list(p.get("extra", []))
-    if "--profiler-config" in extra:
-        i = extra.index("--profiler-config")
-        del extra[i:i + 2]
-    if "--watermark" not in extra:
-        extra += GIANT_FLAGS
-    runner.PLACEMENT[hf_id] = dict(p, extra=extra)
+_BASE_EXTRA: dict[str, list[str]] = {}
+
+
+def giant_flags(hf_id: str, more: list[str] = ()) -> None:
+    """runner.PLACEMENT's flags for this giant, plus GIANT_FLAGS and the placement's own."""
+    if hf_id not in _BASE_EXTRA:
+        extra = list(runner.PLACEMENT[hf_id].get("extra", []))
+        if "--profiler-config" in extra:
+            i = extra.index("--profiler-config")
+            del extra[i:i + 2]
+        _BASE_EXTRA[hf_id] = extra + GIANT_FLAGS
+    runner.PLACEMENT[hf_id] = dict(runner.PLACEMENT[hf_id], extra=_BASE_EXTRA[hf_id] + list(more))
 
 
 def start_server(model_key: str, spares: Spares) -> runner.Server:
     m = MODELS[model_key]
-    giant_flags(m["hf_id"])
     marker = Path(runner.HF_HOME) / "done" / DOWNLOAD_KEY[model_key]
     while not marker.exists():
         log(f"waiting for the {model_key} download")
         time.sleep(60)
     mt = runner.max_tokens_for(model_key)
-    good, _ = node_gpus()
+    good, bad = node_gpus()
+    cards = sorted(good + bad)      # a hot card is no use in a pipeline but fine for a one-card fleet worker
     options = placements(model_key)
     for i, pl in enumerate(options):
-        spares.stop(keep=[c for c in good if c not in pl["gpus"]])
+        spares.stop(keep=[c for c in cards if c not in pl["gpus"]])
+        giant_flags(m["hf_id"], pl.get("extra", []))
         server = runner.Server(m["hf_id"], m["revision"], runner.server_len(m["hf_id"], mt), pl["tp"],
                                FLEET / "logs" / f"{NAME}-{model_key}.server.log", max_num_seqs=pl.get("seqs", 512),
                                pp=pl["pp"], gpus=",".join(map(str, pl["gpus"])), mem=pl.get("mem"))
         try:
             server.wait_ready()
-            spares.start([c for c in good if c not in pl["gpus"]])
+            spares.start([c for c in cards if c not in pl["gpus"]])
             return server
         except runner.ServerDied as exc:
             log(f"{model_key} server failed to start with {pl}: {exc}")
@@ -249,7 +266,7 @@ def main() -> None:
     try:
         for step in STEPS:
             name = step[1]
-            if (STATE / f"{name}.done").exists():
+            if (STATE / f"{name}.done").exists() or name in DEFERRED:
                 continue
             log(f"=== step {name}")
             t0 = time.time()
