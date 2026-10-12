@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Wait for a GPU event worth acting on, print it, and exit, so whoever started this wakes up:
-#   IDLE  an allocation has cards with no resident process in IDLE_CHECKS straight snapshots
+#   IDLE  an allocation has cards with no resident process in IDLE_CHECKS straight snapshots, and
+#         either no AIMO dispatcher task runs on it or it is the giants' node
 #   OUT   an allocation present at start (or since) is gone (ended, preempted, cancelled)
 # New allocations are logged but do not end the wait.
 # Reads the same cache ./gpu_top.sh draws (TimeWarp/.gpu_state.tsv, kept fresh by the gpu-watchers
@@ -17,11 +18,17 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 IGNORE=$ROOT/data/fleet/watch_ignore.tsv
 POLL=${POLL:-120}
 IDLE_CHECKS=${IDLE_CHECKS:-5}
+GIANTS_JOB=${GIANTS_JOB:-2063860}   # grn030: idle there is always news
 
 snapshot() {   # jobid node ngpu busy gpuname timeleft, one line per allocation
   local age=$(( $(date +%s) - $(stat -c %Y "$CACHE" 2>/dev/null || echo 0) ))
   (( age > 180 )) && (cd "$TW" && ./gpu_top.sh --once >/dev/null 2>&1)
   awk -F'\t' 'NF>=13 && $13 != "" {print $13, $2, $3+0, $6+0, $5, $4}' OFS='\t' "$CACHE"
+}
+placed() {     # jobs running a task of an AIMO dispatcher (placed/ entry without a status/ rc)
+  for d in "$ROOT"/data/fleet/dispatch*/; do
+    for f in "$d"placed/T*; do [[ -e $f ]] || continue
+      id=$(basename "$f"); [[ -e ${d}status/$id.rc ]] || cut -f2 "$f"; done; done | sort -u
 }
 ignored() {    # jobid -> 0 if idle on it is silenced now
   [[ -s $IGNORE ]] && awk -F'\t' -v j="$1" -v t="$(date +%s)" '$1==j && $2+0>t {f=1} END {exit !f}' "$IGNORE"
@@ -34,14 +41,17 @@ while :; do
   sleep "$POLL"
   snap=$(snapshot)
   [[ -n $snap ]] || continue                 # unreadable cache: try again next time
-  declare -A now=()
+  declare -A now=() ours=()
+  # a card idle under a running fleet worker only means no claimable work, which the fleet itself
+  # reports; idle is news when no AIMO worker runs there, or on the giants' node
+  while read -r j; do [[ -n $j ]] && ours[$j]=1; done < <(placed)
   events=""
   while IFS=$'\t' read -r j node n busy name left; do
     now[$j]=1
     # a new allocation is only logged: the catch-all dispatcher takes it, and if nothing does,
     # it shows up as IDLE a few minutes later
     [[ -n ${known[$j]:-} ]] || echo "$(date '+%m-%d %H:%M') NEW job $j $node ${n}x $name, $left left"
-    if (( busy < n )) && ! ignored "$j"; then
+    if (( busy < n )) && ! ignored "$j" && { [[ -z ${ours[$j]:-} ]] || [[ $j == "$GIANTS_JOB" ]]; }; then
       streak[$j]=$(( ${streak[$j]:-0} + 1 ))
       (( streak[$j] == IDLE_CHECKS )) && events+="IDLE  job $j $node: $(( n - busy )) of $n x $name idle for $(( IDLE_CHECKS * POLL / 60 )) min, $left left"$'\n'
     else
@@ -59,5 +69,5 @@ while :; do
     exit 0
   fi
   known=(); for j in "${!now[@]}"; do known[$j]=1; done
-  unset now
+  unset now ours
 done
