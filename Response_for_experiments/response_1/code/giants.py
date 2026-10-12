@@ -1,27 +1,42 @@
-"""The 8xH200 node's programme: generator, panel, and the CPU steps between them (Instruction 3),
-then the evaluated cells (Instructions 2 and 4) once the giants are done.
+"""The giants' programme: generator, panel, and the CPU steps between them (Instruction 3), then the
+evaluated cells (Instructions 2 and 4) once the giants are done. One or two nodes run it at once:
 
-The four giants (0.4-1 TB each) only fit this node, one at a time, tensor-parallel over all 8
-cards, so this node is the critical path. The order keeps a loaded model busy across adjacent
-steps and gets the calibration problems through every step first, as Instructions 3 and 4 ask:
+  h200  grn030, 8xH200 (power-capped): every step. The only node that holds GLM-5.1 (705 GB) and
+        the generator, Kimi-K2 (1 TB), which do not fit 8 x 96 GB.
+  rtx   grn074, 8x RTX PRO 6000 Blackwell (96 GB, PCIe): the Qwen and DeepSeek rewrite checks, so
+        that they run beside GLM's on grn030 instead of after them; and the accept steps.
 
-  originals  panel-qwen, panel-deepseek  (each with its 4 smoke requests)
-  generation generator                   (with its 4 smoke requests)
-  originals  panel-glm
+The four giants (0.4-1 TB each) take a whole node, one at a time. The order keeps a loaded model
+busy across adjacent steps and gets the calibration problems through every step first, as
+Instructions 3 and 4 ask:
+
+  originals  panel-qwen, panel-deepseek  (each with its 4 smoke requests)          h200
+  generation generator                   (with its 4 smoke requests)               h200
+  originals  panel-glm                                                             h200
   CPU        panel-requests              keys.json, candidates.parquet, panel_variants.jsonl
-  rewrites   calibration: glm, deepseek, qwen     -> accept + variant-requests (Instruction 4 starts)
-  rewrites   recent:      qwen, deepseek, glm     -> accept + variant-requests
-  rewrites   pool:        glm, deepseek, qwen     -> accept + variant-requests (final)
-  then this node runs fleet workers on the evaluated cells like every other node.
+  rewrites   calibration: glm (h200); deepseek, qwen (rtx, or h200 when no rtx node can)
+  CPU        accept + variant-requests   (Instruction 4 starts)                    either node
+  rewrites   recent:      qwen, deepseek (rtx, or h200 when no rtx node can); glm (h200)
+  CPU        accept + variant-requests                                             either node
+  rewrites   pool:        glm, deepseek, qwen, then accept + variant-requests (final)
+  then each node runs fleet workers on the evaluated cells like every other node.
 
-Every step is resumable (the runner skips finished request_ids) and marks itself done in
-data/fleet/giants/, so a restart picks up where it stopped.
+A node runs a step under a lease (data/fleet/giants/<step>.lease), so no step runs on two nodes,
+and marks it done (<step>.done). Every step is resumable (the runner skips finished request_ids),
+so a restart, or a node taking over a dead node's lease, picks up where it stopped. With no rtx
+node alive, the h200 node runs every step in the order above, as it did alone.
 """
 
 from __future__ import annotations
 
+import json
 import os
+import re
+import shutil
+import signal
+import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -33,26 +48,56 @@ from runner import DATA, FLEET, MODELS, log, now_iso  # noqa: E402
 STATE = FLEET / "giants"
 DOWNLOAD_KEY = {"panel-qwen": "panel-qwen", "panel-deepseek": "panel-deepseek", "panel-glm": "panel-glm",
                 "generator": "generator"}
-NAME = f"{os.uname().nodename.split('.')[0]}-{os.environ.get('SLURM_JOB_ID', 'nojob')}-giants"
+HOST = os.uname().nodename.split(".")[0]
+JOB = os.environ.get("SLURM_JOB_ID", "nojob")
+NAME = f"{HOST}-{JOB}-giants"
+
+H200, RTX = "h200", "rtx"
+GPU_ROLES = {"H200": H200, "RTX PRO 6000": RTX}     # part of nvidia-smi's card name -> role
+POLL_S = 60               # how often a node with nothing to run looks again
+BEAT_S = 60               # the node's alive file and the heartbeat of the lease it holds
+LEASE_STALE_S = 30 * 60   # a step lease without a heartbeat this long belongs to a dead node
+ALIVE_STALE_S = 10 * 60   # a node whose alive file is older is gone; this only steers preference
+LEGACY_S = 45 * 60        # see legacy_giants: a server start logs nothing for up to ~30 min
+LOST_AFTER = 2            # beats in a row that find the lease another's before the step stops
+CLAIM_RETRY_S = 5
+STUCK_S = 20 * 60         # a running server that generates nothing this long with requests queued is hung
+CARDS_FREE_S = 3 * 60     # how long a start waits for its cards' memory to be released
+CARDS_POLL_S = 10
+FREE_MIB = 1024           # a card holding more is still in use by some process
+# Lines after which vLLM's API server has been seen to hang instead of exiting (grn074, 12 Oct:
+# Qwen at pp=8 OOMed in FlashInfer's kernel warmup and the server never went away): a start or a
+# run that logs one is over, whatever the process does next.
+FATAL = re.compile(rb"OutOfMemoryError|CUDA out of memory|WorkerProc hit an exception"
+                   rb"|Engine core initialization failed|EngineCore failed to start")
 
 
-def gpu(step: str, model_key: str, parts: list[tuple[str, int | None]]) -> tuple:
-    return ("gpu", step, model_key, parts)
+class LeaseLost(RuntimeError):
+    """The step's lease passed to another node: this node stops the step and leaves it to that one."""
 
 
-def cpu(step: str, fn) -> tuple:
-    return ("cpu", step, fn)
+class Unrunnable(RuntimeError):
+    """No placement of a giant starts on this node's hardware."""
 
 
 def accept_and_request(split: int | None, final: bool = False):
     def run():
         fleet.merge("panel_variants")
-        fleet.cpu("accept", "--panel-records", "data/records/panel_variants/*.jsonl")
+        view = panel_records_through(split) if split is not None else None
+        try:
+            fleet.cpu("accept", "--panel-records", f"{view}/*.jsonl" if view else "data/records/panel_variants/*.jsonl")
+        finally:
+            if view:
+                shutil.rmtree(view, ignore_errors=True)
         if final:
             (fleet.FLAGS).mkdir(parents=True, exist_ok=True)
             (fleet.FLAGS / "accept_final").write_text(now_iso())
         else:
             while not all(fleet.phase_split_done("base", s) for s in range(split + 1)):
+                if BEAT is not None:            # a wait of hours: the lease must stay this node's
+                    BEAT.ensure()
+                    if BEAT.lost:
+                        raise LeaseLost("while waiting for the base phase")
                 log(f"waiting for base phase through split {split} before variant-requests")
                 time.sleep(300)
         fleet.merge("base")
@@ -62,6 +107,25 @@ def accept_and_request(split: int | None, final: bool = False):
     return run
 
 
+def panel_records_through(split: int) -> Path:
+    """The merged panel_variants records of splits <= `split`, for that split's accept.
+
+    With two nodes, the next split's checks are under way when a split's accept runs. accept takes
+    a variant as confirmed once every panel model has a record of it, on the modal answer of
+    whatever samples are in, and variant-requests then sends its variant-phase requests; the rest
+    of its samples would land after that. Alone, this node ran no later split before an accept, so
+    the view holds exactly what accept saw then."""
+    view = STATE / f".accept-view-{split}-{HOST}-{os.getpid()}"
+    shutil.rmtree(view, ignore_errors=True)
+    view.mkdir(parents=True)
+    for path in sorted((DATA / "records" / "panel_variants").glob("*.jsonl")):
+        with open(path, encoding="utf-8") as src, open(view / path.name, "w", encoding="utf-8") as dst:
+            for line in src:
+                if line.strip() and int(json.loads(line)["priority"]) <= split:
+                    dst.write(line)
+    return view
+
+
 def panel_requests():
     fleet.merge("panel_originals")
     fleet.merge("generation")
@@ -69,26 +133,50 @@ def panel_requests():
               "--panel-records", "data/records/panel_originals/*.jsonl")
 
 
+def gpu(step: str, model_key: str, parts: list[tuple[str, int | None]], deps=(), roles=(H200,), prefer=None) -> dict:
+    """A step on a giant. `roles` may run it; `prefer`, if given, get it while a node of theirs can."""
+    return dict(kind="gpu", name=step, model_key=model_key, parts=parts, deps=list(deps), roles=tuple(roles),
+                prefer=tuple(prefer or roles))
+
+
+def cpu(step: str, fn, deps=(), roles=(H200, RTX)) -> dict:
+    return dict(kind="cpu", name=step, fn=fn, model_key=None, deps=list(deps), roles=tuple(roles), prefer=tuple(roles))
+
+
 ORIG = [("smoke", None), ("panel_originals", None)]
+PV = ["panel-requests"]
+# Qwen3.5-397B and DeepSeek-R1 fit grn074's 8 x 96 GB: their rewrite checks go there, beside GLM's on
+# grn030, which takes them only when no rtx node can (none alive, or the model does not start there)
+# or when it has nothing of its own left to run.
+EITHER = dict(roles=(H200, RTX), prefer=(RTX,))
 STEPS = [
     gpu("orig-qwen", "panel-qwen", ORIG),
     gpu("orig-deepseek", "panel-deepseek", ORIG),
     gpu("generation", "generator", [("smoke", None), ("generation", None)]),
     gpu("orig-glm", "panel-glm", ORIG),
-    cpu("panel-requests", panel_requests),
-    gpu("pv-cal-glm", "panel-glm", [("panel_variants", 0)]),
-    gpu("pv-cal-deepseek", "panel-deepseek", [("panel_variants", 0)]),
-    gpu("pv-cal-qwen", "panel-qwen", [("panel_variants", 0)]),
-    cpu("accept-cal", accept_and_request(0)),
-    gpu("pv-rec-qwen", "panel-qwen", [("panel_variants", 1)]),
-    gpu("pv-rec-deepseek", "panel-deepseek", [("panel_variants", 1)]),
-    gpu("pv-rec-glm", "panel-glm", [("panel_variants", 1)]),
-    cpu("accept-rec", accept_and_request(1)),
-    gpu("pv-pool-glm", "panel-glm", [("panel_variants", 2)]),
-    gpu("pv-pool-deepseek", "panel-deepseek", [("panel_variants", 2)]),
-    gpu("pv-pool-qwen", "panel-qwen", [("panel_variants", 2)]),
-    cpu("accept-final", accept_and_request(None, final=True)),
+    cpu("panel-requests", panel_requests, deps=["orig-qwen", "orig-deepseek", "generation", "orig-glm"], roles=(H200,)),
+    gpu("pv-cal-glm", "panel-glm", [("panel_variants", 0)], PV),
+    gpu("pv-cal-deepseek", "panel-deepseek", [("panel_variants", 0)], PV, **EITHER),
+    gpu("pv-cal-qwen", "panel-qwen", [("panel_variants", 0)], PV, **EITHER),
+    cpu("accept-cal", accept_and_request(0), deps=["pv-cal-glm", "pv-cal-deepseek", "pv-cal-qwen"]),
+    gpu("pv-rec-qwen", "panel-qwen", [("panel_variants", 1)], PV, **EITHER),
+    gpu("pv-rec-deepseek", "panel-deepseek", [("panel_variants", 1)], PV, **EITHER),
+    gpu("pv-rec-glm", "panel-glm", [("panel_variants", 1)], PV),
+    # after accept-cal as well: two accepts at once would write the same derived files
+    cpu("accept-rec", accept_and_request(1), deps=["accept-cal", "pv-rec-qwen", "pv-rec-deepseek", "pv-rec-glm"]),
+    gpu("pv-pool-glm", "panel-glm", [("panel_variants", 2)], PV),
+    gpu("pv-pool-deepseek", "panel-deepseek", [("panel_variants", 2)], PV, **EITHER),
+    gpu("pv-pool-qwen", "panel-qwen", [("panel_variants", 2)], PV, **EITHER),
+    cpu("accept-final", accept_and_request(None, final=True),
+        deps=["accept-rec", "pv-pool-glm", "pv-pool-deepseek", "pv-pool-qwen"]),
 ]
+# Each role's order of preference, calibration before recent before pool. h200 keeps the single-node
+# order above. rtx goes the same way about it: the model loaded at the end of one split starts the
+# next (Qwen, DeepSeek | DeepSeek, Qwen | Qwen, DeepSeek), one giant load fewer per split change.
+ORDER = {H200: [s["name"] for s in STEPS],
+         RTX: ["pv-cal-qwen", "pv-cal-deepseek", "accept-cal", "pv-rec-deepseek", "pv-rec-qwen", "accept-rec",
+               "pv-pool-qwen", "pv-pool-deepseek", "accept-final"]}
+assert all(s["name"] in ORDER[r] for s in STEPS for r in s["roles"])
 FILES = {"smoke": "smoke.jsonl", "panel_originals": "panel_originals.jsonl", "generation": "generation.jsonl",
          "panel_variants": "panel_variants.jsonl"}
 # Pool deferred (team decision, 11 Oct). With the three-model panel the pool split's rewrite checks
@@ -109,29 +197,64 @@ def requests_for(model_key: str, parts) -> list[tuple[str, list[dict]]]:
     return out
 
 
-def run_concurrently(server: runner.Server, batches: list[tuple[str, list[dict]]], name: str) -> None:
-    from concurrent.futures import ThreadPoolExecutor
+def run_concurrently(server: runner.Server, batches: list[tuple[str, list[dict]]], name: str, tick=None) -> None:
+    from concurrent.futures import ThreadPoolExecutor, wait
     with ThreadPoolExecutor(len(batches)) as pool:
         futures = {phase: pool.submit(runner.run_requests, server, rows, phase, NAME, label=f"{name}/{phase}")
                    for phase, rows in batches}
-        for phase, fut in futures.items():
-            log(f"{name}/{phase}: {fut.result()}")
+        try:
+            # meanwhile the main thread minds the step: `tick` stops the server of a step another
+            # node now holds, or of an engine that hangs, which ends these runs
+            while tick and wait(futures.values(), timeout=BEAT_S).not_done:
+                tick()
+            for phase, fut in futures.items():
+                log(f"{name}/{phase}: {fut.result()}")
+        except BaseException:
+            server.stop()       # a SIGTERM here: the pool can only shut down once its runs have ended
+            raise
+
+
+# ---------------------------------------------------------------------------------------------
+# this node: role, cards, placements
+# ---------------------------------------------------------------------------------------------
+
+def node_role() -> str | None:
+    """h200 or rtx from the cards' name (AIMO_GIANTS_ROLE overrides); None only for cards of other
+    models. A failed or empty nvidia-smi, or a mix of roles, raises: guessing could put a giant on
+    the wrong hardware or leave a node idle without a word."""
+    if os.environ.get("AIMO_GIANTS_ROLE"):
+        if os.environ["AIMO_GIANTS_ROLE"] not in (H200, RTX):
+            raise RuntimeError(f"AIMO_GIANTS_ROLE={os.environ['AIMO_GIANTS_ROLE']!r} is neither {H200} nor {RTX}")
+        return os.environ["AIMO_GIANTS_ROLE"]
+    out = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"], capture_output=True, text=True)
+    names = [line.strip() for line in out.stdout.splitlines() if line.strip()]
+    if out.returncode or not names:
+        raise RuntimeError(f"nvidia-smi gave no card names (rc={out.returncode}): {out.stderr.strip()[:300]}")
+    roles = {next((r for key, r in GPU_ROLES.items() if key in name), None) for name in names}
+    if len(roles) > 1:
+        raise RuntimeError(f"cards of more than one kind on this node: {sorted(set(names))}")
+    return roles.pop()
 
 
 def node_gpus() -> tuple[list[int], list[int]]:
     """(healthy, faulty) card indices of this allocation; faulty ones come from bad_gpus.json,
     since a card with a cooling fault reads healthy again once it has cooled while idle."""
-    import json
-    import subprocess
     out = subprocess.run(["nvidia-smi", "--query-gpu=index", "--format=csv,noheader"], capture_output=True, text=True)
     cards = [int(x) for x in out.stdout.split()]
     bad_file = FLEET / "bad_gpus.json"
-    host = os.uname().nodename.split(".")[0]
-    bad = {int(k) for k in json.loads(bad_file.read_text()).get(host, {})} if bad_file.exists() else set()
+    bad = {int(k) for k in json.loads(bad_file.read_text()).get(HOST, {})} if bad_file.exists() else set()
     return [c for c in cards if c not in bad], [c for c in cards if c in bad]
 
 
-def placements(model_key: str) -> list[dict]:
+def card_vram() -> dict[int, int]:
+    """GiB per card, as node.sh gives its workers: a fleet worker sizes its server by it."""
+    out = subprocess.run(["nvidia-smi", "--query-gpu=index,memory.total", "--format=csv,noheader,nounits"],
+                         capture_output=True, text=True)
+    rows = [line.split(",") for line in out.stdout.splitlines() if line.strip()]
+    return {int(i): int(float(mib)) // 1024 for i, mib in rows}
+
+
+def placements(model_key: str, role: str = H200) -> list[dict]:
     """GPUs, tensor and pipeline sizes for a giant on this node, best first.
 
     grn030's H200s are power-capped at 200 W (SM clock 345 MHz under load, TimeWarp/gpu.md), so a
@@ -139,6 +262,8 @@ def placements(model_key: str) -> list[dict]:
     holds; and a tensor-parallel group runs at its slowest card, GPU 2 here. So every giant that
     fits is pipelined over the healthy cards; only Kimi-K2 (1.03 TB) needs all 8 in one TP group.
     """
+    if role == RTX:
+        return rtx_placements(model_key)
     good, bad = node_gpus()
     every = dict(gpus=sorted(good + bad), tp=len(good + bad), pp=1)
     if model_key == "generator" or not bad:
@@ -168,12 +293,33 @@ def placements(model_key: str) -> list[dict]:
     return [roomy, roomy_all, first, every]
 
 
-class Spares:
-    """Fleet workers (evaluated cells) on the healthy cards a giant does not use."""
+def rtx_placements(model_key: str) -> list[dict]:
+    """grn074: 8 x 96 GB on PCIe at full power. A pipeline passes activations on once per stage
+    where tensor parallelism all-reduces twice per layer, which PCIe makes slow, so Qwen3.5-397B is
+    pipelined over all 8. At 0.95 with vLLM's CUDA-graph estimate off it loaded (45-51 GiB of
+    weights a stage) and then ran out of memory in kernel warmup (FlashInfer's GDN prefill wanted
+    2 GiB, 1.7 GiB were free; 12 Oct), so it keeps the estimate and more headroom, then less again.
+    DeepSeek-R1's heaviest pipeline stage (84-87 GiB) cannot fit a card, so it runs tensor-parallel
+    only, which splits it evenly; decode context parallelism shards MLA's KV cache, which every
+    tensor-parallel rank would otherwise hold whole. GLM-5.1 and Kimi-K2 have none."""
+    good, _ = node_gpus()
+    if model_key == "panel-qwen":
+        return [dict(gpus=good, tp=1, pp=len(good), seqs=512, mem=0.90, extra=["--max-num-batched-tokens", "4096"]),
+                dict(gpus=good, tp=1, pp=len(good), seqs=256, mem=0.85, extra=["--max-num-batched-tokens", "2048"])]
+    if model_key == "panel-deepseek":
+        return [dict(gpus=good, tp=len(good), pp=1, seqs=128, mem=0.94,
+                     extra=["--decode-context-parallel-size", str(len(good)), "--max-num-batched-tokens", "2048"])]
+    return []
 
-    def __init__(self):
-        import threading
-        self.procs, self.wanted, self.lock = {}, set(), threading.Lock()
+
+class Spares:
+    """Fleet workers (evaluated cells) on the cards no giant of this node will use (grn030's GPU 2;
+    none on rtx) and, once the programme is over, on every card. Never on a card a giant may need:
+    a worker stopped mid-unit has its in-flight requests drawn again, and only the short draws had
+    finished (fleet.py, "helping")."""
+
+    def __init__(self, vram: dict[int, int]):
+        self.procs, self.wanted, self.lock, self.vram, self.alloc = {}, set(), threading.Lock(), vram, set()
         threading.Thread(target=self._supervise, daemon=True).start()
 
     def _supervise(self) -> None:
@@ -184,38 +330,71 @@ class Spares:
                 for c in sorted(self.wanted):
                     if c in self.procs and self.procs[c].poll() is not None:
                         log(f"spare worker on GPU {c} exited rc={self.procs.pop(c).returncode}; restarting")
+                    if c not in self.procs:         # exited, or its start failed
                         self._spawn(c)
 
-    def start(self, cards: list[int]) -> None:
+    def start(self, cards: list[int], alloc: bool = False) -> None:
+        """`alloc`: may run whole-allocation jobs (fleet.JOBS), which only a node without giants can
+        give its cards to; a worker already running keeps its old setting until it restarts."""
         with self.lock:
             for c in cards:
                 self.wanted.add(c)
+                if alloc:
+                    self.alloc.add(c)
                 if c not in self.procs:
                     self._spawn(c)
 
     def _spawn(self, c: int) -> None:
-        import subprocess
-        log_path = FLEET / "logs" / f"{os.uname().nodename.split('.')[0]}-{os.environ.get('SLURM_JOB_ID', 'nojob')}-g{c}.worker.log"
-        env = dict(os.environ, CUDA_VISIBLE_DEVICES=str(c), AIMO_NO_ALLOC_JOBS="1")
-        self.procs[c] = subprocess.Popen([sys.executable, str(Path(__file__).with_name("fleet.py")), "worker",
-                                          "--slot", f"g{c}", "--vram", "140"], env=env, start_new_session=True,
-                                         stdout=open(log_path, "a"), stderr=subprocess.STDOUT)
+        log_path = FLEET / "logs" / f"{HOST}-{JOB}-g{c}.worker.log"
+        env = dict(os.environ, CUDA_VISIBLE_DEVICES=str(c))
+        if c not in self.alloc:
+            env["AIMO_NO_ALLOC_JOBS"] = "1"
+        try:
+            self.procs[c] = subprocess.Popen([sys.executable, str(Path(__file__).with_name("fleet.py")), "worker",
+                                              "--slot", f"g{c}", "--vram", str(self.vram.get(c, 140))], env=env,
+                                             start_new_session=True, stdout=open(log_path, "a"), stderr=subprocess.STDOUT)
+        except OSError as exc:      # the supervisor tries again in a minute
+            log(f"spare worker on GPU {c} did not start: {exc!r}")
+            return
         log(f"spare worker on GPU {c}: pid {self.procs[c].pid}")
 
+    def retire(self) -> None:
+        """Supervise no more and wait for each worker to end by itself, as node.sh does at all_done:
+        a worker looks at all_done only between units, so none is stopped mid-unit."""
+        with self.lock:
+            self.wanted.clear()
+            procs = list(self.procs.values())
+        for p in procs:
+            p.wait()
+
     def stop(self, keep: list[int] = ()) -> None:
-        import signal
         with self.lock:
             self.wanted &= set(keep)
-            leaving = [c for c in self.procs if c not in keep]
-        for c in leaving:
-            p = self.procs.pop(c)
+            leaving = [(c, self.procs.pop(c)) for c in sorted(self.procs) if c not in keep]
+        for c, p in leaving:            # all at once: a giant's start waits for the slowest, not the sum
             if p.poll() is None:
+                held = self._held(c)
+                if held:
+                    # its in-flight requests are drawn again elsewhere (only a fallback placement over
+                    # the bad card, a crash or a SIGTERM gets here): one for data/fleet/observations.md
+                    log(f"stopping the spare worker on GPU {c} mid-unit: {', '.join(held)}")
                 p.send_signal(signal.SIGTERM)       # the worker stops its server and releases its lease
-                try:
-                    p.wait(timeout=180)
-                except Exception:
-                    os.killpg(p.pid, signal.SIGKILL)
+        for c, p in leaving:
+            try:
+                p.wait(timeout=180)
+            except Exception:
+                os.killpg(p.pid, signal.SIGKILL)
             log(f"spare worker on GPU {c} stopped")
+
+    @staticmethod
+    def _held(c: int) -> list[str]:
+        """The units, and helper slots, that the worker on card c holds."""
+        worker = f"{HOST}-{JOB}-g{c}"
+        try:
+            dirs = list((FLEET / "leases").glob("[!.]*")) + list(fleet.HELP.glob("[!.]*/h*"))
+            return [str(d.relative_to(FLEET)) for d in dirs if fleet.holder(d) == worker]
+        except OSError:
+            return []
 
 
 # vLLM preempts the newest sequence when the KV cache is full and re-admits it as soon as it fits
@@ -243,71 +422,682 @@ def giant_flags(hf_id: str, more: list[str] = (), env: dict | None = None) -> No
     runner.PLACEMENT[hf_id] = dict(runner.PLACEMENT[hf_id], extra=extra + list(more), env={**base_env, **(env or {})})
 
 
-def start_server(model_key: str, spares: Spares) -> runner.Server:
+class LogWatch:
+    """The lines a server log gains from now on, scanned for FATAL."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        try:
+            self.base = path.stat().st_size
+        except FileNotFoundError:
+            self.base = 0
+        self.offset = self.base
+
+    def fatal(self) -> str | None:
+        try:
+            with open(self.path, "rb") as fh:
+                size = os.fstat(fh.fileno()).st_size
+                if size < self.offset:              # rewritten: read it again from the top
+                    self.base = self.offset = 0
+                start = max(self.base, self.offset - 200)   # a match across two reads, never an older run's
+                fh.seek(start)
+                chunk = fh.read(size - start)
+        except FileNotFoundError:
+            return None
+        self.offset = start + len(chunk)
+        hit = FATAL.search(chunk)
+        return hit.group(0).decode() if hit else None
+
+
+def engine_progress(server: runner.Server) -> dict | None:
+    """vLLM's generated-token counter (None if it has none) and queue (running + waiting) from
+    /metrics; None when the server does not answer."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(server.url + "/metrics", timeout=20) as resp:
+            text = resp.read().decode("utf-8", "replace")
+    except Exception:  # noqa: BLE001
+        return None
+    out = {"gen": None, "busy": 0.0}
+    for line in text.splitlines():
+        name = line.split("{", 1)[0].split(" ", 1)[0]
+        try:
+            if name == "vllm:generation_tokens_total":
+                out["gen"] = (out["gen"] or 0.0) + float(line.rsplit(" ", 1)[1])
+            elif name in ("vllm:num_requests_running", "vllm:num_requests_waiting"):
+                out["busy"] += float(line.rsplit(" ", 1)[1])
+        except ValueError:
+            continue
+    return out
+
+
+def cards_used_mib() -> dict[int, float] | None:
+    out = subprocess.run(["nvidia-smi", "--query-gpu=index,memory.used", "--format=csv,noheader,nounits"],
+                         capture_output=True, text=True)
+    try:
+        return {int(i): float(m) for i, m in (line.split(",") for line in out.stdout.splitlines() if line.strip())} \
+            if out.returncode == 0 else None
+    except ValueError:
+        return None
+
+
+def wait_cards_free(gpus: list[int]) -> None:
+    """Until the cards a giant is about to take hold no memory, for at most CARDS_FREE_S: a process
+    left on one (a server still exiting, a stray worker) fails the start, and on rtx a failed start
+    makes the model unrunnable there for good."""
+    end = time.time() + CARDS_FREE_S
+    while True:
+        used = cards_used_mib()
+        if used is None:
+            return              # nvidia-smi gives no reading: nothing to wait for
+        busy = {c: used.get(c, 0.0) for c in gpus if used.get(c, 0.0) > FREE_MIB}
+        if not busy:
+            return
+        if time.time() >= end:
+            log(f"cards still in use after {CARDS_FREE_S}s (MiB {busy}); starting anyway")
+            return
+        time.sleep(CARDS_POLL_S)
+
+
+def start_server(model_key: str, spares: Spares, role: str = H200, beat: Beat | None = None) -> runner.Server:
+    """The giant's server under the first of its placements that starts. If none does: on h200 the
+    programme stops, as it always has; on rtx the model is Unrunnable there and the h200 node gets
+    its steps. A start whose log shows a FATAL line has failed, whether or not the process exits."""
+    def mind() -> None:     # once a minute of a long start: is the step still this node's?
+        if beat is not None:
+            beat.ensure()
+            if beat.lost:
+                raise LeaseLost(f"while starting {model_key}")
     m = MODELS[model_key]
     marker = Path(runner.HF_HOME) / "done" / DOWNLOAD_KEY[model_key]
     while not marker.exists():
+        mind()
         log(f"waiting for the {model_key} download")
         time.sleep(60)
     mt = runner.max_tokens_for(model_key)
     good, bad = node_gpus()
-    cards = sorted(good + bad)      # a hot card is no use in a pipeline but fine for a one-card fleet worker
-    options = placements(model_key)
+    cards = sorted(good + bad)
+    log_path = FLEET / "logs" / f"{NAME}-{model_key}.server.log"
+    options = placements(model_key, role)
     for i, pl in enumerate(options):
+        mind()
         spares.stop(keep=[c for c in cards if c not in pl["gpus"]])
+        wait_cards_free(pl["gpus"])
         giant_flags(m["hf_id"], pl.get("extra", []), pl.get("env"))
-        server = runner.Server(m["hf_id"], m["revision"], runner.server_len(m["hf_id"], mt), pl["tp"],
-                               FLEET / "logs" / f"{NAME}-{model_key}.server.log", max_num_seqs=pl.get("seqs", 512),
-                               pp=pl["pp"], gpus=",".join(map(str, pl["gpus"])), mem=pl.get("mem"))
+        watch = LogWatch(log_path)
+
+        def check() -> None:            # wait_ready's heartbeat swallows OSError only: these propagate
+            mind()
+            hit = watch.fatal()
+            if hit:
+                raise runner.ServerDied(f"'{hit}' in {log_path.name}; the server may hang rather than exit")
+        server = runner.Server(m["hf_id"], m["revision"], runner.server_len(m["hf_id"], mt), pl["tp"], log_path,
+                               max_num_seqs=pl.get("seqs", 512), pp=pl["pp"], gpus=",".join(map(str, pl["gpus"])),
+                               mem=pl.get("mem"))
         try:
-            server.wait_ready()
-            spares.start([c for c in cards if c not in pl["gpus"]])
+            server.wait_ready(heartbeat=check)
+            # a hot card is no use in a pipeline but fine for a one-card fleet worker
+            spares.start([c for c in bad if c not in pl["gpus"]])
             return server
         except runner.ServerDied as exc:
             log(f"{model_key} server failed to start with {pl}: {exc}")
             server.stop()
-            if i == len(options) - 1:
+            mind()
+            if i == len(options) - 1 and role != RTX:
                 raise
+        except BaseException:           # a lost lease, a SIGTERM: no server left behind
+            server.stop()
+            raise
+    raise Unrunnable(f"no placement of {model_key} starts on {role} ({len(options)} tried)")
+
+
+# ---------------------------------------------------------------------------------------------
+# steps across nodes: done markers, leases, liveness
+# ---------------------------------------------------------------------------------------------
+# data/fleet/giants/
+#   <step>.done                    finished (also written by the giants.py from before leases)
+#   <step>.lease/{owner,token,hb}  held while a node runs the step; stale after LEASE_STALE_S
+#   node-<role>-<host>.alive       touched every BEAT_S by a running giants.py
+#   <model_key>.unrunnable-<role>  no placement of that giant started on that role's hardware
+# fleet/failed/giants__<step>      a CPU step that failed: no node runs it until a person removes it
+
+def done(name: str) -> bool:
+    """Only a marker that is not there is not done; a read NFS fails to answer raises (the poll
+    looks again a minute later) rather than run a finished step a second time."""
+    try:
+        (STATE / f"{name}.done").stat()
+        return True
+    except FileNotFoundError:
+        return False
+
+
+def settled(name: str) -> bool:
+    return name in DEFERRED or done(name)
+
+
+def programme_done() -> bool:
+    return all(settled(s["name"]) for s in STEPS)
+
+
+def failed_marker(name: str) -> Path:
+    return FLEET / "failed" / f"giants__{name}"
+
+
+def unrunnable_marker(model_key: str, role: str) -> Path:
+    return STATE / f"{model_key}.unrunnable-{role}"
+
+
+def mark_done(name: str, t0: float) -> None:
+    (STATE / f"{name}.done").write_text(f"{now_iso()} {time.time() - t0:.0f}s {NAME}\n")
+
+
+def lease_dir(name: str) -> Path:
+    return STATE / f"{name}.lease"
+
+
+def lease_age(d: Path) -> float | None:
+    """Seconds since a lease's last heartbeat (its creation, before the first), None if there is no
+    lease. A read NFS fails to answer counts as fresh: a holder must not look dead over one."""
+    try:
+        try:
+            return time.time() - (d / "hb").stat().st_mtime
+        except FileNotFoundError:
+            return time.time() - d.stat().st_mtime
+    except FileNotFoundError:
+        return None
+    except OSError:
+        return 0.0
+
+
+def dead_here(token: str | None) -> bool:
+    """A lease token of an earlier giants.py on this very host whose process is gone. Such a lease
+    is dead now, not in LEASE_STALE_S: a relaunch of this node (stop_node_programme.py kills
+    giants.py outright) takes its own step back at once."""
+    try:
+        _, host, pid, _ = (token or "").split("|")
+        pid = int(pid)
+    except ValueError:
+        return False
+    if host != HOST or pid == os.getpid():
+        return False
+    try:
+        return b"giants.py" not in Path(f"/proc/{pid}/cmdline").read_bytes()
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+
+
+def left_by_dead_process(d: Path) -> bool:
+    try:
+        return dead_here((d / "token").read_text().strip())
+    except OSError:
+        return False
+
+
+def lease_holder(name: str) -> str | None:
+    """The live holder of a step's lease, or None if it is free or stale."""
+    d = lease_dir(name)
+    age = lease_age(d)
+    if age is None or age > LEASE_STALE_S or left_by_dead_process(d):
+        return None
+    try:
+        return (d / "owner").read_text().strip() or "?"
+    except OSError:
+        return "?"
+
+
+def stale_at(dir_fd: int) -> bool:
+    """Whether the lease directory open as `dir_fd` is dead, judged inside that one directory
+    whatever its name points to by now. An unanswered read counts as alive."""
+    try:
+        try:
+            mtime = os.stat("hb", dir_fd=dir_fd).st_mtime
+        except FileNotFoundError:
+            mtime = os.fstat(dir_fd).st_mtime
+        if time.time() - mtime > LEASE_STALE_S:
+            return True
+        with os.fdopen(os.open("token", os.O_RDONLY, dir_fd=dir_fd)) as fh:
+            return dead_here(fh.read().strip())
+    except OSError:
+        return False
+
+
+def lease_token(name: str) -> str | None:
+    """The token of a step's lease now, None if there is none; an NFS failure raises."""
+    try:
+        return (lease_dir(name) / "token").read_text().strip()
+    except FileNotFoundError:
+        return None
+
+
+def take_lease(name: str) -> str | None:
+    """Claim a step: the claim's token, or None if another node holds it. As fleet.claim_dir does, a
+    stale lease is moved aside atomically and the claim races on mkdir.
+
+    The aside name is the stale directory's own (its inode), not the claimer's. Several nodes that
+    judge one stale lease at once all move it to the same name, so only the first move succeeds:
+    with a name per claimer, a node whose look came before another's takeover moved that node's
+    fresh lease aside and claimed too (two winners, in a simulated many-node race). If what was
+    moved is fresh after all (its holder was only slow), it is put back."""
+    d = lease_dir(name)
+    try:
+        fd = os.open(d, os.O_RDONLY | os.O_DIRECTORY)
+    except FileNotFoundError:
+        fd = None
+    except OSError:
+        return None
+    if fd is not None:
+        try:
+            ino, stale = os.fstat(fd).st_ino, stale_at(fd)
+        finally:
+            os.close(fd)
+        if not stale:
+            return None
+        aside = STATE / f".stale-{d.name}-{ino}"
+        try:
+            d.rename(aside)     # fails once another claim has moved this same lease there
+        except OSError:
+            return None
+        age = lease_age(aside)
+        if age is not None and age <= LEASE_STALE_S and not left_by_dead_process(aside):
+            try:
+                aside.rename(d)
+            except OSError:
+                pass        # a newer claim holds it; the moved one's owner finds its token gone
+            return None
+        try:
+            was = (aside / "owner").read_text().strip()
+        except OSError:
+            was = "?"
+        log(f"lease {name}: taking it over from {was}, silent for {age or 0:.0f}s or gone")
+    try:
+        d.mkdir()
+    except OSError:         # FileExistsError: another node claimed it first
+        return None
+    token = f"{NAME}|{HOST}|{os.getpid()}|{time.time():.6f}"
+    try:
+        (d / "owner").write_text(NAME)
+        (d / "token").write_text(token)
+        (d / "hb").touch()
+    except OSError:
+        return None         # moved away under this claim: whoever moved it holds the step
+    return token
+
+
+def holds(name: str, token: str) -> bool:
+    """Still this claim's lease, by a fresh read; an unanswered read counts as yes (the beat thread,
+    which reads it every minute, has not seen it pass)."""
+    try:
+        return lease_token(name) == token
+    except OSError:
+        return True
+
+
+def release_lease(name: str, token: str) -> None:
+    """Remove a step's lease while it is still this claim's: moved aside in one step, then removed."""
+    d = lease_dir(name)
+    aside = STATE / f".released-{d.name}-{HOST}-{os.getpid()}-{time.time():.0f}"
+    try:
+        if (d / "token").read_text().strip() != token:
+            return
+        d.rename(aside)
+    except OSError:
+        return
+    shutil.rmtree(aside, ignore_errors=True)
+
+
+def live_roles() -> set[str]:
+    """Roles with a giants node alive now."""
+    out = set()
+    for f in STATE.glob("node-*.alive"):
+        try:
+            if time.time() - f.stat().st_mtime < ALIVE_STALE_S:
+                out.add(f.name.split("-")[1])
+        except OSError:
+            continue
+    return out
+
+
+def legacy_giants() -> str | None:
+    """A host whose giants log is fresh but that never wrote an alive file: a giants.py from before
+    leases (grn030's, until the restart that follows panel-requests), which runs every step in order
+    and looks at no lease. No step starts here while it runs, or both would run the same one."""
+    for path in (FLEET / "logs").glob("*-giants.log"):
+        host = path.name.split("-")[0]
+        try:
+            fresh = time.time() - path.stat().st_mtime < LEGACY_S
+        except OSError:
+            continue
+        if fresh and host != HOST and not any(STATE.glob(f"node-*-{host}.alive")):
+            return host
+    return None
+
+
+def runnable(s: dict, role: str) -> bool:
+    name = s["name"]
+    return (role in s["roles"] and name not in DEFERRED and not done(name) and not failed_marker(name).exists()
+            and all(settled(d) for d in s["deps"])
+            and not (s["model_key"] and unrunnable_marker(s["model_key"], role).exists())
+            and lease_holder(name) is None)
+
+
+def pick(role: str) -> dict | None:
+    """The next step for a node of this role, in the role's order: its own steps first (those its
+    role is preferred for, and those no live node of a preferred role can run); with none of those
+    runnable, a step another role prefers that nobody holds."""
+    live = live_roles() | {role}
+    ready = [s for s in STEPS if runnable(s, role)]
+    own = [s for s in ready if role in s["prefer"]
+           or not any(r in live and not unrunnable_marker(s["model_key"], r).exists() for r in s["prefer"])]
+    return min(own or ready, key=lambda s: ORDER[role].index(s["name"]), default=None)
+
+
+def waiting_on(role: str) -> str:
+    """Why nothing runs here: each open step this role may run, and what holds it."""
+    out = []
+    for s in STEPS:
+        name = s["name"]
+        if role not in s["roles"] or settled(name):
+            continue
+        holder = lease_holder(name)
+        deps = [d for d in s["deps"] if not settled(d)]
+        why = ("failed, see fleet/failed" if failed_marker(name).exists() else f"run by {holder}" if holder
+               else "will not start here" if s["model_key"] and unrunnable_marker(s["model_key"], role).exists()
+               else f"needs {', '.join(deps)}" if deps else "left to the preferred node")
+        out.append(f"{name} ({why})")
+    return "; ".join(out)
+
+
+def finish() -> bool:
+    """giants_done, written once, by whichever node sees the programme end first."""
+    fleet.FLAGS.mkdir(parents=True, exist_ok=True)
+    try:
+        fd = os.open(fleet.FLAGS / "giants_done", os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        return False
+    with os.fdopen(fd, "w") as fh:
+        fh.write(now_iso())
+    return True
+
+
+class Beat:
+    """This node's pulse, from a thread, so that a long server start or CPU step never misses one:
+    it touches node-<role>-<host>.alive, and the heartbeat of the step lease the node holds while
+    that lease is still its own. A lease found to be another's LOST_AFTER beats in a row makes the
+    step `lost`, and the main thread stops it (Node.tick, start_server, the accept wait)."""
+
+    def __init__(self, role: str):
+        self.alive = STATE / f"node-{role}-{HOST}.alive"
+        self.lock, self.stopping, self.thread = threading.Lock(), threading.Event(), None
+        self.held, self.misses, self.lost = None, 0, False
+        self.alive.touch()      # before anything is logged: see legacy_giants
+        self.ensure()
+
+    def ensure(self) -> None:
+        """Start the thread, or start it again if it died: a dead heartbeat lets the lease go stale
+        under a step that is still running, and another node would run it too."""
+        if self.thread is not None and self.thread.is_alive():
+            return
+        if self.thread is not None:
+            log("the heartbeat thread had died; started again")
+        self.thread = threading.Thread(target=self._run, daemon=True, name="giants-beat")
+        self.thread.start()
+
+    def hold(self, name: str, token: str) -> None:
+        with self.lock:
+            self.held, self.misses, self.lost = (name, token), 0, False
+
+    def drop(self) -> None:
+        with self.lock:
+            self.held = None
+
+    def stop(self) -> None:
+        self.stopping.set()
+
+    def _run(self) -> None:
+        while not self.stopping.is_set():
+            for fn in (self._lease, self.alive.touch):
+                try:
+                    fn()
+                except Exception as exc:  # noqa: BLE001  (a missed beat is retried in a minute)
+                    log(f"heartbeat: {fn.__name__} failed: {exc!r}")
+            self.stopping.wait(BEAT_S)
+
+    def _lease(self) -> None:
+        with self.lock:
+            held = self.held
+        if held is None:
+            return
+        name, token = held
+        try:
+            now = lease_token(name)
+        except OSError:
+            return              # NFS did not answer: no evidence either way
+        with self.lock:
+            if self.held != held:
+                return          # released meanwhile
+            if now == token:
+                self.misses = 0
+                (lease_dir(name) / "hb").touch()
+                return
+            self.misses += 1
+            if self.misses >= LOST_AFTER and not self.lost:
+                self.lost = True
+                log(f"LEASE LOST: {name} is now {lease_holder(name) or 'nobody'}'s; this node stops the step")
+
+
+class Node:
+    """One node's side of the programme: its role, its loaded giant (kept across consecutive steps
+    of one model, and while the node waits), its spare fleet workers and its heartbeat."""
+
+    def __init__(self, role: str, beat: Beat):
+        good, bad = node_gpus()
+        self.role, self.beat, self.cards, self.bad = role, beat, sorted(good + bad), bad
+        self.spares, self.server, self.server_key = Spares(card_vram()), None, None
+        self.watch, self.gen, self.moved = None, None, None
+        self.spares.start(bad)
+
+    def stop_server(self) -> None:
+        if self.server:
+            self.server.stop()
+        self.server, self.server_key = None, None
+
+    def load(self, model_key: str) -> None:
+        self.stop_server()
+        self.server, self.server_key = start_server(model_key, self.spares, self.role, self.beat), model_key
+        self.watch = LogWatch(self.server.log_path)     # from here on: what the running server logs
+        self.gen = self.moved = None
+
+    def close(self) -> None:
+        self.spares.stop()
+        self.stop_server()
+
+    def join_fleet(self) -> None:
+        """The programme is over: a fleet worker on every card, supervised here until the run's
+        all_done, as node.sh would. node.sh starts its own worker on every card only after giants.py
+        has exited, so the worker already on a spare card is neither stopped mid-unit nor doubled
+        (two workers of one slot name would write the same part file); at all_done every worker
+        ends by itself, and node.sh's then find nothing to do."""
+        self.stop_server()
+        self.spares.start(self.cards, alloc=True)
+        while True:
+            try:
+                if (fleet.FLAGS / "all_done").exists():
+                    break
+            except OSError as exc:
+                log(f"reading all_done failed: {exc!r}")
+            time.sleep(POLL_S)
+        self.spares.retire()
+
+    def tick(self) -> None:
+        """Each minute of a running step, in the main thread."""
+        try:
+            self.beat.ensure()
+            if not (self.server and self.server.alive()):
+                return
+            why = "the step's lease is another node's now" if self.beat.lost else self.hung()
+            if why:
+                log(f"stopping the server: {why}")
+                self.server.stop()      # the runs end with ServerDied: lost lease, or a retry
+        except Exception as exc:  # noqa: BLE001  (must not raise inside run_concurrently)
+            log(f"tick failed: {exc!r}")
+
+    def hung(self) -> str | None:
+        """Why the running server will not finish its requests, if it will not: a FATAL line in
+        its log, or no generated token for STUCK_S while requests are queued (or /metrics does not
+        answer). A server without the counter is never judged stuck."""
+        hit = self.watch.fatal() if self.watch else None
+        if hit:
+            return f"'{hit}' in its log"
+        now, p = time.time(), engine_progress(self.server)
+        if p is not None and (p["gen"] is None or p["gen"] != self.gen or p["busy"] == 0):
+            self.gen, self.moved = p["gen"], now
+        elif self.moved is None:
+            self.moved = now
+        if now - self.moved > STUCK_S:
+            return f"no token generated for {(now - self.moved) / 60:.0f} min with requests queued"
+        return None
+
+    def run(self, step: dict, token: str) -> None:
+        name = step["name"]
+        log(f"=== step {name}")
+        t0 = time.time()
+        try:
+            if step["kind"] == "cpu":
+                step["fn"]()
+            else:
+                self.run_gpu(step)
+        except LeaseLost as exc:
+            log(f"step {name} stopped {exc}; its new holder finishes it")
+            return
+        except Unrunnable as exc:
+            # the lease goes first: a node that saw the marker while the lease still held would
+            # start this model's next split before this one
+            self.beat.drop()
+            release_lease(name, token)
+            try:
+                unrunnable_marker(step["model_key"], self.role).write_text(f"{now_iso()} {NAME}: {exc}\n")
+            except OSError as werr:     # without it this node tries the model again next time
+                log(f"writing {step['model_key']}'s unrunnable marker failed: {werr!r}")
+            log(f"{exc}: its steps are left to another role")
+            return
+        except Exception as exc:
+            if step["kind"] == "cpu":
+                # the other node would only run into the same error: a person looks at it first
+                failed_marker(name).parent.mkdir(parents=True, exist_ok=True)
+                failed_marker(name).write_text(f"{now_iso()} {NAME}: {exc!r}\n")
+            raise
+        if holds(name, token):
+            mark_done(name, t0)
+        else:
+            log(f"step {name} finished, but its lease is {lease_holder(name)}'s now, which marks it done")
+
+    def run_gpu(self, step: dict) -> None:
+        name, model_key = step["name"], step["model_key"]
+        batches = requests_for(model_key, step["parts"])
+        for attempt in range(3):
+            left = sum(len({r["request_id"] for r in rows} - runner.done_ids(phase, model_key)) for phase, rows in batches)
+            if not left:        # finished by an earlier holder or attempt: no giant to load for nothing
+                log(f"{name}: every request already has a record")
+                return
+            if self.server_key != model_key or self.server is None or not self.server.alive():
+                self.load(model_key)
+            try:
+                # every phase of a step at once (e.g. the 4 smoke requests alongside the
+                # originals), so the node never idles on a short phase's long tail
+                self.gen = self.moved = None
+                run_concurrently(self.server, batches, name, tick=self.tick)
+                return
+            except runner.ServerDied as exc:
+                if self.beat.lost:
+                    raise LeaseLost("(lease lost)") from exc
+                log(f"SERVER DIED in {name} (attempt {attempt + 1}): {exc}")
+                self.stop_server()
+        if self.role == RTX:    # the h200 node can still run it; crashing would idle this node too
+            raise Unrunnable(f"{model_key}'s server kept dying on {self.role} ({name})")
+        raise SystemExit(f"{name}: server keeps dying")
+
+
+def clean_views() -> None:
+    """Accept views left by a giants.py of this host that died mid-accept (another node's may be
+    in use)."""
+    for d in STATE.glob(f".accept-view-*-{HOST}-*"):
+        pid = d.name.rsplit("-", 1)[-1]
+        if pid.isdigit() and int(pid) != os.getpid() and not Path(f"/proc/{pid}").exists():
+            shutil.rmtree(d, ignore_errors=True)
+
+
+BEAT: Beat | None = None        # this process's, for the accept step's wait
 
 
 def main() -> None:
+    global BEAT
+    # node.sh's cleanup and Slurm stop giants.py with SIGTERM: run the finally blocks, which stop
+    # the servers and workers and release the lease, so the other node need not wait it out
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     STATE.mkdir(parents=True, exist_ok=True)
-    server, server_key, spares = None, None, Spares()
     try:
-        for step in STEPS:
-            name = step[1]
-            if (STATE / f"{name}.done").exists() or name in DEFERRED:
+        role = node_role()
+    except Exception:
+        # what this giants.py logs before it stops must not pass for a giants.py from before leases
+        (STATE / f"node-none-{HOST}.alive").touch()
+        raise
+    if role not in ORDER:
+        (STATE / f"node-none-{HOST}.alive").touch()
+        log(f"giants: no role for this node's GPUs ({role}); it runs only fleet workers")
+        return
+    BEAT = beat = Beat(role)
+    clean_views()
+    log(f"giants: {NAME} as {role}; steps it may run, in order: {', '.join(ORDER[role])}")
+    node, waiting = Node(role, beat), None
+    try:
+        while True:
+            beat.ensure()
+            try:
+                if programme_done():
+                    break
+                legacy = legacy_giants()
+                step = None if legacy else pick(role)
+                why = None if step else f"a giants.py from before leases runs on {legacy}" if legacy else waiting_on(role)
+            except OSError as exc:      # a minute's poll for days: one unanswered NFS read must not end it
+                log(f"reading the programme's state failed: {exc!r}")
+                time.sleep(POLL_S)
                 continue
-            log(f"=== step {name}")
-            t0 = time.time()
-            if step[0] == "cpu":
-                step[2]()
-            else:
-                _, _, model_key, parts = step
-                if server_key != model_key or server is None or not server.alive():
-                    if server:
-                        server.stop()
-                    server, server_key = start_server(model_key, spares), model_key
-                batches = requests_for(model_key, parts)
-                for attempt in range(3):
-                    try:
-                        # every phase of a step at once (e.g. the 4 smoke requests alongside the
-                        # originals), so the node never idles on a short phase's long tail
-                        run_concurrently(server, batches, name)
-                        break
-                    except runner.ServerDied as exc:
-                        log(f"SERVER DIED in {name} (attempt {attempt + 1}): {exc}")
-                        server.stop()
-                        server = start_server(model_key, spares)
-                else:
-                    raise SystemExit(f"{name}: server keeps dying")
-            (STATE / f"{name}.done").write_text(f"{now_iso()} {time.time() - t0:.0f}s\n")
+            if step is None:
+                # the giant stays loaded (no fleet worker may take its cards) and may serve the next step
+                if why != waiting:
+                    log(f"nothing to run here: {why}")
+                    waiting = why
+                time.sleep(POLL_S)
+                continue
+            waiting = None
+            name = step["name"]
+            token = take_lease(name)
+            if token is None:
+                time.sleep(CLAIM_RETRY_S)
+                continue
+            beat.hold(name, token)
+            unsure = False
+            try:
+                try:
+                    finished = done(name)   # finished elsewhere between the look and the claim?
+                except OSError as exc:      # unknown: neither run it again nor take it as done
+                    log(f"reading {name}.done failed: {exc!r}; looking again later")
+                    finished = unsure = True
+                if not finished:
+                    node.run(step, token)
+            finally:
+                beat.drop()
+                release_lease(name, token)
+            if unsure:
+                time.sleep(POLL_S)
+        finish()
+        log("giants programme finished; this node's cards now join the evaluated-cell fleet")
+        node.join_fleet()
     finally:
-        spares.stop()
-        if server:
-            server.stop()
-    (fleet.FLAGS / "giants_done").write_text(now_iso())
-    log("giants programme finished; this node now joins the evaluated-cell fleet")
+        node.close()
+        beat.stop()
 
 
 if __name__ == "__main__":

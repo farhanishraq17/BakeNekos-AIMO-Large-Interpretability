@@ -60,12 +60,13 @@ def main() -> None:
     ap.add_argument("--n", type=int, default=384)
     ap.add_argument("--max-tokens", type=int, default=4096)
     ap.add_argument("--minutes", type=float, default=12)
+    ap.add_argument("--keep-cg-estimate", action="store_true", help="leave vLLM's CUDA-graph memory estimate on")
     a = ap.parse_args()
     m = MODELS[a.model_key]
     p = runner.PLACEMENT[m["hf_id"]]
     runner.PLACEMENT[m["hf_id"]] = dict(p, extra=[x for x in p.get("extra", []) if "profiler" not in x]
                                         + ["--watermark", "0.1", "--max-num-batched-tokens", "4096"] + shlex.split(a.extra),
-                                        env={**p.get("env", {}), "VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS": "0"})
+                                        env={**p.get("env", {}), **({} if a.keep_cg_estimate else {"VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS": "0"})})
     reqs = [r for r in runner.read_jsonl(DATA / "requests" / "panel_originals.jsonl") if r["model_key"] == a.model_key][:a.n]
     host = __import__("os").uname().nodename.split(".")[0]
     srv = runner.Server(m["hf_id"], m["revision"], runner.server_len(m["hf_id"], runner.max_tokens_for(a.model_key)),
