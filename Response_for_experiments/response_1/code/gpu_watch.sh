@@ -2,7 +2,7 @@
 # Wait for a GPU event worth acting on, print it, and exit, so whoever started this wakes up:
 #   IDLE  an allocation has cards with no resident process in IDLE_CHECKS straight snapshots
 #   OUT   an allocation present at start (or since) is gone (ended, preempted, cancelled)
-#   NEW   an allocation appeared
+# New allocations are logged but do not end the wait.
 # Reads the same cache ./gpu_top.sh draws (TimeWarp/.gpu_state.tsv, kept fresh by the gpu-watchers
 # collector; refreshed here through gpu_top.sh --once when older than 3 min). A card counts as busy
 # when a CUDA context is resident, so a vLLM server loading or between requests is not idle.
@@ -38,7 +38,9 @@ while :; do
   events=""
   while IFS=$'\t' read -r j node n busy name left; do
     now[$j]=1
-    [[ -n ${known[$j]:-} ]] || events+="NEW   job $j $node ${n}x $name, $left left"$'\n'
+    # a new allocation is only logged: the catch-all dispatcher takes it, and if nothing does,
+    # it shows up as IDLE a few minutes later
+    [[ -n ${known[$j]:-} ]] || echo "$(date '+%m-%d %H:%M') NEW job $j $node ${n}x $name, $left left"
     if (( busy < n )) && ! ignored "$j"; then
       streak[$j]=$(( ${streak[$j]:-0} + 1 ))
       (( streak[$j] == IDLE_CHECKS )) && events+="IDLE  job $j $node: $(( n - busy )) of $n x $name idle for $(( IDLE_CHECKS * POLL / 60 )) min, $left left"$'\n'
