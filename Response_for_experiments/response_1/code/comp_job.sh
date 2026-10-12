@@ -33,6 +33,11 @@ features)
     # transformers' 4 loader threads copied weights to 4 cards at once; loading on the main thread
     # gives the same weights, dtype and placement. P2P and driver go on record for the response.
     export HF_DEACTIVATE_ASYNC_LOAD=1
+    # Both attempts still died, at the first layer off cuda:0: torch 2.12.1's ldexp has no device
+    # guard (patches/ldexp_guard/sitecustomize.py). Deviation approved 12 Oct: the guard wraps ldexp
+    # for this run only; the audit and every other model run the pinned image untouched.
+    export PYTHONPATH=$CODE/patches/ldexp_guard${PYTHONPATH:+:$PYTHONPATH}
+    echo "[comp] deviation: torch.ldexp device guard via $CODE/patches/ldexp_guard/sitecustomize.py"
     nvidia-smi --query-gpu=index,name,driver_version,pci.bus_id --format=csv,noheader
     nvidia-smi topo -m
     "$PY" -c "import torch; n = torch.cuda.device_count(); print('p2p', [[int(torch.cuda.can_device_access_peer(i, j)) if i != j else 1 for j in range(n)] for i in range(n)])"
