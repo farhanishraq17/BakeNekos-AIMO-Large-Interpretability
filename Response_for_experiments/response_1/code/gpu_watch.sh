@@ -53,7 +53,10 @@ while :; do
     # a new allocation is only logged: the catch-all dispatcher takes it, and if nothing does,
     # it shows up as IDLE a few minutes later
     [[ -n ${known[$j]:-} ]] || echo "$(date '+%m-%d %H:%M') NEW job $j $node ${n}x $name, $left left"
-    if (( busy < n )) && ! ignored "$j" && { [[ -z ${ours[$j]:-} ]] || [[ $j == "$GIANTS_JOB" ]]; }; then
+    # the giants' node keeps one card (the throttled GPU 2) for a fleet worker that is often idle
+    # for lack of work; only more idle cards than that mean a giant is down
+    slack=0; [[ $j == "$GIANTS_JOB" ]] && slack=1
+    if (( busy < n - slack )) && ! ignored "$j" && { [[ -z ${ours[$j]:-} ]] || [[ $j == "$GIANTS_JOB" ]]; }; then
       streak[$j]=$(( ${streak[$j]:-0} + 1 ))
       (( streak[$j] == IDLE_CHECKS )) && events+="IDLE  job $j $node: $(( n - busy )) of $n x $name idle for $(( IDLE_CHECKS * POLL / 60 )) min, $left left"$'\n'
     else
