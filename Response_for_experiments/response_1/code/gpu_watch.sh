@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Wait for a GPU event worth acting on, print it, and exit, so whoever started this wakes up:
+#   IDLE  an allocation has cards with no resident process in IDLE_CHECKS straight snapshots
+#   OUT   an allocation present at start (or since) is gone (ended, preempted, cancelled)
+#   NEW   an allocation appeared
+# Reads the same cache ./gpu_top.sh draws (TimeWarp/.gpu_state.tsv, kept fresh by the gpu-watchers
+# collector; refreshed here through gpu_top.sh --once when older than 3 min). A card counts as busy
+# when a CUDA context is resident, so a vLLM server loading or between requests is not idle.
+# Idle that is expected can be silenced per job in data/fleet/watch_ignore.tsv:
+#   <jobid> <TAB> <until, epoch seconds> <TAB> <reason>
+#
+#   gpu_watch.sh            POLL=120 IDLE_CHECKS=5
+set -uo pipefail
+TW=/scratch/general/nfs1/u1592009/TimeWarp
+CACHE=$TW/.gpu_state.tsv
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
+IGNORE=$ROOT/data/fleet/watch_ignore.tsv
+POLL=${POLL:-120}
+IDLE_CHECKS=${IDLE_CHECKS:-5}
+
+snapshot() {   # jobid node ngpu busy gpuname timeleft, one line per allocation
+  local age=$(( $(date +%s) - $(stat -c %Y "$CACHE" 2>/dev/null || echo 0) ))
+  (( age > 180 )) && (cd "$TW" && ./gpu_top.sh --once >/dev/null 2>&1)
+  awk -F'\t' 'NF>=13 && $13 != "" {print $13, $2, $3+0, $6+0, $5, $4}' OFS='\t' "$CACHE"
+}
+ignored() {    # jobid -> 0 if idle on it is silenced now
+  [[ -s $IGNORE ]] && awk -F'\t' -v j="$1" -v t="$(date +%s)" '$1==j && $2+0>t {f=1} END {exit !f}' "$IGNORE"
+}
+
+declare -A known=() streak=()
+while IFS=$'\t' read -r j _; do known[$j]=1; done < <(snapshot)
+echo "$(date '+%m-%d %H:%M') watching ${#known[@]} allocations"
+while :; do
+  sleep "$POLL"
+  snap=$(snapshot)
+  [[ -n $snap ]] || continue                 # unreadable cache: try again next time
+  declare -A now=()
+  events=""
+  while IFS=$'\t' read -r j node n busy name left; do
+    now[$j]=1
+    [[ -n ${known[$j]:-} ]] || events+="NEW   job $j $node ${n}x $name, $left left"$'\n'
+    if (( busy < n )) && ! ignored "$j"; then
+      streak[$j]=$(( ${streak[$j]:-0} + 1 ))
+      (( streak[$j] == IDLE_CHECKS )) && events+="IDLE  job $j $node: $(( n - busy )) of $n x $name idle for $(( IDLE_CHECKS * POLL / 60 )) min, $left left"$'\n'
+    else
+      streak[$j]=0
+    fi
+  done <<< "$snap"
+  for j in "${!known[@]}"; do
+    [[ -n ${now[$j]:-} ]] || events+="OUT   job $j is gone"$'\n'
+  done
+  if [[ -n $events ]]; then
+    echo "$(date '+%m-%d %H:%M') GPU events:"
+    printf '%s' "$events"
+    echo "--- allocations now (job node gpus busy name left):"
+    printf '%s\n' "$snap"
+    exit 0
+  fi
+  known=(); for j in "${!now[@]}"; do known[$j]=1; done
+  unset now
+done

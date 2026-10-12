@@ -27,6 +27,16 @@ case ${1:?features|audit} in
 features)
   key=${2:?model key}
   echo "[comp] $(date -Is) features $key on GPUs $CUDA_VISIBLE_DEVICES"
+  if [[ $key == gptoss-120b ]]; then
+    # The image has no `kernels` package, so gpt-oss dequantizes to ~218 GiB of bf16 over several
+    # cards. The first attempt (11 Oct 19:30, grn075) died with a CUDA illegal memory access while
+    # transformers' 4 loader threads copied weights to 4 cards at once; loading on the main thread
+    # gives the same weights, dtype and placement. P2P and driver go on record for the response.
+    export HF_DEACTIVATE_ASYNC_LOAD=1
+    nvidia-smi --query-gpu=index,name,driver_version,pci.bus_id --format=csv,noheader
+    nvidia-smi topo -m
+    "$PY" -c "import torch; n = torch.cuda.device_count(); print('p2p', [[int(torch.cuda.can_device_access_peer(i, j)) if i != j else 1 for j in range(n)] for i in range(n)])"
+  fi
   offline "$PY" jobs/forward.py features --model-key "$key" --offline --limit 3 --out-dir data/features-smoke || exit $?
   offline "$PY" jobs/forward.py features --model-key "$key" --offline --out-dir data/features
   ;;
