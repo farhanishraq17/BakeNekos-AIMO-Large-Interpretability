@@ -155,8 +155,17 @@ def placements(model_key: str) -> list[dict]:
     # 2,300 queued sequences (11 Oct). 0.95 and 4,096-token chunks leave several times that cache,
     # and 512 sequences is about what it holds. If that does not start, an 8-stage pipeline over
     # every card (the hot GPU 2 included) spreads the weights thinner before the old settings.
-    roomy = dict(gpus=good, tp=1, pp=len(good), seqs=512, mem=0.95, extra=["--max-num-batched-tokens", "4096"])
-    return [roomy, dict(roomy, gpus=sorted(good + bad), pp=len(good + bad)), first, every]
+    # With that, the long tail of orig-deepseek still filled 1.84M tokens with ~50 sequences (each
+    # decodes ~2.6 tok/s at the power cap, so throughput is the running count). vLLM's CUDA-graph
+    # estimate holds back 12.6 GiB per card for graphs that took 4.7 GiB: dropping the estimate
+    # gives the cache ~8 GiB more per stage. GLM-5.1 (705 GB) leaves almost no cache over 7 stages,
+    # so it goes over all 8 cards first, the hot GPU 2 included.
+    roomy = dict(gpus=good, tp=1, pp=len(good), seqs=512, mem=0.95, extra=["--max-num-batched-tokens", "4096"],
+                 env={"VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS": "0"})
+    roomy_all = dict(roomy, gpus=sorted(good + bad), pp=len(good + bad))
+    if model_key == "panel-glm":
+        return [roomy_all, roomy, first, every]
+    return [roomy, roomy_all, first, every]
 
 
 class Spares:
@@ -219,18 +228,19 @@ class Spares:
 GIANT_FLAGS = ["--watermark", "0.1"]
 
 
-_BASE_EXTRA: dict[str, list[str]] = {}
+_BASE: dict[str, tuple[list[str], dict]] = {}
 
 
-def giant_flags(hf_id: str, more: list[str] = ()) -> None:
-    """runner.PLACEMENT's flags for this giant, plus GIANT_FLAGS and the placement's own."""
-    if hf_id not in _BASE_EXTRA:
+def giant_flags(hf_id: str, more: list[str] = (), env: dict | None = None) -> None:
+    """runner.PLACEMENT's flags and env for this giant, plus GIANT_FLAGS and the placement's own."""
+    if hf_id not in _BASE:
         extra = list(runner.PLACEMENT[hf_id].get("extra", []))
         if "--profiler-config" in extra:
             i = extra.index("--profiler-config")
             del extra[i:i + 2]
-        _BASE_EXTRA[hf_id] = extra + GIANT_FLAGS
-    runner.PLACEMENT[hf_id] = dict(runner.PLACEMENT[hf_id], extra=_BASE_EXTRA[hf_id] + list(more))
+        _BASE[hf_id] = (extra + GIANT_FLAGS, dict(runner.PLACEMENT[hf_id].get("env", {})))
+    extra, base_env = _BASE[hf_id]
+    runner.PLACEMENT[hf_id] = dict(runner.PLACEMENT[hf_id], extra=extra + list(more), env={**base_env, **(env or {})})
 
 
 def start_server(model_key: str, spares: Spares) -> runner.Server:
@@ -245,7 +255,7 @@ def start_server(model_key: str, spares: Spares) -> runner.Server:
     options = placements(model_key)
     for i, pl in enumerate(options):
         spares.stop(keep=[c for c in cards if c not in pl["gpus"]])
-        giant_flags(m["hf_id"], pl.get("extra", []))
+        giant_flags(m["hf_id"], pl.get("extra", []), pl.get("env"))
         server = runner.Server(m["hf_id"], m["revision"], runner.server_len(m["hf_id"], mt), pl["tp"],
                                FLEET / "logs" / f"{NAME}-{model_key}.server.log", max_num_seqs=pl.get("seqs", 512),
                                pp=pl["pp"], gpus=",".join(map(str, pl["gpus"])), mem=pl.get("mem"))
