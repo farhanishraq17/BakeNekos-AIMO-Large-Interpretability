@@ -137,7 +137,8 @@ def main() -> None:
         for p in copied:
             shutil.copy(p, out / p.name)
         raw = [p for p in sorted(audit.glob("*")) if p not in copied]
-    files = [p for p in out.rglob("*") if p.is_file() and "code" not in p.relative_to(out).parts]
+    files = [p for p in out.rglob("*") if p.is_file() and "code" not in p.relative_to(out).parts
+             and p.name != "sha256.md"]     # not the previous run's list of itself
     text = file_list(files, f"Files in Response_for_experiments/response_{n}/") + "\n" + \
         file_list(raw, "Kept on this machine (not committed)")
     (out / "sha256.md").write_text(text)
