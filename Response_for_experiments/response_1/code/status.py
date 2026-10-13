@@ -200,7 +200,9 @@ def report() -> str:
     remaining = defaultdict(float)
     for phase in ("base", "variants"):
         for k in fleet.EVALUATED:
-            reqs = {r["request_id"] for u in us.values() if u["phase"] == phase and u["model_key"] == k for r in u["reqs"]}
+            # the units the fleet runs: not the skipped ones (pool variants, fleet.SKIPPED)
+            reqs = {r["request_id"] for u in us.values() if u["phase"] == phase and u["model_key"] == k
+                    and not fleet.skipped(u) for r in u["reqs"]}
             if not reqs:
                 continue
             done = len(reqs & set(SEEN.get(f"{phase}/{k}", {})))
