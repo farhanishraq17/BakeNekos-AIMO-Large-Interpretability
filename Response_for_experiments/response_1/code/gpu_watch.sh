@@ -2,6 +2,8 @@
 # Wait for a GPU event worth acting on, print it, and exit, so whoever started this wakes up:
 #   IDLE  an allocation has cards with no resident process in IDLE_CHECKS straight snapshots, and
 #         either no AIMO dispatcher task runs on it or it is the giants' node
+#   FORBIDDEN  a job of ours runs on, or asks for, a node in data/fleet/node_exclude.txt (grn023's
+#         A800s are left for lab mates, user 13 Oct 16:26); checked at start and every poll
 #   OUT   grn030 (or another KEEP_JOBS allocation) is gone. Any other allocation that leaves while
 #         holding fleet units only gets a line in data/fleet/observations.md: its units go back to
 #         the fleet by themselves once their leases go stale, and the responses need the line (the
@@ -19,6 +21,7 @@ TW=/scratch/general/nfs1/u1592009/TimeWarp
 CACHE=$TW/.gpu_state.tsv
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 IGNORE=$ROOT/data/fleet/watch_ignore.tsv
+NODE_EXCLUDE=$ROOT/data/fleet/node_exclude.txt
 POLL=${POLL:-120}
 IDLE_CHECKS=${IDLE_CHECKS:-5}
 GIANTS_JOB=${GIANTS_JOB:-2063860}   # grn030: idle there is always news
@@ -34,6 +37,11 @@ placed() {     # jobs running a task of an AIMO dispatcher (placed/ entry withou
     for f in "$d"placed/T*; do [[ -e $f ]] || continue
       id=$(basename "$f"); [[ -e ${d}status/$id.rc ]] || cut -f2 "$f"; done; done | sort -u
 }
+forbidden() {  # our jobs (any state) placed on or requesting an excluded node: "jobid name node reqnodes state"
+  local nx; nx=$(grep -o '^[a-z0-9]*' "$NODE_EXCLUDE" 2>/dev/null | grep . | paste -sd'|'); [[ -n $nx ]] || return 0
+  squeue -h -M granite,notchpeak -u "$USER" -t PD,R,CF -o '%i|%j|%N|%n|%T' 2>/dev/null |
+    awk -F'|' -v x="(^|,)(${nx})(,|$)" 'NF>=5 && ($3 ~ x || $4 ~ x) {print $1, $2, $3, $4, $5}'
+}
 ignored() {    # jobid -> 0 if idle on it is silenced now
   [[ -s $IGNORE ]] && awk -F'\t' -v j="$1" -v t="$(date +%s)" '$1==j && $2+0>t {f=1} END {exit !f}' "$IGNORE"
 }
@@ -41,6 +49,8 @@ ignored() {    # jobid -> 0 if idle on it is silenced now
 declare -A known=() streak=() where=()
 while IFS=$'\t' read -r j node n _ name _; do known[$j]=1; where[$j]="$node, ${n}x $name"; done < <(snapshot)
 echo "$(date '+%m-%d %H:%M') watching ${#known[@]} allocations"
+bad=$(forbidden)
+[[ -n $bad ]] && { echo "$(date '+%m-%d %H:%M') GPU events:"; printf 'FORBIDDEN  on a node left for others (node_exclude.txt): %s\n' "$bad"; exit 0; }
 while :; do
   sleep "$POLL"
   snap=$(snapshot)
@@ -50,6 +60,8 @@ while :; do
   # reports; idle is news when no AIMO worker runs there, or on the giants' node
   while read -r j; do [[ -n $j ]] && ours[$j]=1; done < <(placed)
   events=""
+  bad=$(forbidden)
+  [[ -n $bad ]] && events+=$(printf 'FORBIDDEN  on a node left for others (node_exclude.txt): %s\n' "$bad")$'\n'
   while IFS=$'\t' read -r j node n busy name left; do
     now[$j]=1; where[$j]="$node, ${n}x $name"
     # a new allocation is only logged: the catch-all dispatcher takes it, and if nothing does,
