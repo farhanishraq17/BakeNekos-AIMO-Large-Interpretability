@@ -25,8 +25,8 @@ session on the runner's side. **Complete**: 37,632 of 37,632 completions. Times 
   | skywork-7b | 0.720 |
   | gptoss-120b-low | 0.698 |
 
-  The 20 calibration problems without an official answer are graded once Instruction 3 writes
-  `data/derived/keys.json`. That re-run will be added here.
+  With Instruction 3's consensus keys (`keys.json`, 13 Oct: 17 of the 20 unkeyed calibration
+  problems keyed), 669 problems are graded and accuracy moves by at most 0.005 (§3, second table).
 - **Nothing blocks Instruction 4.** The base records are final. Instruction 4's typo variants
   already started from them (the approved early start, reported in Response 4). The records
   `early_typos.py` read (merged 12 Oct 19:39) are byte-identical to the ones listed in §7: their
@@ -109,8 +109,27 @@ every server start failed before serving (§6.5).
 
 This version grades against **official answers only: 652 keyed problems** (5,216 = 652 × 8 per
 cell). Before running it I confirmed that `data/derived/keys.json` was absent, so
-`gold_answers()` read no consensus keys. The re-run after Instruction 3's `keys.json` (which also
-grades the 20 unkeyed calibration problems) is **pending** and will be added here.
+`gold_answers()` read no consensus keys.
+
+**Re-run with Instruction 3's keys** (§4 of Instruction 2). Instruction 3's Step B
+(`pipeline.py panel-requests`, 13 Oct 09:35 MDT, on complete panel records) wrote
+`data/derived/keys.json` (sha256 `f58ff6a55952b5905b276e7ff847b34d43656a5b2c24e59b90fca50db5c9ba55`):
+17 consensus answers for the 20 calibration problems without an official one. The same command
+with `--out data/derived/base_summary_keyed.csv`, as printed:
+
+| phase | model_key | completions | errors | answered | truncated | keyed | accuracy | mean_completion_tokens |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| base | dsr1-qwen3-8b | 5376 | 0 | 0.965 | 0.022 | 5352 | 0.825 | 35870.916 |
+| base | gptoss-120b-high | 5376 | 0 | 0.946 | 0.026 | 5352 | 0.899 | 12660.041 |
+| base | gptoss-120b-low | 5376 | 0 | 0.959 | 0.000 | 5352 | 0.695 | 1435.264 |
+| base | gptoss-120b-medium | 5376 | 0 | 0.959 | 0.000 | 5352 | 0.831 | 4022.627 |
+| base | olmo3-7b-think | 5376 | 0 | 0.977 | 0.009 | 5352 | 0.775 | 14824.679 |
+| base | qwen35-4b | 5376 | 0 | 0.959 | 0.031 | 5352 | 0.868 | 28978.014 |
+| base | skywork-7b | 5376 | 0 | 0.961 | 0.018 | 5352 | 0.715 | 12272.464 |
+
+669 keyed problems (5,352 = 669 × 8 per cell); 3 calibration problems stay unkeyed (no strict
+consensus of the three panel models). Only `keyed` and `accuracy` change; the files are
+`base_summary_keyed.csv` and `base_summary_keyed.graded.parquet`.
 
 **Checks (Instruction 2 §4):**
 
@@ -415,6 +434,8 @@ The code is `Response_for_experiments/response_1/code/` at `f8b975b`. It is not 
 | --- | ---: | --- |
 | `Response_for_experiments/response_2/base_summary.csv` | 812 | `198f074bd382a3fb21965de2fd06a6497d2cc1c0d6e3c6ce36bb96bbc52eb069` |
 | `Response_for_experiments/response_2/base_summary.graded.parquet` | 1190132 | `839d4ce87552c4186aeb6db301899fe9f2492fc1d5bdd3d6ebcc9d4ede987a90` |
+| `Response_for_experiments/response_2/base_summary_keyed.csv` | 811 | `c2fb56c0b497dbaad7e7d8389f100e488f756c5b0670f1f83cd7d8d4dfe2e60d` |
+| `Response_for_experiments/response_2/base_summary_keyed.graded.parquet` | 1190916 | `a4222e7c8f22aa0b65709428eccb7bd779d0ee01846282598d355e611fc773ba` |
 
 - **`base_summary.graded.parquet`:** 37,632 rows, one per completion. It holds request fields,
   `finish_reason`, token counts, `answer`, `gold`, `answered`, `truncated` and `correct`, and no
