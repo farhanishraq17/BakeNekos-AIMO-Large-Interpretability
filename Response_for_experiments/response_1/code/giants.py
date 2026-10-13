@@ -75,9 +75,10 @@ FATAL = re.compile(rb"OutOfMemoryError|CUDA out of memory|WorkerProc hit an exce
 # The step list's version, in every node's alive file (the giants.py before versions leaves it empty:
 # version 1, where DeepSeek's recent checks were one step). Nodes of different versions name the
 # same work differently and see neither each other's leases nor done markers for it, so no node
-# runs DeepSeek's recent checks while a live node runs another version (versioned_out). Every other
-# step is the same in both.
-STEPS_VERSION = 2
+# runs a recent check while a live node runs another version (versioned_out). Version 2 split
+# DeepSeek's recent checks between the nodes; version 3 splits the recent split into chunks of
+# problems (REC_CHUNKS). Every other step is the same in all three.
+STEPS_VERSION = 3
 
 
 class Abandon(RuntimeError):
@@ -96,10 +97,10 @@ class Unrunnable(RuntimeError):
     """No placement of a giant starts on this node's hardware."""
 
 
-def accept_and_request(split: int | None, final: bool = False):
+def accept_and_request(split: int | None, final: bool = False, chunk: int | None = None):
     def run():
         fleet.merge("panel_variants")
-        view = panel_records_through(split) if split is not None else None
+        view = panel_records_through(split, chunk) if split is not None else None
         try:
             fleet.cpu("accept", "--panel-records", f"{view}/*.jsonl" if view else "data/records/panel_variants/*.jsonl")
         finally:
@@ -123,21 +124,26 @@ def accept_and_request(split: int | None, final: bool = False):
     return run
 
 
-def panel_records_through(split: int) -> Path:
-    """The merged panel_variants records of splits <= `split`, for that split's accept.
+def panel_records_through(split: int, chunk: int | None = None) -> Path:
+    """The merged panel_variants records of splits <= `split` (of the recent split, only chunks <=
+    `chunk` when given), for that split's or chunk's accept.
 
     With two nodes, the next split's checks are under way when a split's accept runs. accept takes
     a variant as confirmed once every panel model has a record of it, on the modal answer of
     whatever samples are in, and variant-requests then sends its variant-phase requests; the rest
     of its samples would land after that. Alone, this node ran no later split before an accept, so
     the view holds exactly what accept saw then."""
-    view = STATE / f".accept-view-{split}-{HOST}-{os.getpid()}"
+    view = STATE / f".accept-view-{split}-{chunk}-{HOST}-{os.getpid()}"
     shutil.rmtree(view, ignore_errors=True)
     view.mkdir(parents=True)
     for path in sorted((DATA / "records" / "panel_variants").glob("*.jsonl")):
         with open(path, encoding="utf-8") as src, open(view / path.name, "w", encoding="utf-8") as dst:
             for line in src:
-                if line.strip() and int(json.loads(line)["priority"]) <= split:
+                if not line.strip():
+                    continue
+                r = json.loads(line)
+                if int(r["priority"]) <= split and (chunk is None or int(r["priority"]) != 1
+                                                    or chunk_of(r["problem_id"]) <= chunk):
                     dst.write(line)
     return view
 
@@ -150,16 +156,17 @@ def panel_requests():
 
 
 def gpu(step: str, model_key: str, parts: list[tuple[str, int | None]], deps=(), roles=(H200,), prefer=None,
-        part: str | None = None) -> dict:
+        part: str | None = None, chunk: int | None = None) -> dict:
     """A step on a giant. `roles` may run it; `prefer`, if given, get it while a live node of theirs
-    can; `part`, only the requests of problems in that part (part_of)."""
+    can; `part`, only the requests of problems in that part (part_of); `chunk`, only the recent
+    problems of that chunk (chunk_of)."""
     return dict(kind="gpu", name=step, model_key=model_key, parts=parts, deps=list(deps), roles=tuple(roles),
-                prefer=tuple(prefer or roles), part=part)
+                prefer=tuple(prefer or roles), part=part, chunk=chunk)
 
 
 def cpu(step: str, fn, deps=(), roles=(H200, RTX)) -> dict:
     return dict(kind="cpu", name=step, fn=fn, model_key=None, deps=list(deps), roles=tuple(roles), prefer=tuple(roles),
-                part=None)
+                part=None, chunk=None)
 
 
 # DeepSeek's recent checks are split by problem between the nodes, in proportion to their speed
@@ -174,13 +181,49 @@ def part_of(problem_id: str) -> str:
     return "h" if int(hashlib.sha1(problem_id.encode()).hexdigest(), 16) % 100 < H_SHARE else "r"
 
 
+# The recent split's rewrite checks, chunk by chunk (user decision, 13 Oct). A rewrite is confirmed
+# only once all three panel models have checked it, and at grn030's measured rates (GLM and
+# DeepSeek ~250 tok/s, Qwen ~1,000; answers of 16-22k tokens) the recent split needs some 12-17
+# days of one node, past the 25 Oct deadline. Model by model, a cut-off would leave no recent
+# rewrite confirmed; chunk by chunk, every finished chunk is accepted and its variant phase starts
+# (accept-rec<c>). Chunks are equal shares of the 141 recent problems in the order of a hash of
+# the problem id: fixed whatever pipeline.py regenerates, and no chunk leans to any source.
+REC_CHUNKS = 6
+_CHUNK: dict[str, int] = {}
+
+
+def chunk_of(problem_id: str) -> int:
+    """The recent problem's chunk, 1..REC_CHUNKS; 0 for a problem of another split."""
+    if not _CHUNK:
+        rec = sorted((p["problem_id"] for p in runner.read_jsonl(DATA / "inputs" / "problems.jsonl")
+                      if int(p["priority"]) == 1), key=lambda pid: hashlib.sha1(pid.encode()).hexdigest())
+        _CHUNK.update({pid: i * REC_CHUNKS // len(rec) + 1 for i, pid in enumerate(rec)})
+    return _CHUNK.get(problem_id, 0)
+
+
 ORIG = [("smoke", None), ("panel_originals", None)]
 PV = ["panel-requests"]
 TO_H200 = dict(roles=(H200, RTX), prefer=(H200,))
 TO_RTX = dict(roles=(H200, RTX), prefer=(RTX,))
-# In order of preference on h200. GLM's recent checks before DeepSeek's: only grn030 can run GLM,
-# and DeepSeek's part h passes to grn074 if grn030's allocation ends first. DeepSeek's calibration
-# checks stay whole and go to h200 (~12 h there, ~38 h on rtx: the calibration labels wait on them).
+
+
+def rec_chunk(c: int) -> list[dict]:
+    """Recent chunk c's checks, then its accept (after the previous one: two accepts at once would
+    write the same derived files). Odd chunks end with GLM and even ones start with it (and the
+    first starts with Qwen, which calibration ends with), so on one node the giant loaded last in a
+    chunk serves the first step of the next. DeepSeek's checks stay split by part_of: with a second
+    node alive each takes its part, alone a node runs both back to back on one load."""
+    glm = gpu(f"pv-rec{c}-glm", "panel-glm", [("panel_variants", 1)], PV, chunk=c)
+    dsh = gpu(f"pv-rec{c}-deepseek-h", "panel-deepseek", [("panel_variants", 1)], PV, **TO_H200, part="h", chunk=c)
+    dsr = gpu(f"pv-rec{c}-deepseek-r", "panel-deepseek", [("panel_variants", 1)], PV, **TO_RTX, part="r", chunk=c)
+    qwen = gpu(f"pv-rec{c}-qwen", "panel-qwen", [("panel_variants", 1)], PV, **TO_RTX, chunk=c)
+    steps = [qwen, dsr, dsh, glm] if c % 2 else [glm, dsh, dsr, qwen]
+    prev = "accept-cal" if c == 1 else f"accept-rec{c - 1}"
+    return steps + [cpu(f"accept-rec{c}", accept_and_request(1, chunk=c), deps=[prev] + [s["name"] for s in steps])]
+
+
+# In order of preference on h200. DeepSeek's calibration checks stay whole and go to h200 (~12 h
+# there, ~38 h on rtx: the calibration labels wait on them).
 STEPS = [
     gpu("orig-qwen", "panel-qwen", ORIG),
     gpu("orig-deepseek", "panel-deepseek", ORIG),
@@ -191,27 +234,24 @@ STEPS = [
     gpu("pv-cal-deepseek", "panel-deepseek", [("panel_variants", 0)], PV, **TO_H200),
     gpu("pv-cal-qwen", "panel-qwen", [("panel_variants", 0)], PV, **TO_RTX),
     cpu("accept-cal", accept_and_request(0), deps=["pv-cal-glm", "pv-cal-deepseek", "pv-cal-qwen"]),
-    gpu("pv-rec-glm", "panel-glm", [("panel_variants", 1)], PV),
-    gpu("pv-rec-deepseek-h", "panel-deepseek", [("panel_variants", 1)], PV, **TO_H200, part="h"),
-    gpu("pv-rec-deepseek-r", "panel-deepseek", [("panel_variants", 1)], PV, **TO_RTX, part="r"),
-    gpu("pv-rec-qwen", "panel-qwen", [("panel_variants", 1)], PV, **TO_RTX),
-    # after accept-cal as well: two accepts at once would write the same derived files
-    cpu("accept-rec", accept_and_request(1),
-        deps=["accept-cal", "pv-rec-glm", "pv-rec-deepseek-h", "pv-rec-deepseek-r", "pv-rec-qwen"]),
+    *[s for c in range(1, REC_CHUNKS + 1) for s in rec_chunk(c)],
     gpu("pv-pool-glm", "panel-glm", [("panel_variants", 2)], PV),
     gpu("pv-pool-deepseek", "panel-deepseek", [("panel_variants", 2)], PV, **TO_RTX),
     gpu("pv-pool-qwen", "panel-qwen", [("panel_variants", 2)], PV, **TO_RTX),
     cpu("accept-final", accept_and_request(None, final=True),
-        deps=["accept-rec", "pv-pool-glm", "pv-pool-deepseek", "pv-pool-qwen"]),
+        deps=[f"accept-rec{REC_CHUNKS}", "pv-pool-glm", "pv-pool-deepseek", "pv-pool-qwen"]),
 ]
-# Each role's order of preference, calibration before recent before pool; accept-cal as soon as it
-# is ready, wherever, since a node looks for its next step only between steps. rtx keeps Qwen loaded
-# from its calibration to its recent checks and then loads DeepSeek once; a step of another role
-# (DeepSeek's calibration and part h on rtx, Qwen's and part r on h200) is its own only while no
-# live node of that role can run it, and then follows the model already loaded where it can.
+# Each role's order of preference, calibration before recent before pool, each recent chunk's
+# accept as soon as it is ready, wherever, since a node looks for its next step only between steps.
+# rtx alternates Qwen and its part of DeepSeek from chunk to chunk, as h200 does; a step of another role (DeepSeek's
+# calibration and part h on rtx, Qwen's and part r on h200) is its own only while no live node of
+# that role can run it.
 ORDER = {H200: [s["name"] for s in STEPS],
-         RTX: ["pv-cal-qwen", "pv-cal-deepseek", "accept-cal", "pv-rec-qwen", "pv-rec-deepseek-r", "pv-rec-deepseek-h",
-               "accept-rec", "pv-pool-qwen", "pv-pool-deepseek", "accept-final"]}
+         RTX: ["pv-cal-qwen", "pv-cal-deepseek", "accept-cal",
+               *[n for c in range(1, REC_CHUNKS + 1)
+                 for n in ((f"pv-rec{c}-qwen", f"pv-rec{c}-deepseek-r") if c % 2 else
+                           (f"pv-rec{c}-deepseek-r", f"pv-rec{c}-qwen")) + (f"pv-rec{c}-deepseek-h", f"accept-rec{c}")],
+               "pv-pool-qwen", "pv-pool-deepseek", "accept-final"]}
 assert all(s["name"] in ORDER[r] for s in STEPS for r in s["roles"])
 FILES = {"smoke": "smoke.jsonl", "panel_originals": "panel_originals.jsonl", "generation": "generation.jsonl",
          "panel_variants": "panel_variants.jsonl"}
@@ -223,13 +263,15 @@ MAX_SPLIT = 1
 DEFERRED = {"pv-pool-glm", "pv-pool-deepseek", "pv-pool-qwen"}
 
 
-def requests_for(model_key: str, parts, part: str | None = None) -> list[tuple[str, list[dict]]]:
+def requests_for(model_key: str, parts, part: str | None = None,
+                 chunk: int | None = None) -> list[tuple[str, list[dict]]]:
     out = []
     for phase, split in parts:
         rows = [r for r in runner.read_jsonl(DATA / "requests" / FILES[phase])
                 if r["model_key"] == model_key and int(r["priority"]) <= MAX_SPLIT
                 and (split is None or int(r["priority"]) == split)
-                and (part is None or part_of(r["problem_id"]) == part)]
+                and (part is None or part_of(r["problem_id"]) == part)
+                and (chunk is None or chunk_of(r["problem_id"]) == chunk)]
         out.append((phase, rows))
     return out
 
@@ -333,8 +375,54 @@ def placements(model_key: str, role: str = H200) -> list[dict]:
         # in its first prefill burst (12 Oct 18:40, 18:48). So 3 points more headroom and half the
         # prefill chunk; and no 8-stage pipeline over GPU 2, where GLM ran 0.7 tok/s per sequence and hung.
         glm = dict(roomy, mem=0.92, extra=["--max-num-batched-tokens", "2048"])
-        return [glm, first, every]
+        # vLLM splits GLM's 78 layers 11,11,11,11,11,12,11, and the stage with 12 sets the KV cache
+        # for all (1,130,880 tokens). The first stage holds the 3 dense layers and the last the LM
+        # head, so they have room for more layers: 13,11,11,11,11,11,10 leaves every MoE-only stage
+        # 11 and ~1.94M tokens at the same 0.92 (9.24 GiB per MoE layer, from the 12 Oct per-stage
+        # load sizes). Where the computation runs only: the numbers are the same.
+        split = dict(glm, env={**glm["env"], "VLLM_PP_LAYER_PARTITION": "13,11,11,11,11,11,10"})
+        return ([split] if len(good) == 7 else []) + [glm, first, every]
     return [roomy, roomy_all, first, every]
+
+
+# GLM-5.1 with an fp8 KV cache for its rewrite checks (user decision, 13 Oct: test, then switch;
+# kv_check.py). Its originals keep the bf16 cache they started with. Per token and layer the cache
+# holds 1,152 B of MLA latent in bf16 and 656 (fp8_ds_mla) or 576 B in fp8, plus the indexer's 132 B
+# either way: 1.45-1.6x the tokens at 0.90. Two points below the bf16 placement's mem leave the
+# sparse-attention indexer, which allocates outside the cache (the 0.95 OOM of 12 Oct), more room;
+# 0.86 would have cost more cache than fp8 saves (review of 13 Oct).
+KV_FP8_MODELS = {"panel-glm"}
+_KV_DROPPED: set[str] = set()   # fp8 over in this process even if its marker could not be written
+
+
+def kv_failed_marker(model_key: str) -> Path:
+    return STATE / f"{model_key}.kv-fp8-failed"
+
+
+def kv_for(step: dict) -> str:
+    """The KV cache a step's server should have: fp8 for GLM's rewrite checks until it has failed."""
+    if step["model_key"] in KV_FP8_MODELS and all(phase == "panel_variants" for phase, _ in step["parts"]) \
+            and step["model_key"] not in _KV_DROPPED and not kv_failed_marker(step["model_key"]).exists():
+        return "fp8"
+    return "auto"
+
+
+def kv_failed(model_key: str, why: str) -> None:
+    """fp8 is over for this giant: every later start uses its bf16 placements."""
+    log(f"{model_key}: fp8 KV cache dropped: {why}")
+    _KV_DROPPED.add(model_key)
+    try:
+        kv_failed_marker(model_key).write_text(f"{now_iso()} {NAME}: {why}\n")
+    except OSError as exc:      # without it the next start tries fp8 again, and fails again
+        log(f"writing {kv_failed_marker(model_key).name} failed: {exc!r}")
+
+
+def kv_fp8_placement(model_key: str, role: str, index: int = 0) -> dict:
+    """The bf16 placement the reference was measured on (`index`), with an fp8 cache."""
+    base = placements(model_key, role)
+    pl = base[min(index, len(base) - 1)]
+    return dict(pl, mem=round((pl.get("mem") or 0.92) - 0.02, 2), kv="fp8",     # 0.90 on split and glm
+                extra=[*pl.get("extra", []), "--kv-cache-dtype", "fp8"])
 
 
 def rtx_placements(model_key: str) -> list[dict]:
@@ -528,31 +616,35 @@ def cards_used_mib() -> dict[int, float] | None:
         return None
 
 
-def wait_cards_free(gpus: list[int]) -> None:
+def wait_cards_free(gpus: list[int]) -> bool:
     """Until the cards a giant is about to take hold no memory, for at most CARDS_FREE_S: a process
     left on one (a server still exiting, a stray worker) fails the start, and on rtx a failed start
-    makes the model unrunnable there for good."""
+    makes the model unrunnable there for good. False if they were still in use."""
     end = time.time() + CARDS_FREE_S
     while True:
         used = cards_used_mib()
         if used is None:
-            return              # nvidia-smi gives no reading: nothing to wait for
+            return True         # nvidia-smi gives no reading: nothing to wait for
         busy = {c: used.get(c, 0.0) for c in gpus if used.get(c, 0.0) > FREE_MIB}
         if not busy:
-            return
+            return True
         if time.time() >= end:
             log(f"cards still in use after {CARDS_FREE_S}s (MiB {busy}); starting anyway")
-            return
+            return False
         time.sleep(CARDS_POLL_S)
 
 
-def start_server(model_key: str, spares: Spares, role: str = H200, mind=lambda: None, skip: int = 0) -> runner.Server:
+def start_server(model_key: str, spares: Spares, role: str = H200, mind=lambda: None, skip: int = 0,
+                 kv: str = "auto", kv_index: int = 0) -> runner.Server:
     """The giant's server under the first of its placements that starts. If none does: on h200 the
     programme stops, as it always has; on rtx the model is Unrunnable there and the h200 node gets
     its steps. A start whose log shows a FATAL line has failed, whether or not the process exits.
     `mind`, called once a minute of a long start, raises Abandon when the step is no longer this
     node's to run. `skip` placements are passed over: their server died mid-step on this node.
-    The started server carries its placement's index as `placement`."""
+    `kv` "fp8" tries kv_fp8_placement (on placement `kv_index`) first; if it does not start on free
+    cards, fp8 is over (kv_failed).
+    The started server carries its placement's index as `placement` (None for the fp8 one), its
+    cache as `kv`, and where its log began as `log_offset`."""
     m = MODELS[model_key]
     marker = Path(runner.HF_HOME) / "done" / DOWNLOAD_KEY[model_key]
     while not marker.exists():
@@ -563,13 +655,14 @@ def start_server(model_key: str, spares: Spares, role: str = H200, mind=lambda: 
     good, bad = node_gpus()
     cards = sorted(good + bad)
     log_path = FLEET / "logs" / f"{NAME}-{model_key}.server.log"
-    options = placements(model_key, role)
-    for i, pl in enumerate(options):
-        if i < min(skip, len(options) - 1):
-            continue
+    base = placements(model_key, role)
+    options = [(i, pl) for i, pl in enumerate(base) if i >= min(skip, len(base) - 1)]
+    if kv == "fp8" and base:
+        options.insert(0, (None, kv_fp8_placement(model_key, role, kv_index)))
+    for n, (i, pl) in enumerate(options):
         mind()
         spares.stop(keep=[c for c in cards if c not in pl["gpus"]])
-        wait_cards_free(pl["gpus"])
+        free = wait_cards_free(pl["gpus"])
         giant_flags(m["hf_id"], pl.get("extra", []), pl.get("env"))
         watch = LogWatch(log_path)
 
@@ -585,13 +678,18 @@ def start_server(model_key: str, spares: Spares, role: str = H200, mind=lambda: 
             server.wait_ready(heartbeat=check)
             # a hot card is no use in a pipeline but fine for a one-card fleet worker
             spares.start([c for c in bad if c not in pl["gpus"]])
-            server.placement = i
+            server.placement, server.kv, server.log_offset = i, pl.get("kv", "auto"), watch.base
             return server
         except runner.ServerDied as exc:
             log(f"{model_key} server failed to start with {pl}: {exc}")
             server.stop()
+            if pl.get("kv") == "fp8":
+                if free:
+                    kv_failed(model_key, f"the server did not start: {exc}")
+                else:           # a process left on the cards (12 Oct 18:51): fp8 is not to blame
+                    log(f"{model_key}: fp8 start failed on cards still in use; tried again at the next start")
             mind()
-            if i == len(options) - 1 and role != RTX:
+            if n == len(options) - 1 and role != RTX:
                 raise
         except BaseException:           # a step abandoned, a SIGTERM: no server left behind
             server.stop()
@@ -832,8 +930,9 @@ def versioned_out() -> dict[str, int]:
 
 
 def versioned(s: dict) -> bool:
-    """A step named differently in another step list: DeepSeek's recent checks."""
-    return s["name"].startswith("pv-rec-deepseek")
+    """A step named differently in another step list: the recent checks (version 2 named
+    DeepSeek's apart, version 3 every recent check by chunk)."""
+    return s["name"].startswith("pv-rec")
 
 
 def legacy_giants() -> str | None:
@@ -996,6 +1095,7 @@ class Node:
         self.spares, self.server, self.server_key = Spares(card_vram()), None, None
         self.watch, self.gen, self.moved, self.step = None, None, None, None
         self.skip: dict[str, int] = {}  # model_key -> placements whose server died mid-step here
+        self.remeasured = False         # kv_reference measured again in this process
         self.spares.start(bad)
 
     def stop_server(self) -> None:
@@ -1003,12 +1103,58 @@ class Node:
             self.server.stop()
         self.server, self.server_key = None, None
 
-    def load(self, model_key: str) -> None:
+    def load(self, model_key: str, kv: str = "auto") -> None:
         self.stop_server()
-        self.server = start_server(model_key, self.spares, self.role, self.mind, self.skip.get(model_key, 0))
+        kv_index = self.kv_reference(model_key) if kv == "fp8" else 0
+        self.server = start_server(model_key, self.spares, self.role, self.mind, self.skip.get(model_key, 0), kv,
+                                   kv_index)
         self.server_key = model_key
+        if self.server.kv == "fp8" and not self.kv_passes(model_key):
+            self.stop_server()
+            self.server = start_server(model_key, self.spares, self.role, self.mind, self.skip.get(model_key, 0))
+            self.server_key = model_key
         self.watch = LogWatch(self.server.log_path)     # from here on: what the running server logs
         self.gen = self.moved = None
+
+    def kv_reference(self, model_key: str) -> int:
+        """kv_check's bf16 reference, once, from a bf16 server with nothing else queued (the server
+        that ran the originals schedules first come, first served, so a reference sent to it would
+        have waited behind a day of queued answers, 13 Oct); with it, the cache size of that bf16
+        placement, which the fp8 one must beat. The index of that placement, for the fp8 start."""
+        import kv_check
+        try:
+            index = int(json.loads(kv_check.REF.read_text()).get("placement") or 0)
+            # a later placement only because an earlier one did not start then (cards in use): once
+            # per process, measure again where this node starts now, or fp8 would sit on a placement
+            # whose cache is smaller than the layer split's in bf16 (review, 13 Oct)
+            if index <= self.skip.get(model_key, 0) or self.remeasured:
+                return index
+            self.remeasured = True
+        except Exception:  # noqa: BLE001  (none yet, unreadable, or not a reference: measure it again)
+            pass
+        log(f"{model_key}: measuring the bf16 reference for the fp8 KV check")
+        self.server = start_server(model_key, self.spares, self.role, self.mind, self.skip.get(model_key, 0))
+        index = self.server.placement or 0
+        try:
+            kv_check.ref(self.server.url, kv_check.kv_tokens(self.server.log_path, self.server.log_offset), index)
+        except Exception as exc:  # noqa: BLE001  (no reference: the fp8 check fails, bf16 it is)
+            log(f"{model_key}: the bf16 reference failed: {exc!r}")
+        finally:
+            self.stop_server()
+        return index
+
+    def kv_passes(self, model_key: str) -> bool:
+        """kv_check on the fp8 server just started, before it serves a request; a failure ends fp8."""
+        import kv_check
+        log(f"{model_key}: checking the fp8 KV cache against the bf16 reference")
+        try:
+            ok, details = kv_check.check(self.server.url, self.server.log_path, self.server.log_offset)
+        except Exception as exc:  # noqa: BLE001  (a check that cannot run is a check that fails)
+            ok, details = False, {"why": f"the check failed to run: {exc!r}"[:500]}
+        log(f"{model_key}: fp8 KV check {'passed' if ok else 'FAILED'}: {json.dumps(details)}")
+        if not ok:
+            kv_failed(model_key, details.get("why", "check failed"))
+        return ok
 
     def mind(self) -> None:
         """Raise Abandon if the running step is no longer this node's to run: its lease passed to
@@ -1137,20 +1283,26 @@ class Node:
 
     def run_gpu(self, step: dict) -> None:
         name, model_key = step["name"], step["model_key"]
-        batches = requests_for(model_key, step["parts"], step["part"])
-        for attempt in range(3):
+        batches = requests_for(model_key, step["parts"], step["part"], step["chunk"])
+        for attempt in range(3 + (kv_for(step) == "fp8")):     # an fp8 death costs bf16 none of its 3 tries
             self.mind()
             left = sum(len({r["request_id"] for r in rows} - runner.done_ids(phase, model_key)) for phase, rows in batches)
             if not left:        # finished by an earlier holder or attempt: no giant to load for nothing
                 log(f"{name}: every request already has a record")
                 return
-            if self.server_key != model_key or self.server is None or not self.server.alive():
-                self.load(model_key)
+            want = kv_for(step)
+            if self.server_key != model_key or self.server is None or not self.server.alive() \
+                    or getattr(self.server, "kv", "auto") != want:
+                self.load(model_key, want)
+            sent = batches
+            if model_key in KV_FP8_MODELS:
+                # each record says which KV cache made it, for the response's precision account
+                sent = [(phase, [dict(r, kv_cache_dtype=self.server.kv) for r in rows]) for phase, rows in batches]
             try:
                 # every phase of a step at once (e.g. the 4 smoke requests alongside the
                 # originals), so the node never idles on a short phase's long tail
                 self.gen = self.moved = None
-                run_concurrently(self.server, batches, name, tick=self.tick)
+                run_concurrently(self.server, sent, name, tick=self.tick)
                 dead = self.dead_after_run(batches, model_key)
                 if not dead:
                     return
@@ -1159,9 +1311,15 @@ class Node:
                 self.mind()     # stopped by tick for a lost lease or another step list: no retry
                 log(f"SERVER DIED in {name} (attempt {attempt + 1}): {exc}")
                 if self.server is not None and model_key == "panel-glm":
-                    # the next start begins one placement on: this one's memory did not hold. GLM
-                    # only: DeepSeek's next placement is the 8-stage one over the throttled GPU 2
-                    self.skip[model_key] = max(self.skip.get(model_key, 0), getattr(self.server, "placement", 0) + 1)
+                    if getattr(self.server, "kv", "auto") == "fp8":
+                        # its larger batch outgrew the memory left beside the cache: back to bf16,
+                        # at the placement that held before
+                        kv_failed(model_key, f"the server died mid-step in {name}: {exc}")
+                    else:
+                        # the next start begins one placement on: this one's memory did not hold.
+                        # GLM only: DeepSeek's next placement is the 8-stage one over the throttled GPU 2
+                        self.skip[model_key] = max(self.skip.get(model_key, 0),
+                                                   (getattr(self.server, "placement", 0) or 0) + 1)
                 self.stop_server()
         if self.role == RTX:    # the h200 node can still run it; crashing would idle this node too
             raise Unrunnable(f"{model_key}'s server kept dying on {self.role} ({name})")

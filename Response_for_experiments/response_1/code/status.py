@@ -22,6 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fleet  # noqa: E402
+from giants import H_SHARE, MAX_SPLIT, REC_CHUNKS  # noqa: E402
 from runner import DATA, FLEET, MODELS  # noqa: E402
 
 TOK = re.compile(rb'"completion_tokens": (\d+|null), "error": (null|")')
@@ -98,6 +99,23 @@ def server_rate(pattern: str, minutes: float = 30) -> float:
         if vals:
             total += sum(float(v) for _, v in vals) / len(vals)
     return total
+
+
+def model_rate(model: str) -> float | None:
+    """A panel giant's mean generation tok/s on grn030 over every logged 10 s with requests running,
+    across all its steps so far: its rate over whole steps, slow tails included, which the last
+    30 min of whichever giant is loaded now does not give (GLM ~0.3k, DeepSeek ~0.25k, Qwen ~1k)."""
+    total, n = 0.0, 0
+    for log in (FLEET / "logs").glob(f"grn030-*-giants-panel-{model}.server.log"):
+        with open(log, "rb") as fh:
+            for line in fh:
+                hit = RATE.search(line) if b"Avg generation throughput" in line else None
+                if hit and int(hit.group(2)) > 0:
+                    total, n = total + float(hit.group(1)), n + 1
+    return total / n if n else None
+
+
+RATE = re.compile(rb"Avg generation throughput: ([0-9.]+) tokens/s, Running: (\d+)")
 
 
 def fmt_h(h: float | None) -> str:
@@ -202,6 +220,7 @@ def report() -> str:
     panel_rate = server_rate("*-giants-*.server.log") or g.get("tok_s") or 2000.0
     probs = [json.loads(line) for line in (DATA / "inputs" / "problems.jsonl").read_text().splitlines() if line.strip()]
     prio = {p["problem_id"]: p["priority"] for p in probs}
+    n_orig = 4 * sum(1 for p in probs if p["priority"] <= MAX_SPLIT)     # 708: the pool is deferred
     cand_file = DATA / "derived" / "candidates.parquet"
     if cand_file.exists():
         import pandas as pd
@@ -215,7 +234,7 @@ def report() -> str:
 
     def panel_tokens(m: str) -> float:
         orig, n = mean_of(f"panel_originals/panel-{m}")
-        if orig is not None and n > 2688 / 2:
+        if orig is not None and n > n_orig / 2:
             return orig
         smoke, _ = mean_of(f"smoke/panel-{m}")              # 4 complete answers: unbiased, if small
         return smoke or PANEL_TOKENS
@@ -223,23 +242,30 @@ def report() -> str:
     def left(phase: str, mk: str, total: float) -> float:
         return max(total - len(SEEN.get(f"{phase}/{mk}", {})), 0)
 
-    steps = [("orig-qwen", left("panel_originals", "panel-qwen", 2688) * panel_tokens("qwen")),
-             ("orig-deepseek", left("panel_originals", "panel-deepseek", 2688) * panel_tokens("deepseek")),
-             ("generation", left("generation", "generator", 13440) * GEN_TOKENS),
-             ("orig-glm", left("panel_originals", "panel-glm", 2688) * panel_tokens("glm"))]
-    for split, name, order in ((0, "cal", ("glm", "deepseek", "qwen")), (1, "rec", ("qwen", "deepseek", "glm")),
-                               (2, "pool", ("glm", "deepseek", "qwen"))):
-        steps += [(f"pv-{name}-{m}", n_cand[split] * 4 * panel_tokens(m)) for m in order]
+    steps = [("orig-qwen", "qwen", left("panel_originals", "panel-qwen", n_orig) * panel_tokens("qwen")),
+             ("orig-deepseek", "deepseek", left("panel_originals", "panel-deepseek", n_orig) * panel_tokens("deepseek")),
+             ("generation", None, left("generation", "generator", 13440) * GEN_TOKENS),
+             ("orig-glm", "glm", left("panel_originals", "panel-glm", n_orig) * panel_tokens("glm"))]
+    steps += [(f"pv-cal-{m}", m, n_cand[0] * 4 * panel_tokens(m)) for m in ("glm", "deepseek", "qwen")]
+    # the recent split by chunk (giants.py steps version 3), on grn030 alone; the pool is deferred
+    share = {"glm": 1.0, "deepseek-h": H_SHARE / 100, "deepseek-r": 1 - H_SHARE / 100, "qwen": 1.0}
+    for c in range(1, REC_CHUNKS + 1):
+        order = ("qwen", "deepseek-r", "deepseek-h", "glm") if c % 2 else ("glm", "deepseek-h", "deepseek-r", "qwen")
+        steps += [(f"pv-rec{c}-{m}", m.split("-")[0],
+                   n_cand[1] / REC_CHUNKS * share[m] * 4 * panel_tokens(m.split("-")[0])) for m in order]
+    rates = {m: model_rate(m) or panel_rate for m in ("glm", "deepseek", "qwen")}
     rows, total_h = [], 0.0
-    for step, tokens in steps:
+    for step, model, tokens in steps:
         if step in g["done_steps"]:
             continue
-        hours = tokens / panel_rate / 3600 + 0.25          # + a server start
+        tok_s_m = rates.get(model, panel_rate)
+        hours = tokens / tok_s_m / 3600 + 0.25          # + a server start
         total_h += hours
-        rows.append(f"| {step} | {tokens / 1e6:,.0f} M | {fmt_h(hours)} | {fmt_h(total_h)} |")
-    out += [f"Remaining steps at the last 30 min's {panel_rate:,.0f} tok/s (rewrites passing to the panel: {basis}; panel "
-            f"lengths measured where records exist, else {PANEL_TOKENS:,}; {GEN_TOKENS} tokens per rewrite):", "",
-            "| step | tokens | duration | cumulative |", "| --- | ---: | ---: | ---: |", *rows, ""]
+        rows.append(f"| {step} | {tokens / 1e6:,.0f} M | {tok_s_m:,.0f} | {fmt_h(hours)} | {fmt_h(total_h)} |")
+    out += [f"Remaining steps on grn030 alone, each giant at its own mean rate there so far (rewrites passing to the "
+            f"panel: {basis}; panel lengths measured where records exist, else {PANEL_TOKENS:,}; {GEN_TOKENS} tokens "
+            f"per rewrite; the recent split in {REC_CHUNKS} chunks, the pool deferred):", "",
+            "| step | tokens | tok/s | duration | cumulative |", "| --- | ---: | ---: | ---: | ---: |", *rows, ""]
 
     # ---- variant phase projection
     out += ["## Variant phase (Instruction 4) projection", ""]
