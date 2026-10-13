@@ -172,9 +172,20 @@ def open_for(u: dict) -> bool:
     return gate in ("pass", "ceiling")
 
 
+# The pool split's variant units are not run (user decision, 13 Oct 16:40). With the pool's rewrites
+# deferred (giants.py MAX_SPLIT), a pool pair has the typos family only, and pipeline.py labels a pair
+# only from 3 families (MIN_FAMILIES): its typo requests can never become a label. Units running then
+# finish; none is claimed or helped after. The request file is unchanged.
+SKIPPED = {("variants", 2)}
+
+
+def skipped(u: dict) -> bool:
+    return (u["phase"], u["split"]) in SKIPPED
+
+
 def claimable(all_units: dict) -> list[dict]:
     return [u for u in all_units.values()
-            if done_marker(u["id"]) < u["n"] and open_for(u) and lease_owner(u["id"]) is None
+            if done_marker(u["id"]) < u["n"] and open_for(u) and not skipped(u) and lease_owner(u["id"]) is None
             and not (FLEET / "failed" / u["id"]).exists()]
 
 
@@ -569,7 +580,7 @@ def pick_help(all_units: dict, vram: float, ngpu: int, usable, name: str,
     leases, scored = FLEET / "leases", []
     for uid in os.listdir(leases) if leases.exists() else []:
         u = all_units.get(uid)
-        if not u or u["kind"] != "requests" or not usable(u) or not fits(u, vram, ngpu):
+        if not u or u["kind"] != "requests" or skipped(u) or not usable(u) or not fits(u, vram, ngpu):
             continue
         score = help_score(u, name)
         if score is not None:
