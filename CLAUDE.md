@@ -8,8 +8,8 @@ Workspace for the **AIMO Interpretability Challenge (NeurIPS 2026)**, entered in
   For each (model, problem) pair, predict whether that model's answer is **robust** (survives
   answer-preserving perturbations) or **spurious**.
 - **Goal: #1 on the Main Track leaderboard** (the open-model track: the site's "🏆 Main Track",
-  `https://aimo-interp.github.io/#leaderboard`). The bar on 10 Oct 2026 is **0.90**, and we have
-  no entry yet. `PLAN.md` "Objective" says what it takes.
+  `https://aimo-interp.github.io/#leaderboard`). The bar on 13 Oct 2026 is **0.90**, held by two
+  teams, and we have no entry yet. `PLAN.md` "Objective" says what it takes.
 - **What ships today:** *nothing yet.* M11a (`dist/solution-m11a-constant-gptoss-main.zip`) is
   built, contract-checked and waiting to be uploaded.
 - **Read `PLAN.md` §0 first** — ten lines of state — then `PLAN.md` §1, how the work is split.
@@ -163,6 +163,11 @@ python scripts/pipeline.py variant-requests --base-records ...
 python scripts/pipeline.py labels --base-records ... --variant-records ...
 python scripts/test_pipeline.py                                    # must print: pipeline: ok
 
+# Team-side analyses (CPU); each also feeds a section of RESULTS.md through write_results.py
+python scripts/m3_gate.py [labels.parquet]                         # gate G-M3; "Not run" until labels exist
+python scripts/test_m3_gate.py                                     # must print: m3_gate: ok
+python scripts/familiarity_check.py                                # Response 5's NLL against the official labels
+
 # Forward-pass features and the budget audit (GPU side, inside the competition image)
 python jobs/forward.py features --model-key <key> --offline
 python jobs/forward.py audit --offline --out data/audit/run1.json
@@ -170,7 +175,7 @@ python jobs/forward.py audit --offline --out data/audit/run1.json
 # The submission and its CPU test
 python submission/make_m11a.py ; python submission/test_m11a.py   # must print: m11a: ok
 
-# History: the aimo-interp mirror, the L1 panel list, RESULTS.md (~20 s)
+# History: the aimo-interp mirror, the L1 panel list, RESULTS.md (~35 s)
 python scripts/download_data.py ; python scripts/build_items.py ; python scripts/write_results.py
 ```
 
@@ -182,7 +187,7 @@ Instructions_for_experiments/   instruction_<n>.md, forwarded to the friend; REA
 Response_for_experiments/       response_<n>.md + response_<n>/ small files from the friend (no raw records)
 model_weights/                  fine-tuned weights, one folder per set + meta.json (local only, git-ignored)
 protocols/                      pre-registrations, frozen before the run they judge
-scripts/                        pipeline (+ test), download_data, build_items, write_results
+scripts/                        pipeline (+ test), m3_gate (+ test), familiarity_check, download_data, build_items, write_results
 jobs/                           forward.py: features and the budget audit, run in the competition image
 submission/                     make_m11a.py builds dist/'s ZIP from the vendored policy; test_m11a.py
 dist/                           built submission ZIPs (committed: the rules require open source)

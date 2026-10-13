@@ -26,6 +26,11 @@ def unit() -> None:
     harmony = "<|channel|>analysis<|message|>\\boxed{1}<|end|><|start|>assistant<|channel|>final<|message|>\\boxed{204}<|return|>"
     assert P.extract_answer(P.reply_content(harmony, "harmony")) == 204
     assert P.reply_content("<|channel|>analysis<|message|>\\boxed{1}", "harmony") == ""
+    # gpt-oss's equation boxes read as their last side; a non-integer last side is still no answer
+    assert P.extract_answer("\\boxed{13+85=98}") == 98 and P.extract_answer("So \\boxed{a+b = 507+3 = 510}.") == 510
+    assert P.extract_answer("\\boxed{x = \\frac{3}{2}}") is None and P.extract_answer("\\boxed{\\dfrac{487}{3}}") is None
+    assert P.extract_answer("\\boxed{n = 7}") == 7 and P.extract_answer("\\boxed{2^{10} = 1{,}024}") == 1024
+    assert P.extract_answer("\\boxed{a = 3, b = 4}") is None, "several answers are not one"
 
     orig = "Find the sum of all bases $b > 9$ for which $17_b$ divides $97_b$."
     assert P.check_candidate("rephrase", orig, "What is the sum of every base $b>9$ with $17_b \\mid 97_b$?", 70) == ""

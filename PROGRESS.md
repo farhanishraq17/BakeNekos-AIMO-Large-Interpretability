@@ -4,14 +4,16 @@ Narrative log of what was built and measured. Findings are numbered **LF-n**, se
 the small track's `PROGRESS.md`. Every number comes from a script in this folder; the tables
 behind them are in `RESULTS.md` (regenerate with `scripts/write_results.py`).
 
-## 1. What exists (11 Oct 2026)
+## 1. What exists (14 Oct 2026)
 
 | Piece | What it does |
 | --- | --- |
 | `scripts/pipeline.py` | The labelling programme on CPU: pinned inputs (672 problems, typos rewrites, generator exemplars), every request file the GPU side runs, grading, panel keys, candidate checks and acceptance, variant-phase requests, labels. `scripts/test_pipeline.py` checks it end to end |
 | `jobs/forward.py` | Forward-pass features (familiarity, hidden states, gpt-oss router statistics) and the evaluation-container budget audit, loading models exactly as a submission does |
-| `Instructions_for_experiments/` | What the teammate's GPUs run (Instructions 1–6); answers land in `Response_for_experiments/` |
-| `scripts/download_data.py`, `scripts/build_items.py`, `scripts/write_results.py` | The `aimo-interp` mirror, the L1 panel item list, and `RESULTS.md` |
+| `Instructions_for_experiments/` | What the friend's GPUs run (Instructions 1–6); answers land in `Response_for_experiments/` (Responses 1, 2, 5, 6 in) |
+| `scripts/m3_gate.py` | Gate G-M3 as `protocols/M3_PROTOCOL.md` pre-registers it, waiting for Instruction 4's calibration labels; `scripts/test_m3_gate.py` checks it on synthetic data |
+| `scripts/familiarity_check.py` | Response 5's familiarity scores against the 71 official labels (LF-22) |
+| `scripts/download_data.py`, `scripts/build_items.py`, `scripts/write_results.py` | The `aimo-interp` mirror, the L1 panel item list, and `RESULTS.md`, which now carries every response's values |
 | `submission/make_m11a.py`, `submission/test_m11a.py` | The first Main-Track ZIP and its CPU test |
 
 The Kaggle-era launcher and jobs (`scripts/klarge.py`, `jobs/ollama_panel.py`, `jobs/probe.py`)
@@ -279,3 +281,52 @@ label would leak the very quantity M3 measures, so the generator's style exempla
 the other 5 (`pipeline.py inputs` prints the count). The same overlap means the reference table's
 per-variant outcomes exist for 5 of our calibration problems; they use the older
 `absolute_accuracy_decay` rule and stay out of every label comparison.
+
+**LF-19. The labelling setup gives usable answers once the small models get their ceilings (G-M0
+passed, batch 1 closed).** Response 1 ran all 520 smoke requests on vLLM 0.30.0 at the pinned
+revisions. gpt-oss-120b answered 0.986 with no truncation at 65,536 tokens, at all three efforts.
+The four small models truncated 6.9–26.4% at their defaults and were raised once to their
+ceilings, as Instruction 1 pre-commits: there they truncate ≤ 0.028 and answer ≥ 0.944
+(skywork-7b's shortfall is non-integer boxes, not a format fault). Two runner findings carry into
+every later phase: DeepSeek's `AutoTokenizer` is lossy under transformers 5 and vLLM's detokenizer
+inherits it, so the runner builds prompts and decodes with the round-trip-checked tokenizer; and
+same-seed reruns are not bitwise identical across server loads, so a re-sent request is a new draw.
+
+**LF-20. Base accuracy is high everywhere, so most pairs reach the variant phase; gpt-oss boxes
+equations.** Response 2: 37,632 of 37,632 base completions, 0 errors, truncation ≤ 0.031.
+Accuracy over the officially keyed problems runs from 0.698 (gpt-oss low) to 0.896 (gpt-oss
+high), with gpt-oss ordered low < medium < high as expected (`RESULTS.md`, "Response 2"). 232
+gpt-oss replies box an equation whose last side is an integer (`\boxed{a+b = 507+3 = 510}`), which
+the small-track grader reads as no answer. The grader now reads that last side (M3 Amendment 2,
+14 Oct, before any label exists); no other model boxes equations, so only gpt-oss's figures move.
+
+**LF-21. In the competition's pinned image gpt-oss-120b does not fit the evaluation card, so no
+shipped method may load it until the organizers say otherwise.** The image pins transformers
+5.13.0 without the `kernels` package; transformers then dequantizes gpt-oss's MXFP4 weights to bf16,
+217.6 GiB against the card's 94.97 GiB, and the one-card load runs out of memory (Response 6,
+twice, byte-identical). Multi-card loads also crash, on a `torch.ldexp` device-guard bug in
+torch 2.12.1 (Response 5). getting-started's README says gpt-oss fits and loads in about four
+seconds, so the real evaluation image probably differs from its own Dockerfile; that needs the
+organizers' answer (`PLAN.md` §7). Meanwhile the four small models load and run every candidate
+shape in at most 68.62 s of the 1,800 s G-M10 allows. Both facts point the same way as LF-12: score
+each problem with the small models and broadcast the prediction to gpt-oss, which M11a's
+architecture already does for its constant.
+
+**LF-22. On the official rows, familiarity does not work in `e27k`'s direction; if anything it runs
+the other way.** `scripts/familiarity_check.py` scores Response 5's bare-text NLL against the 71
+labelled official rows (33 problems, 28 templates). `e27k`'s rule, the familiar half of each (model,
+effort) group robust, scores 0.521 against 0.732 for always-robust. A problem-level score, the
+mean over the five models of each model's NLL percentile among the 672 originals, has AUC 0.279 in
+`e27k`'s direction (template-bootstrap CI 0.097–0.500): familiar problems lean spurious. That is
+the small track's Finding 58 again, now on all five models, and it is still the contradiction of
+`PLAN.md` §2: `e27k` wins the small-track board with the opposite direction. At n = 33 it decides
+nothing. The recent split (141 problems the models are unlikely to have seen) is where the
+memorisation reading and the fluency reading separate, and its labels are what will settle it.
+
+**LF-23. The label set is 177 problems, not 672.** On 13 Oct the user deferred the pool's rewrite
+checks (Instruction 3) and then skipped its variant phase (Instruction 4): without checked rewrites
+a pool pair can only reach the typos family, and a label needs 3 of the 5 families, so the ~206M
+tokens of pool typos could never become a label. Labels will therefore cover the 36 calibration
+and 141 recent problems at most. The recent split's checks are the long pole: estimated at ~19
+days on the H200 node alone, they now run in 6 chunks across two nodes with an fp8 KV cache, and
+whatever chunks are accepted by 25 Oct are what M4 gets.

@@ -37,7 +37,23 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 INPUTS, REQUESTS, DERIVED = DATA / "inputs", DATA / "requests", DATA / "derived"
 sys.path.insert(0, str(ROOT / "vendor" / "small_track" / "datagen" / "perturb"))
-from answers import extract_answer  # noqa: E402  (the small track's grader: last \boxed{} -> int)
+from answers import extract_answer as small_track_answer, last_boxed, normalize_integer  # noqa: E402
+
+
+def extract_answer(content: str) -> int | None:
+    """The small track's grader (last \\boxed{} -> int), plus one reading it lacks.
+
+    gpt-oss-120b often boxes an equation, `\\boxed{a+b = 507+3 = 510}`; its last side is the answer
+    the model states. The small-track grader returns nothing there (232 base replies, Response 2
+    §6.1). Decided 14 Oct 2026, before any label was compared with an official one (M3 Amendment 2).
+    """
+    answer = small_track_answer(content)
+    boxed = last_boxed(content or "")
+    if answer is None and boxed and "=" in boxed:
+        chain, last = boxed.rsplit("=", 1)
+        # a comma before the last side means several answers (`a = 3, b = 4`), not one chain
+        answer = None if "," in chain else normalize_integer(last)
+    return answer
 
 # The prompt every solver sees, evaluated or panel: DeepSeek-R1's recommended suffix, no system
 # message. Also what the Kaggle-era L1 panel used, so old and new runs stay comparable.

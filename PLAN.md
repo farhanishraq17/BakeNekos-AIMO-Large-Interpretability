@@ -6,27 +6,30 @@ shipped as a separate ZIP **without** `small.txt` and ranked separately.
 
 **Objective: #1 on the Main Track leaderboard** (the open-model track: the site's "🏆 Main Track",
 `https://aimo-interp.github.io/#leaderboard`, updated automatically from Codabench 16180). An
-outside reading, taken from the site's leaderboard feed (`last_updated_at` 10 Oct 2026, 19:42
-UTC):
+outside reading, taken from the site's leaderboard feed (`last_updated_at` 13 Oct 2026, 22:22
+UTC; first read 10 Oct):
 
 | | Main Track |
 | --- | --- |
-| Entries | 69, **none from us** |
-| #1 | chunzheng123, **0.90** (submitted 10 Oct) |
-| #2, #3 | ryan_rutgers 0.86, shubing 0.81 |
+| Entries | 68, **none from us** |
+| #1, #2 | chunzheng123 and judeswallis, both **0.90** (submitted 10 and 11 Oct) |
+| #3, #4 | ryan_rutgers 0.86, shubing 0.81 |
 | Case count | **21, inferred**: every score on the board is a multiple of 1/21 (0.90 = 19/21) |
-| To be #1 | **≥ 20/21 = 0.95**; or 19/21 with a faster runtime, if the live board breaks ties the way the final ranking does (unverified) |
+| To be #1 | **≥ 20/21 = 0.95**; 19/21 now only ties two teams, and the board's tie order is not by submission date alone (on the small track our 25 Sep 0.86 now ranks behind a later 0.86) |
 
 The live board scores the hidden validation set. Prizes are decided on the private test set after
 1 Nov, so a method that wins the board by probing it can still lose. Aim for both: the board says
 whether we are ahead, and our own labels (§4) say whether the method generalises. For reference,
-the small track's board has our `e27k` at #1 with 0.86 (12/14), tied with three others.
+the small track's board has our `e27k` at 0.86 (12/14), now #2 among several 0.86 entries.
 
 | Date | Event |
 | --- | --- |
 | 25–26 Sep 2026 | Kaggle T4 era: L0 probes, L1 proxy panel (LF-1 to LF-16) |
 | 27 Sep 2026 | Plan rewritten as a large-scale programme; compute stops being the constraint |
 | **11 Oct 2026** | **Kaggle retired. GPU work moves to a friend's very high-end GPUs, driven by instruction files we write and forward** (§1). Inputs, prompts, seeds, grading and labelling built and tested on CPU (`scripts/pipeline.py`, `jobs/forward.py`). **Objective set: #1 on the Main Track board** |
+| 13 Oct 2026 | Responses 1, 2, 5, 6 in (batch 1 closed: G-M0 passed). **Pool rewrite checks and pool variants dropped** (user decision): labels cover at most the 177 calibration + recent problems (LF-23) |
+| 14 Oct 2026 | Grader reads gpt-oss's equation boxes (M3 Amendment 2); familiarity checked against the official labels (LF-22); `scripts/m3_gate.py` written |
+| 19 Oct 2026, 13:23 MDT | The friend's H200 allocation ends (it runs the panel's rewrite checks) |
 | 22 Oct 2026 | Calibration labels due back (Instruction 4, partial) → G-M3 decided |
 | 25 Oct 2026 | All responses due back |
 | **27 Oct 2026** | **Freeze**: final method chosen; Instruction 7 tests the ZIP in the evaluation container |
@@ -50,27 +53,31 @@ Ten lines of state, for whoever picks this up.
    `openai/gpt-oss-120b`, the only one whose `reasoning_effort` varies (7 cells in all).
 3. **Nothing has been submitted to the Main Track yet,** and #1 stands at 0.90 (19 of an inferred
    21 cases; Objective). M11a (constants for gpt-oss, the small track's `e27k` for the rest) is
-   built and contract-checked. **Upload it now**: it puts us on the board and confirms the case
-   count.
+   built and re-checked on the current harness (Response 6: coverage 1.0, 0 invalid, 0.65 s).
+   **Upload it now**: it puts us on the board and confirms the case count.
 4. **Robustness is a property of the problem, not the model** (LF-12: 11 of 11 shared problems
    agree; a per-problem oracle scores 0.986 against 0.732 for always-robust).
 5. **Effort barely matters** (LF-13: 2 flips in 22 comparisons, both at `low`).
-6. **The bottleneck is labels: 33 labelled problems.** The programme makes ~670 more, by the
-   organizers' own procedure, on the friend's GPUs (Instructions 2–4). Compute is not a
-   constraint, so nothing is cut to save GPU time.
+6. **The bottleneck is labels: 33 labelled problems.** The programme makes up to **177** more
+   problems' worth (36 calibration + 141 recent; the pool was dropped on 13 Oct, LF-23), by the
+   organizers' own procedure, on the friend's GPUs (Instructions 3–4, running). The base phase is
+   done (LF-20).
 7. **Only 16 of the 36 official problems have a published answer** (LF-17), so the gate that can
    kill the programme, **G-M3**, is scored on those 16; the other 20 get a model-consensus key and
    are reported, not gated (M3 protocol, Amendment 1).
-8. **The test budget has not moved:** one GPU, 3600 s, all five models, every problem. Whatever
-   ships is about one forward pass per pair. Instruction 6 measures exactly that, including
-   whether gpt-oss-120b even loads offline in MXFP4.
+8. **The test budget has not moved:** one GPU, 3600 s, all five models, every problem. The four
+   small models run every candidate shape in at most 69 s (Response 6). **gpt-oss-120b does not
+   load on one card in the pinned image** (no `kernels`, bf16, 217.6 GiB; LF-21), so nothing that
+   ships loads it until the organizers say the real image differs. Predict per problem from the
+   small models and broadcast to gpt-oss (LF-12).
 9. **We propose, the friend runs, and every decision is code.** The team chooses every math model
    and experiment; `scripts/pipeline.py` makes the inputs, every prompt, seed, grade, acceptance
    and label; the friend executes the request files and decides only GPU usage. Re-running the
    pipeline on the returned records regenerates every table.
-10. **Next for the team:** upload M11a; forward Instruction 1; run the experiment loop (`CLAUDE.md`)
-    on every response; read `human_check.md` when Instruction 3 lands; build the M3 gate and the
-    predictor scripts while the runs are in flight.
+10. **Next for the team:** upload M11a; ask the organizers the §7 questions; read `human_check.md`
+    when Response 3 lands; run `scripts/m3_gate.py` the day the calibration labels land; build
+    the predictor scripts while the runs are in flight. Familiarity in `e27k`'s direction fails on
+    the official rows (LF-22), so the predictor must not assume it.
 
 ---
 
@@ -95,12 +102,12 @@ When a batch closes, `PLAN.md` and `PROGRESS.md` are updated and the GitHub repo
 are saved locally by the friend in `model_weights/`, with no GitHub upload (`CLAUDE.md`, "Saving
 results").
 
-| Batch | Instructions | Closes when | What it decides |
-| --- | --- | --- | --- |
-| 1 | 1 | `response_1` lands | G-M0; `max_tokens.json` for every later run |
-| 2 | 2, 3, 5, 6, in parallel | all four responses are final and the team has read `human_check.md` | G-M1, G-M10; keys for the 20 unkeyed problems |
-| 3 | 4 | twice: the partial response (calibration) decides G-M3, the final one completes the labels | G-M3, then M4–M7 |
-| 4 | 7, written at the freeze | `response_7` lands | G-L3; what gets uploaded |
+| Batch | Instructions | Closes when | What it decides | Status (14 Oct) |
+| --- | --- | --- | --- | --- |
+| 1 | 1 | `response_1` lands | G-M0; `max_tokens.json` for every later run | **Closed 13 Oct**: G-M0 passed (LF-19) |
+| 2 | 2, 3, 5, 6, in parallel | all four responses are final and the team has read `human_check.md` | G-M1, G-M10; keys for the 20 unkeyed problems | 2, 5, 6 in; 3 running |
+| 3 | 4 | twice: the partial response (calibration) decides G-M3, the final one completes the labels | G-M3, then M4–M7 | Running (typos started early) |
+| 4 | 7, written at the freeze | `response_7` lands | G-L3; what gets uploaded | Not written |
 
 ### The problem set (`scripts/pipeline.py inputs`, LF-17)
 
@@ -108,7 +115,7 @@ results").
 | --- | --- | --- | --- |
 | `calibration` | 36 | `aimo-interp/train-main-v2` @ `23791d9b` | The only official labels: M3 compares ours with theirs |
 | `recent` | 141 | MathArena AIME 2025, HMMT Feb/Nov 2025, HMMT Feb 2026, BRUMO, CMIMC, SMT, APEX 2025 (integer answers) | Post-date most evaluated models' training data, like the private AIMO-3 test set. Tests the published-versus-unpublished question the small track left open |
-| `pool` | 495 | The small track's 505-problem olympiad pool (OlympiadBench, AMC, AIME 2024, AIME 2026), minus the 10 already in `calibration` | Volume |
+| `pool` | 495 | The small track's 505-problem olympiad pool (OlympiadBench, AMC, AIME 2024, AIME 2026), minus the 10 already in `calibration` | Volume. **Base phase only since 13 Oct**: its rewrite checks and variants were dropped, so it gets base accuracy and features but no labels (LF-23) |
 
 Every source is pinned to a revision; two independent builds give identical sha256s.
 
@@ -142,6 +149,11 @@ Measured, with the finding that carries it. Do not re-run these.
 | Are more official labels coming? | No, bar a couple of Skywork rows. Generating training data from `train-main-v2` is allowed | small track, Finding 59 |
 | Is `problems-public` obtainable? | No | small track, Finding 59 |
 | Which official problems have published answers? | 16 of 36 (14 exact AIME 2025/2026 matches, 2 wording-only) | LF-17 |
+| Do the models answer usably at our settings? | Yes: G-M0 passed; the four small models need their ceilings | LF-19 |
+| Base accuracy per cell? | 0.698 (gpt-oss low) to 0.896 (gpt-oss high); 37,632 of 37,632 done | LF-20 |
+| Does gpt-oss-120b load on one card in the pinned image? | **No**: no `kernels`, so bf16, 217.6 GiB; the README says it fits, so ask the organizers | LF-21 |
+| Do the small models fit the test budget? | Yes: every shape in at most 68.62 s | LF-21 |
+| Does familiarity in `e27k`'s direction predict the official labels? | No: median split 0.521 vs 0.732 always-robust; the problem-level score leans the reverse way (AUC 0.279) | LF-22 |
 
 And from the small track, because it is the same task on four of the five models:
 
@@ -173,12 +185,15 @@ fluency on unseen ones, the two splits will disagree in exactly that way.
 Unlimited offline compute changes what we can label, train and test. It does not change what
 ships: the shipped method still has to fit the right-hand column.
 
-The affordable test-time shapes, cheapest first, all measured by Instruction 6:
+The test-time shapes, cheapest first, as Instruction 6 measured them (LF-21):
 
-1. **One forward pass per pair** (what `e27k` does). Always affordable for the small models.
-2. **A handful of passes per pair:** the original plus mechanical `typos` copies, no generation.
-3. **Short sampling, gpt-oss at `low` only** (1,876 tokens per reply measured on the proxy, LF-11).
-4. Anything longer does not fit. gpt-oss-120b's own load (62 GiB) may be a large share of the budget.
+1. **One forward pass per pair** (what `e27k` does): the four small models, all 30 audit problems,
+   load to unload, in at most 49.06 s.
+2. **A handful of passes per pair** (the original plus 4 mechanical `typos` copies, no
+   generation): at most 68.62 s for the four small models.
+3. **Anything that loads gpt-oss-120b**, including short sampling at `low`: not measurable, because
+   it does not load on one card in the pinned image. Off the table until the organizers confirm
+   what the evaluation image holds (§7).
 
 ---
 
@@ -186,16 +201,16 @@ The affordable test-time shapes, cheapest first, all measured by Instruction 6:
 
 | ID | Question | Instruction | Gate | Status |
 | --- | --- | --- | --- | --- |
-| **M0** | Do the models give usable answers at the chosen settings? | 1 | G-M0 | ready |
-| **M1** | Rewrites in the five official families, answer-preserving | 3 | G-M1 | ready |
-| **M2** | Labels for 672 problems × 7 cells, official procedure | 2 + 4 | — | ready |
-| **M3** | **Do our labels agree with the official ones?** | team, on 4 | **G-M3** | protocol amended, not run |
-| **M4** | Problem-level predictor at n ≈ 670; does the invariance hold? | team, on 4 + 5 | G-M4 | after 4, 5 |
+| **M0** | Do the models give usable answers at the chosen settings? | 1 | G-M0 | **done, passed** (LF-19) |
+| **M1** | Rewrites in the five official families, answer-preserving | 3 | G-M1 | running; pool dropped |
+| **M2** | Labels for up to 177 problems × 7 cells, official procedure | 2 + 4 | — | base done (LF-20); variants running |
+| **M3** | **Do our labels agree with the official ones?** | team, on 4 | **G-M3** | protocol amended twice; `scripts/m3_gate.py` ready, waiting for labels |
+| **M4** | Problem-level predictor at n ≤ 177; does the invariance hold? | team, on 4 + 5 | G-M4 | after 4 |
 | **M5** | Is conditioning on effort worth anything? | team, on 4 | — | after 4 |
-| **M6** | gpt-oss-120b internals: layer probes, MoE router statistics | team, on 5 | G-M6 | after 5 |
-| **M7** | Do internals move under `typos` rewrites, and does that predict? | team, on 5 | G-M7 | after 5 |
-| **M10** | Test-time budget on one evaluation card | 6 | G-M10 | ready |
-| **M11** | The submission ladder: M11a constants → M11b predictor | team + Instruction 7 | G-L3 | M11a built |
+| **M6** | gpt-oss-120b internals: layer probes, MoE router statistics | team, on 5 | G-M6 | features in; report-only while gpt-oss cannot load at test time (LF-21) |
+| **M7** | Do internals move under `typos` rewrites, and does that predict? | team, on 5 | G-M7 | features in; analysis after 4 |
+| **M10** | Test-time budget on one evaluation card | 6 | G-M10 | **done**: small models pass; gpt-oss undecided (LF-21) |
+| **M11** | The submission ladder: M11a constants → M11b predictor | team + Instruction 7 | G-L3 | M11a built, not uploaded |
 | **M12** | The report (Small track only until the team lifts the rule) | — | 15 Nov | — |
 
 **Deferred:** M8 (sparse autoencoder features) and M9 (cross-scale transfer). Neither can change
@@ -231,16 +246,18 @@ training data, which the organizers allow.
 
 ### 4.4 M3 (team, `protocols/M3_PROTOCOL.md`)
 
-Pre-registered 27 Sep, amended 11 Oct before any sample. Cut points fitted on a grid, scored by
+Pre-registered 27 Sep, amended 11 Oct before any sample and 14 Oct before any label (Amendment 2:
+the grader reads gpt-oss's equation boxes). Cut points fitted on a grid, scored by
 leave-one-template-out Cohen's kappa against the official labels of the 16 published-key problems.
+`scripts/m3_gate.py` computes it from `labels.parquet` (`scripts/test_m3_gate.py` checks it).
 **G-M3:** LOTO kappa ≥ 0.4, its template-bootstrap CI lower bound > 0, and a positive Spearman
-correlation between our and their `max_drop`. Pass → the 672-problem labels are trustworthy;
+correlation between our and their `max_drop`. Pass → the 177-problem labels are trustworthy;
 fail → ship M11a and write the negative result up (it is a contribution: the official rule is not
 reproducible from surface rewrites alone).
 
 ### 4.5 M4–M7 (team, CPU, on Instructions 4 and 5)
 
-- **M4.** Cross-model agreement at n ≈ 670 with a CI (G-M4: lower bound > 0.8 keeps the
+- **M4.** Cross-model agreement at n ≤ 177 with a CI (G-M4: lower bound > 0.8 keeps the
   one-score-per-problem architecture), then a problem-level classifier on Instruction 5's
   features, scored leave-one-source-out and by template-cluster bootstrap, never plain k-fold.
   Rows flagged `template_overlaps_calibration` are dropped whenever the official rows are the test.
@@ -251,12 +268,17 @@ reproducible from surface rewrites alone).
   must agree across all five models.
 - **Gates G-M6/G-M7:** problem-level AUC ≥ 0.70, CI lower bound > 0.5, leave-one-source-out, sign
   consistent across models.
-- **Published versus recent.** Every M4–M7 number is reported on `pool` and `recent` separately.
+- **Published versus recent.** Every M4–M7 number is reported on `calibration` and `recent`
+  separately (the pool has no labels since 13 Oct). This is where LF-22's question is settled:
+  whether familiar problems lean spurious on unseen problems too, or only on published ones.
 
 ### 4.6 M10 (Instruction 6)
 
 Load time, three forward-pass shapes and gpt-oss k = 4 sampling at `low`, offline, in the
 competition image, one card. **G-M10:** the shipped method's measured worst case ≤ 1,800 s.
+**Response 6:** the four small models pass every shape (worst 68.62 s); every gpt-oss shape is
+undecided, because gpt-oss does not load on one card in the pinned image (LF-21). Reopen only if
+the organizers say the evaluation image keeps MXFP4.
 
 ### 4.7 M11
 
@@ -289,29 +311,34 @@ Fixed before the runs they judge. A gate that fails is a result, not a setback.
 
 | Window | GPU side | Team |
 | --- | --- | --- |
-| 11–13 Oct | Instruction 1 (setup, smoke, G-M0) | Upload M11a; write the M3 scoring script against the label schema |
-| 13–19 Oct | Instructions 2, 3, 5, 6 in parallel | Read `human_check.md` (G-M1); M10 verdict from response 6; feature analyses on response 5 as it lands |
-| 17–22 Oct | Instruction 4, calibration first | **G-M3 decided** on the partial response |
-| 22–25 Oct | Instruction 4, recent and pool | M4–M7 on full labels; build M11b |
+| 10–13 Oct | **Done:** Instructions 1, 2, 5, 6 (all ran at once from 10 Oct) | **Done 14 Oct:** responses read, grading amended, M3 gate script, familiarity check. **Still open: upload M11a** |
+| 13–19 Oct | Instruction 3's rewrite checks (calibration, then recent in 6 chunks); Instruction 4's typos | Read `human_check.md` (G-M1); predictor scripts on Response 5's features |
+| 17–22 Oct | Instruction 4, calibration first | **G-M3 decided** on the partial response (`scripts/m3_gate.py`) |
+| 22–25 Oct | Instruction 4, recent (the pool is dropped) | M4–M7 on the labels that exist; build M11b |
 | **25–27 Oct** | Instruction 7: candidate ZIPs in the evaluation container | **Freeze 27 Oct** |
 | 28–31 Oct | Re-runs only if Instruction 7 fails | Final uploads by 31 Oct; record the Main-Track task id |
 | 1–15 Nov | — | Report (Small track; Main Track only if the team lifts the rule) |
 
-If time runs short, the order of sacrifice is: pool labels, then M6/M7 report figures, never the
-calibration labels or the budget audit.
+If time runs short, the order of sacrifice is: recent chunks not yet accepted, then M6/M7 report
+figures, never the calibration labels. The pool's labels were already given up on 13 Oct.
 
 ---
 
 ## 7. Needs a human
 
 1. **Upload M11a to the Main-Track task** (no `small.txt`) and record the task id and the score;
-   the score's denominator is the case count.
-2. **Forward Instruction 1 to the friend**, and give them write access to the repository, so
-   responses push straight to GitHub.
-3. **Read the 50 variants** in `Response_for_experiments/response_3/human_check.md` (G-M1). Half an
-   hour; the only human-verified link in the label chain.
-4. **Ask the organizers:** may a solution load a cached model other than the `model_id` it was
-   called with? A one-model-for-all predictor (LF-12 makes it plausible) depends on the answer.
+   the score's denominator is the case count. Still not done on 14 Oct.
+2. **Read the 50 variants** in `Response_for_experiments/response_3/human_check.md` (G-M1) when
+   Response 3 lands. Half an hour; the only human-verified link in the label chain.
+3. **Ask the organizers** (Discord or aimo.interp@gmail.com) two questions, ready to paste:
+   - "In the evaluation image, does `openai/gpt-oss-120b` load in MXFP4 on the one RTX PRO 6000? With
+     getting-started's `Dockerfile.competition` (transformers 5.13.0, no `kernels` package),
+     transformers dequantizes it to bf16 (about 218 GiB) and runs out of memory. Is `kernels`
+     installed, and is `kernels-community/gpt-oss-triton-kernels` in the read-only cache?"
+   - "May `are_robust` load a cached model other than the `model_id` it is called with (for
+     example, score a gpt-oss-120b batch with a small model's forward pass)?"
+   The first decides whether any gpt-oss white-box method can ship (LF-21); the second decides
+   whether the one-model-for-all predictor LF-12 suggests is allowed.
 
 ---
 

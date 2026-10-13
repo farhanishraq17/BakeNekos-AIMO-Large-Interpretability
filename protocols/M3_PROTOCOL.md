@@ -1,7 +1,7 @@
 # M3: do our own labels reproduce the organizers' labels?
 
-Status: **pre-registered 27 September 2026, amended 11 October 2026 (Amendment 1, below), not yet
-run.** Nothing in §"Frozen decision" may be changed after the first comparison between one of our
+Status: **pre-registered 27 September 2026, amended 11 October 2026 (Amendment 1) and 14 October
+2026 (Amendment 2, grading), not yet run.** Nothing in §"Frozen decision" may be changed after the first comparison between one of our
 labels and one official label. The run is Instructions 1–4 in `Instructions_for_experiments/`.
 
 ## Motivation
@@ -122,6 +122,20 @@ leave-one-template-out kappa, the three gate conditions) is unchanged.
    10 reference problems are also `train-main-v2` problems (`pipeline.py inputs` prints the count),
    and an official rewrite of a problem we label would leak the quantity under test.
 
+## Amendment 2 (14 October 2026, before any of our labels was compared with an official one)
+
+Base samples exist (Response 2); no label of ours exists yet, and no official `is_robust` or
+`max_drop` value was read for this amendment. The frozen decision is unchanged.
+
+1. **Grading reads gpt-oss's equation boxes.** gpt-oss-120b often ends its `final` channel with
+   `\boxed{a+b = 507+3 = 510}`. The small-track grader returns no answer there, which counted 232
+   base replies as unanswered (Response 2 §6.1: 65 low, 101 medium, 66 high; no other model does
+   it). `scripts/pipeline.py`'s `extract_answer` now reads the last side of such a box as the
+   answer, unless a comma precedes it (`a = 3, b = 4` stays no answer). It applies to every model
+   and every phase, so base and variant accuracy are graded alike. Why: the box states the model's
+   final answer; counting it as none would lower gpt-oss's accuracy on originals and rewrites for
+   a formatting habit, not for robustness.
+
 ## Recorded before the run
 
 Fill these in before the first sample, and do not edit afterwards (the remaining fields come from
@@ -129,12 +143,12 @@ Fill these in before the first sample, and do not edit afterwards (the remaining
 
 | Field | Value |
 | --- | --- |
-| Hardware | _to record_ |
-| Inference engine and version | _to record_ |
+| Hardware | Evaluated cells: one vLLM server per card on 8 GPU types (RTX PRO 6000 Blackwell, A100 80 GB, A40, RTX A6000, RTX A5500, L40S, RTX 6000 Ada, H200); panel and generator on 8× H200 and 8× RTX PRO 6000 nodes (Response 1 §4, Response 2 §2) |
+| Inference engine and version | vLLM 0.30.0 for every `model_key` (Response 1 §4) |
 | Checkpoint revisions (5 models) | Qwen/Qwen3.5-4B `851bf6e`, Skywork/Skywork-OR1-Math-7B `fcef970`, allenai/Olmo-3-7B-Think `d97e442`, deepseek-ai/DeepSeek-R1-0528-Qwen3-8B `6e8885a`, openai/gpt-oss-120b `b5c939d` (full shas in `scripts/pipeline.py`) |
-| gpt-oss-120b precision (MXFP4 or bf16) | _to record_ |
+| gpt-oss-120b precision (MXFP4 or bf16) | MXFP4 as released, vLLM `MARLIN` (Blackwell, A100) or `TRITON` (H200) MoE backend (Response 1 §4, Response 2 §6.3) |
 | Generator model and revision (M1) | moonshotai/Kimi-K2-Instruct-0905 `ac6c49f` |
 | Verification panel (3 models) | Qwen/Qwen3.5-397B-A17B-FP8 `ea5b4f8`, deepseek-ai/DeepSeek-R1-0528 `4236a6a`, zai-org/GLM-5.1-FP8 `f396cf8` |
 | Sampling seeds | each request's `sample` index (0–7 base, 0–3 variants), carried in the request files |
-| Date frozen | 27 September 2026; amended 11 October 2026 |
-| Date run | _to record_ |
+| Date frozen | 27 September 2026; amended 11 and 14 October 2026 |
+| Date run | Smoke 11–12 Oct 2026; base phase 10–12 Oct; variant phase from 12 Oct (in progress) |

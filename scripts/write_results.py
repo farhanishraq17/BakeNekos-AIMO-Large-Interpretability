@@ -5,6 +5,7 @@ can be rebuilt for the report. This one rewrites the whole file each run (no han
 label inventory, the official reference-problem table, the panel item list, the L0 hardware
 probes, and the health of every downloaded L1 panel run (completions, truncation, boxed answers).
 Nothing is graded here: the public tables carry no reference answers.
+The last sections hold the values of the friend's committed responses (`Response_for_experiments/`).
 
 Run: python scripts/write_results.py   (with .venv; see CLAUDE.md)
 """
@@ -22,6 +23,9 @@ ROOT = Path(__file__).resolve().parents[1]
 HF = ROOT / "data" / "hf"
 RUNS = ROOT / "runs"
 OUT = ROOT / "RESULTS.md"
+# What the friend returns (small files only; Instructions_for_experiments/ says what each holds).
+RESPONSES = ROOT / "Response_for_experiments"
+NOT_RETURNED = "Not returned yet."
 # The small track's E24a key: an answer only where all 8 Skywork samples agreed (model-derived).
 # Copied from that repo's data/official_check/ (built by its datagen/perturb/answer_key.py).
 E24A_KEY = ROOT / "data" / "official_check" / "pool_keyed.parquet"
@@ -190,8 +194,124 @@ def panel_answers() -> str:
             "shown for orientation only):\n\n" + table(pd.DataFrame(families)))
 
 
+def csv_table(path: Path) -> str:
+    return table(pd.read_csv(path)) if path.exists() else NOT_RETURNED
+
+
+def smoke() -> str:
+    tokens = RESPONSES / "response_1" / "max_tokens.json"
+    final = (table(pd.DataFrame(json.loads(tokens.read_text()).items(), columns=["model_key", "max_tokens"]))
+             if tokens.exists() else NOT_RETURNED)
+    return ("## Response 1 (smoke test, G-M0)\n\nFrom `Response_for_experiments/response_1/`: the CSVs are "
+            "`pipeline.py summary` over the smoke records (the generator row is not a grade) and over the "
+            "ceiling re-run; `max_tokens.json` is the final cap per `model_key` after the gate.\n\n"
+            "Smoke test (`smoke_summary.csv`):\n\n" + csv_table(RESPONSES / "response_1/smoke_summary.csv")
+            + "\n\nCeiling re-run (`smoke_ceiling_summary.csv`):\n\n"
+            + csv_table(RESPONSES / "response_1/smoke_ceiling_summary.csv")
+            + "\n\nFinal `max_tokens` (`max_tokens.json`):\n\n" + final)
+
+
+def base_phase() -> str:
+    """Response 2: the friend's two summaries, then per-split accuracy and solved counts from the graded rows."""
+    folder = RESPONSES / "response_2"
+    graded_path = folder / "base_summary_keyed.graded.parquet"
+    if graded_path.exists():
+        graded = pd.read_parquet(graded_path).merge(
+            pd.read_json(ROOT / "data/inputs/problems.jsonl", lines=True)[["problem_id", "split"]],
+            on="problem_id", how="left")
+        graded["split"] = pd.Categorical(graded.split, ["calibration", "recent", "pool"], ordered=True)
+        # `correct` is NA where the problem has no key, so the count and the mean run over keyed rows only
+        rates = graded.groupby(["model_key", "split"], observed=True).agg(
+            completions=("request_id", "size"), keyed=("correct", "count"), accuracy=("correct", "mean"),
+            answered=("answered", "mean"), truncated=("truncated", "mean")).reset_index()
+        per_problem = graded.dropna(subset=["correct"]).groupby(["model_key", "split", "problem_id"], observed=True) \
+            .correct.sum().reset_index()
+        solved = per_problem.groupby(["model_key", "split"], observed=True).correct.agg(
+            problems="size", solved_at_least_once=lambda s: int((s >= 1).sum()),
+            solved_8_of_8=lambda s: int((s == 8).sum())).reset_index()
+        by_split = ("Per `model_key` and split, from the graded rows of `base_summary_keyed.graded.parquet`, "
+                    "the split joined from `data/inputs/problems.jsonl`. `accuracy` is over `keyed` completions; "
+                    "`answered` and `truncated` over all `completions`:\n\n" + table(rates)
+                    + "\n\nProblems with a key, solved at least once and solved in all 8 samples:\n\n" + table(solved))
+    else:
+        by_split = NOT_RETURNED
+    return ("## Response 2 (base phase)\n\nFrom `Response_for_experiments/response_2/`: 8 samples of every "
+            "original problem per cell. Grading is as of the response, before M3 Amendment 2 (14 Oct: the "
+            "grader now reads gpt-oss's equation boxes); the friend's next re-grade picks it up.\n\n"
+            "Official keys only (`base_summary.csv`):\n\n" + csv_table(folder / "base_summary.csv")
+            + "\n\nWith the consensus keys (`base_summary_keyed.csv`):\n\n"
+            + csv_table(folder / "base_summary_keyed.csv") + "\n\n" + by_split)
+
+
+def forward_features() -> str:
+    """Response 5: the run metadata and the spread of the two scalar features, per model."""
+    rows = []
+    for meta_path in sorted((RESPONSES / "response_5").glob("*/meta.json")):
+        meta = json.loads(meta_path.read_text())
+        index = pd.read_json(meta_path.with_name("index.jsonl.gz"), lines=True)
+        row = dict(model_key=meta["model_key"], rows=meta["rows"], index_rows=len(index),
+                   seconds=meta["seconds"], load_seconds=meta["load_seconds"], packed_params=meta["packed_params"],
+                   dtypes=", ".join(meta["dtypes"]), hidden_shape=tuple(meta["hidden_shape"]))
+        for column, fmt in (("nll_mean", "{:.3f}"), ("next_token_entropy", "{:.3g}")):
+            # next_token_entropy is ~1e-8 for two models, which `table()`'s 3 decimals would print as 0.000
+            for stat in ("median", "min", "max"):
+                row[f"{column}_{stat}"] = fmt.format(getattr(index[column], stat)())
+        rows.append(row)
+    body = table(pd.DataFrame(rows)) if rows else NOT_RETURNED
+    return ("## Response 5 (forward-pass features)\n\nFrom each `Response_for_experiments/response_5/<model-key>/"
+            "meta.json` and `index.jsonl.gz`. `rows` is `meta.json`'s, `index_rows` the lines of "
+            "`index.jsonl.gz`; `hidden_shape` is per row, as in `meta.json`. The statistics are over the "
+            "index rows (gpt-oss has one row per effort).\n\n" + body)
+
+
+def budget_audit() -> str:
+    """Response 6: the four small models' timings, why gpt-oss has none, and the M11a ZIP's local run."""
+    folder = RESPONSES / "response_6"
+    models, totals = [], []
+    for name in ("run1_small", "run2_small"):
+        path = folder / f"{name}.json"
+        if not path.exists():
+            continue
+        audit = json.loads(path.read_text())
+        for model, entry in audit["models"].items():
+            models.append(dict(run=name, model_key=model, **{k: entry[k] for k in (
+                "load_seconds", "bare_1pass_s", "prompt_1pass_s", "bare_5pass_s", "unload_s", "peak_gb")}))
+        totals.append(dict(run=name, **audit["totals_s"]))
+    shapes = (table(pd.DataFrame(models)) + "\n\n`totals_s` of each file: load + shape + unload, summed over its "
+              "four models:\n\n"
+              + table(pd.DataFrame(totals))) if models else NOT_RETURNED
+
+    gptoss_path = folder / "run1_gptoss_nosampling.json"
+    if gptoss_path.exists():
+        error = json.loads(gptoss_path.read_text())["models"]["gptoss-120b"].get("error", "no error entry")
+        gptoss = (f"`gptoss-120b` has no timings. Its entry in `run1_gptoss_nosampling.json` is an error "
+                  f"(the `totals_s` of 0 there come from that entry and are not times):\n\n> {error[:160]}...")
+    else:
+        gptoss = NOT_RETURNED
+
+    log_path = folder / "run_local.log"
+    if log_path.exists():
+        text = log_path.read_text()
+        # the scoring program's JSON comes first; `/usr/bin/time -v` follows it
+        score, _ = json.JSONDecoder().raw_decode(text[text.index("{"):])
+        m11a = table(pd.DataFrame([{k: score[k] for k in ("coverage", "invalid_predictions", "accuracy")}]))
+    else:
+        m11a = NOT_RETURNED
+    return ("## Response 6 (budget audit, G-M10)\n\nFrom `Response_for_experiments/response_6/`: "
+            "`forward.py audit` over 30 calibration problems, one card, offline. Two runs of the four small "
+            "models:\n\n" + shapes + "\n\n" + gptoss
+            + "\n\nM11a (`dist/solution-m11a-constant-gptoss-main.zip`) under `run_local.py` on the "
+              "validation sample (`run_local.log`):\n\n" + m11a)
+
+
 def main() -> None:
-    sections = [labels(), reference(), items(), probes(), panel_runs(), panel_coverage(), panel_answers()]
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import familiarity_check  # noqa: E402  (team-side analyses keep their own section() next to their code)
+    import m3_gate  # noqa: E402
+
+    sections = [labels(), reference(), items(), probes(), panel_runs(), panel_coverage(), panel_answers(),
+                smoke(), base_phase(), forward_features(), budget_audit(),
+                familiarity_check.section(), m3_gate.section()]
     header = ("# Results: Large Models (Main) Track\n\nGenerated by `scripts/write_results.py`; "
               "do not hand-edit. Narrative and interpretation live in `PROGRESS.md`.\n")
     OUT.write_text("\n\n".join([header, *sections]) + "\n", encoding="utf-8")

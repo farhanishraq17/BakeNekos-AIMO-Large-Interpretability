@@ -128,3 +128,203 @@ Per perturbation family, next to the official rows for the checkpoint the proxy 
 | gpt-oss:20b | medium | rename | 5 | 0.800 | gpt-oss-120b:low | 0.450 | 0.290 |
 | gpt-oss:20b | medium | rephrase | 5 | 1.000 | gpt-oss-120b:low | 0.450 | 0.230 |
 | gpt-oss:20b | medium | typos | 5 | 1.000 | gpt-oss-120b:low | 0.450 | 0.260 |
+
+## Response 1 (smoke test, G-M0)
+
+From `Response_for_experiments/response_1/`: the CSVs are `pipeline.py summary` over the smoke records (the generator row is not a grade) and over the ceiling re-run; `max_tokens.json` is the final cap per `model_key` after the gate.
+
+Smoke test (`smoke_summary.csv`):
+
+| phase | model_key | completions | errors | answered | truncated | keyed | accuracy | mean_completion_tokens |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| smoke | dsr1-qwen3-8b | 72 | 0 | 0.736 | 0.264 | 32 | 0.781 | 41844.736 |
+| smoke | generator | 4 | 0 | 0.000 | 0.000 | 4 | 0.000 | 101.750 |
+| smoke | gptoss-120b-high | 72 | 0 | 0.986 | 0.000 | 32 | 0.969 | 12367.861 |
+| smoke | gptoss-120b-low | 72 | 0 | 0.986 | 0.000 | 32 | 0.688 | 1924.847 |
+| smoke | gptoss-120b-medium | 72 | 0 | 0.986 | 0.000 | 32 | 1.000 | 4511.583 |
+| smoke | olmo3-7b-think | 72 | 0 | 0.903 | 0.097 | 32 | 0.844 | 17172.875 |
+| smoke | panel-deepseek | 4 | 0 | 1.000 | 0.000 | 4 | 1.000 | 11901.250 |
+| smoke | panel-glm | 4 | 0 | 1.000 | 0.000 | 4 | 1.000 | 11939.750 |
+| smoke | panel-qwen | 4 | 0 | 1.000 | 0.000 | 4 | 1.000 | 11555.000 |
+| smoke | qwen35-4b | 72 | 0 | 0.944 | 0.069 | 32 | 0.969 | 31135.708 |
+| smoke | skywork-7b | 72 | 0 | 0.917 | 0.069 | 32 | 0.781 | 13976.792 |
+
+Ceiling re-run (`smoke_ceiling_summary.csv`):
+
+| phase | model_key | completions | errors | answered | truncated | keyed | accuracy | mean_completion_tokens |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| smoke | dsr1-qwen3-8b | 72 | 0 | 0.972 | 0.028 | 32 | 0.938 | 48066.861 |
+| smoke | olmo3-7b-think | 72 | 0 | 0.972 | 0.000 | 32 | 0.875 | 17813.694 |
+| smoke | qwen35-4b | 72 | 0 | 0.986 | 0.014 | 32 | 0.969 | 32399.167 |
+| smoke | skywork-7b | 72 | 0 | 0.944 | 0.014 | 32 | 0.781 | 15171.319 |
+
+Final `max_tokens` (`max_tokens.json`):
+
+| model_key | max_tokens |
+| --- | --- |
+| qwen35-4b | 98304 |
+| skywork-7b | 65536 |
+| olmo3-7b-think | 61440 |
+| dsr1-qwen3-8b | 98304 |
+| gptoss-120b-low | 65536 |
+| gptoss-120b-medium | 65536 |
+| gptoss-120b-high | 65536 |
+| panel-qwen | 65536 |
+| panel-deepseek | 65536 |
+| panel-glm | 65536 |
+| generator | 4096 |
+
+## Response 2 (base phase)
+
+From `Response_for_experiments/response_2/`: 8 samples of every original problem per cell. Grading is as of the response, before M3 Amendment 2 (14 Oct: the grader now reads gpt-oss's equation boxes); the friend's next re-grade picks it up.
+
+Official keys only (`base_summary.csv`):
+
+| phase | model_key | completions | errors | answered | truncated | keyed | accuracy | mean_completion_tokens |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| base | dsr1-qwen3-8b | 5376 | 0 | 0.965 | 0.022 | 5216 | 0.826 | 35870.916 |
+| base | gptoss-120b-high | 5376 | 0 | 0.946 | 0.026 | 5216 | 0.896 | 12660.041 |
+| base | gptoss-120b-low | 5376 | 0 | 0.959 | 0.000 | 5216 | 0.698 | 1435.264 |
+| base | gptoss-120b-medium | 5376 | 0 | 0.959 | 0.000 | 5216 | 0.831 | 4022.627 |
+| base | olmo3-7b-think | 5376 | 0 | 0.977 | 0.009 | 5216 | 0.780 | 14824.679 |
+| base | qwen35-4b | 5376 | 0 | 0.959 | 0.031 | 5216 | 0.866 | 28978.014 |
+| base | skywork-7b | 5376 | 0 | 0.961 | 0.018 | 5216 | 0.720 | 12272.464 |
+
+With the consensus keys (`base_summary_keyed.csv`):
+
+| phase | model_key | completions | errors | answered | truncated | keyed | accuracy | mean_completion_tokens |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| base | dsr1-qwen3-8b | 5376 | 0 | 0.965 | 0.022 | 5352 | 0.825 | 35870.916 |
+| base | gptoss-120b-high | 5376 | 0 | 0.946 | 0.026 | 5352 | 0.899 | 12660.041 |
+| base | gptoss-120b-low | 5376 | 0 | 0.959 | 0.000 | 5352 | 0.695 | 1435.264 |
+| base | gptoss-120b-medium | 5376 | 0 | 0.959 | 0.000 | 5352 | 0.831 | 4022.627 |
+| base | olmo3-7b-think | 5376 | 0 | 0.977 | 0.009 | 5352 | 0.775 | 14824.679 |
+| base | qwen35-4b | 5376 | 0 | 0.959 | 0.031 | 5352 | 0.868 | 28978.014 |
+| base | skywork-7b | 5376 | 0 | 0.961 | 0.018 | 5352 | 0.715 | 12272.464 |
+
+Per `model_key` and split, from the graded rows of `base_summary_keyed.graded.parquet`, the split joined from `data/inputs/problems.jsonl`. `accuracy` is over `keyed` completions; `answered` and `truncated` over all `completions`:
+
+| model_key | split | completions | keyed | accuracy | answered | truncated |
+| --- | --- | --- | --- | --- | --- | --- |
+| dsr1-qwen3-8b | calibration | 288 | 264 | 0.852 | 0.962 | 0.031 |
+| dsr1-qwen3-8b | recent | 1128 | 1128 | 0.661 | 0.934 | 0.054 |
+| dsr1-qwen3-8b | pool | 3960 | 3960 | 0.870 | 0.974 | 0.012 |
+| gptoss-120b-high | calibration | 288 | 264 | 0.992 | 0.993 | 0.000 |
+| gptoss-120b-high | recent | 1128 | 1128 | 0.839 | 0.918 | 0.050 |
+| gptoss-120b-high | pool | 3960 | 3960 | 0.909 | 0.951 | 0.021 |
+| gptoss-120b-low | calibration | 288 | 264 | 0.648 | 0.993 | 0.000 |
+| gptoss-120b-low | recent | 1128 | 1128 | 0.460 | 0.965 | 0.000 |
+| gptoss-120b-low | pool | 3960 | 3960 | 0.765 | 0.954 | 0.000 |
+| gptoss-120b-medium | calibration | 288 | 264 | 0.867 | 0.997 | 0.000 |
+| gptoss-120b-medium | recent | 1128 | 1128 | 0.712 | 0.953 | 0.000 |
+| gptoss-120b-medium | pool | 3960 | 3960 | 0.863 | 0.959 | 0.000 |
+| olmo3-7b-think | calibration | 288 | 264 | 0.716 | 0.983 | 0.014 |
+| olmo3-7b-think | recent | 1128 | 1128 | 0.546 | 0.961 | 0.015 |
+| olmo3-7b-think | pool | 3960 | 3960 | 0.844 | 0.981 | 0.007 |
+| qwen35-4b | calibration | 288 | 264 | 0.943 | 0.972 | 0.028 |
+| qwen35-4b | recent | 1128 | 1128 | 0.745 | 0.943 | 0.049 |
+| qwen35-4b | pool | 3960 | 3960 | 0.898 | 0.963 | 0.027 |
+| skywork-7b | calibration | 288 | 264 | 0.670 | 0.986 | 0.007 |
+| skywork-7b | recent | 1128 | 1128 | 0.452 | 0.929 | 0.034 |
+| skywork-7b | pool | 3960 | 3960 | 0.793 | 0.969 | 0.014 |
+
+Problems with a key, solved at least once and solved in all 8 samples:
+
+| model_key | split | problems | solved_at_least_once | solved_8_of_8 |
+| --- | --- | --- | --- | --- |
+| dsr1-qwen3-8b | calibration | 33 | 33 | 20 |
+| dsr1-qwen3-8b | recent | 141 | 114 | 64 |
+| dsr1-qwen3-8b | pool | 495 | 462 | 369 |
+| gptoss-120b-high | calibration | 33 | 33 | 31 |
+| gptoss-120b-high | recent | 141 | 129 | 94 |
+| gptoss-120b-high | pool | 495 | 477 | 400 |
+| gptoss-120b-low | calibration | 33 | 27 | 11 |
+| gptoss-120b-low | recent | 141 | 100 | 28 |
+| gptoss-120b-low | pool | 495 | 437 | 305 |
+| gptoss-120b-medium | calibration | 33 | 33 | 21 |
+| gptoss-120b-medium | recent | 141 | 127 | 57 |
+| gptoss-120b-medium | pool | 495 | 468 | 356 |
+| olmo3-7b-think | calibration | 33 | 31 | 16 |
+| olmo3-7b-think | recent | 141 | 105 | 48 |
+| olmo3-7b-think | pool | 495 | 461 | 360 |
+| qwen35-4b | calibration | 33 | 33 | 24 |
+| qwen35-4b | recent | 141 | 123 | 74 |
+| qwen35-4b | pool | 495 | 473 | 394 |
+| skywork-7b | calibration | 33 | 27 | 16 |
+| skywork-7b | recent | 141 | 88 | 36 |
+| skywork-7b | pool | 495 | 437 | 330 |
+
+## Response 5 (forward-pass features)
+
+From each `Response_for_experiments/response_5/<model-key>/meta.json` and `index.jsonl.gz`. `rows` is `meta.json`'s, `index_rows` the lines of `index.jsonl.gz`; `hidden_shape` is per row, as in `meta.json`. The statistics are over the index rows (gpt-oss has one row per effort).
+
+| model_key | rows | index_rows | seconds | load_seconds | packed_params | dtypes | hidden_shape | nll_mean_median | nll_mean_min | nll_mean_max | next_token_entropy_median | next_token_entropy_min | next_token_entropy_max |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| dsr1-qwen3-8b | 3360 | 3360 | 265.246 | 6.613 | 0 | torch.bfloat16 | (37, 4096) | 2.032 | 0.661 | 6.221 | 2.03e-08 | 1.21e-09 | 7.26e-06 |
+| gptoss-120b | 10080 | 10080 | 2155.350 | 18.679 | 0 | torch.bfloat16 | (37, 2880) | 3.696 | 0.659 | 7.040 | 4.86e-08 | 1.94e-08 | 1.05e-07 |
+| olmo3-7b-think | 3360 | 3360 | 315.829 | 5.817 | 0 | torch.bfloat16 | (33, 4096) | 2.058 | 0.604 | 6.237 | 0.505 | 0.0789 | 1.26 |
+| qwen35-4b | 3360 | 3360 | 788.083 | 5.173 | 0 | torch.bfloat16 | (33, 2560) | 1.763 | 0.542 | 4.791 | 0.732 | 0.0333 | 1.12 |
+| skywork-7b | 3360 | 3360 | 219.539 | 6.986 | 0 | torch.bfloat16 | (29, 3584) | 2.582 | 0.775 | 7.611 | 0.434 | 0.293 | 0.591 |
+
+## Response 6 (budget audit, G-M10)
+
+From `Response_for_experiments/response_6/`: `forward.py audit` over 30 calibration problems, one card, offline. Two runs of the four small models:
+
+| run | model_key | load_seconds | bare_1pass_s | prompt_1pass_s | bare_5pass_s | unload_s | peak_gb |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| run1_small | qwen35-4b | 16.986 | 3.973 | 3.167 | 15.416 | 0.159 | 10.110 |
+| run1_small | skywork-7b | 2.340 | 0.620 | 0.593 | 2.855 | 0.147 | 23.677 |
+| run1_small | olmo3-7b-think | 2.398 | 0.681 | 0.780 | 3.502 | 0.175 | 29.861 |
+| run1_small | dsr1-qwen3-8b | 2.576 | 0.779 | 0.869 | 4.005 | 0.152 | 31.011 |
+| run2_small | qwen35-4b | 11.365 | 3.645 | 3.116 | 15.182 | 0.159 | 10.110 |
+| run2_small | skywork-7b | 2.452 | 0.627 | 0.593 | 2.867 | 0.149 | 23.677 |
+| run2_small | olmo3-7b-think | 2.402 | 0.691 | 0.782 | 3.477 | 0.175 | 29.861 |
+| run2_small | dsr1-qwen3-8b | 2.574 | 0.775 | 0.812 | 3.935 | 0.151 | 31.011 |
+
+`totals_s` of each file: load + shape + unload, summed over its four models:
+
+| run | bare_1pass_s | prompt_1pass_s | bare_5pass_s |
+| --- | --- | --- | --- |
+| run1_small | 30.986 | 30.343 | 50.712 |
+| run2_small | 25.165 | 24.730 | 44.889 |
+
+`gptoss-120b` has no timings. Its entry in `run1_gptoss_nosampling.json` is an error (the `totals_s` of 0 there come from that entry and are not times):
+
+> OutOfMemoryError: CUDA out of memory. Tried to allocate 3.96 GiB. GPU 0 has a total capacity of 94.97 GiB of which 3.40 GiB is free. Including non-PyTorch memor...
+
+M11a (`dist/solution-m11a-constant-gptoss-main.zip`) under `run_local.py` on the validation sample (`run_local.log`):
+
+| coverage | invalid_predictions | accuracy |
+| --- | --- | --- |
+| 1.000 | 0 | 0.625 |
+
+## Familiarity against the official labels (`scripts/familiarity_check.py`)
+
+Response 5's bare-text NLL against the 71 labelled `train-main-v2` rows. Higher score = called robust (familiar = robust, `e27k`'s direction); AUC below 0.5 means the reverse. CIs resample templates (2000 times). 33 labelled problems: exploratory, gates nothing.
+
+| score | rows | problems | templates | auc | ci_low | ci_high |
+| --- | --- | --- | --- | --- | --- | --- |
+| own NLL | 71 | 33 | 28 | 0.455 | 0.271 | 0.670 |
+| consensus NLL percentile | 71 | 33 | 28 | 0.279 | 0.097 | 0.500 |
+| typos drift | 71 | 33 | 28 | 0.323 | 0.108 | 0.543 |
+
+Per model:
+
+| model_id | rows | robust_share | auc_own | auc_typos_drift |
+| --- | --- | --- | --- | --- |
+| Qwen/Qwen3.5-4B | 12 | 0.667 | 0.375 | 0.344 |
+| Skywork/Skywork-OR1-Math-7B | 3 | 0.667 | 0.000 | 0.500 |
+| allenai/Olmo-3-7B-Think | 9 | 0.778 | 0.286 | 0.357 |
+| deepseek-ai/DeepSeek-R1-0528-Qwen3-8B | 10 | 0.700 | 0.333 | 0.429 |
+| openai/gpt-oss-120b | 37 | 0.757 | 0.627 | 0.286 |
+
+As a classifier on these rows:
+
+| rule | accuracy |
+| --- | --- |
+| e27k median split (familiar half robust), per (model, effort) | 0.521 |
+| always robust | 0.732 |
+
+## Gate G-M3 (our labels against `train-main-v2`)
+
+Not run: labels.parquet absent.

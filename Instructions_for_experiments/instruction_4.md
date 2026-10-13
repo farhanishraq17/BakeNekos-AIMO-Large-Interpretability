@@ -43,7 +43,14 @@ python scripts/pipeline.py variant-requests --base-records "data/records/base/*.
 ```
 
 It prints how many (problem, model) pairs were solved at least once and writes
-`data/requests/variant_phase.jsonl`, sorted calibration → recent → pool. The prompt is the same as
+`data/requests/variant_phase.jsonl`, sorted calibration → recent → pool.
+
+**Grading change of 14 Oct** (`protocols/M3_PROTOCOL.md`, Amendment 2): `pipeline.py` now reads
+gpt-oss's equation boxes, so `\boxed{a+b = 507+3 = 510}` counts as 510. Pull it before the next
+Step A. Step A then re-grades the base records with it and may add requests for gpt-oss pairs
+it now counts as solved at least once. The runner skips everything already done, so nothing is
+re-sampled. Step C's labels use it too. Report in your response how many requests Step A added
+because of it. The prompt is the same as
 everywhere else: the rewrite's text plus the standard suffix, as the user message.
 
 ### Step B — sample
