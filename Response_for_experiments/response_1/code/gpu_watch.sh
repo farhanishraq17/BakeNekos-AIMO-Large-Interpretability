@@ -2,8 +2,10 @@
 # Wait for a GPU event worth acting on, print it, and exit, so whoever started this wakes up:
 #   IDLE  an allocation has cards with no resident process in IDLE_CHECKS straight snapshots, and
 #         either no AIMO dispatcher task runs on it or it is the giants' node
-#   OUT   an allocation present at start (or since) is gone (ended, preempted, cancelled) while it
-#         held fleet units, or it is grn030/grn074; other losses are only logged
+#   OUT   grn030 (or another KEEP_JOBS allocation) is gone. Any other allocation that leaves while
+#         holding fleet units only gets a line in data/fleet/observations.md: its units go back to
+#         the fleet by themselves once their leases go stale, and the responses need the line (the
+#         requests in flight there are drawn again)
 # New allocations are logged but do not end the wait.
 # Reads the same cache ./gpu_top.sh draws (TimeWarp/.gpu_state.tsv, kept fresh by the gpu-watchers
 # collector; refreshed here through gpu_top.sh --once when older than 3 min). A card counts as busy
@@ -36,8 +38,8 @@ ignored() {    # jobid -> 0 if idle on it is silenced now
   [[ -s $IGNORE ]] && awk -F'\t' -v j="$1" -v t="$(date +%s)" '$1==j && $2+0>t {f=1} END {exit !f}' "$IGNORE"
 }
 
-declare -A known=() streak=()
-while IFS=$'\t' read -r j _; do known[$j]=1; done < <(snapshot)
+declare -A known=() streak=() where=()
+while IFS=$'\t' read -r j node n _ name _; do known[$j]=1; where[$j]="$node, ${n}x $name"; done < <(snapshot)
 echo "$(date '+%m-%d %H:%M') watching ${#known[@]} allocations"
 while :; do
   sleep "$POLL"
@@ -49,7 +51,7 @@ while :; do
   while read -r j; do [[ -n $j ]] && ours[$j]=1; done < <(placed)
   events=""
   while IFS=$'\t' read -r j node n busy name left; do
-    now[$j]=1
+    now[$j]=1; where[$j]="$node, ${n}x $name"
     # a new allocation is only logged: the catch-all dispatcher takes it, and if nothing does,
     # it shows up as IDLE a few minutes later
     [[ -n ${known[$j]:-} ]] || echo "$(date '+%m-%d %H:%M') NEW job $j $node ${n}x $name, $left left"
@@ -68,8 +70,11 @@ while :; do
     # a lost allocation matters if it held fleet units (their leases are orphaned until stale) or is
     # one of the long-lived nodes; an idle one recycled by the GPU watcher is only logged
     held=$(grep -l -- "-$j-" "$ROOT"/data/fleet/leases/*/owner 2>/dev/null | xargs -r -n1 dirname | xargs -r -n1 basename | paste -sd' ')
-    if [[ -n $held || " $KEEP_JOBS " == *" $j "* ]]; then
+    if [[ " $KEEP_JOBS " == *" $j "* ]]; then
       events+="OUT   job $j is gone${held:+; it held: $held}"$'\n'
+    elif [[ -n $held ]]; then
+      echo "- $(date '+%Y-%m-%d %H:%M') ${where[$j]:-?} (job $j) gone while holding $held; in-flight requests re-drawn after the leases go stale (logged by gpu_watch.sh). Record in the response of that phase." >> "$ROOT/data/fleet/observations.md"
+      echo "$(date '+%m-%d %H:%M') OUT job $j (${where[$j]:-?}) is gone; it held: $held (logged to observations.md)"
     else
       echo "$(date '+%m-%d %H:%M') OUT job $j is gone (held no unit)"
     fi
