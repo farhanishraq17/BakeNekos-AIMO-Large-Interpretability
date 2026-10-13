@@ -390,8 +390,12 @@ def placements(model_key: str, role: str = H200) -> list[dict]:
 # holds 1,152 B of MLA latent in bf16 and 656 (fp8_ds_mla) or 576 B in fp8, plus the indexer's 132 B
 # either way: 1.45-1.6x the tokens at 0.90. Two points below the bf16 placement's mem leave the
 # sparse-attention indexer, which allocates outside the cache (the 0.95 OOM of 12 Oct), more room;
-# 0.86 would have cost more cache than fp8 saves (review of 13 Oct).
-KV_FP8_MODELS = {"panel-glm"}
+# 0.86 would have cost more cache than fp8 saves (review of 13 Oct). GLM passed (13 Oct 09:49: 2.8M
+# tokens, 2.5x its 12 Oct cache) and ran about twice as fast; DeepSeek-R1, the slowest giant after
+# that, got the same test-then-switch (user decision, 13 Oct 14:30). Its dense MLA moves to FlashMLA,
+# 576 B per token and layer in fp8 against 1,152 in bf16, and it has no indexer: one point below its
+# bf16 mem. h200 only: a reference holds for the placements it was measured on.
+KV_FP8_MODELS = {"panel-glm": 0.02, "panel-deepseek": 0.01}     # model -> mem given up beside the cache
 _KV_DROPPED: set[str] = set()   # fp8 over in this process even if its marker could not be written
 
 
@@ -399,9 +403,11 @@ def kv_failed_marker(model_key: str) -> Path:
     return STATE / f"{model_key}.kv-fp8-failed"
 
 
-def kv_for(step: dict) -> str:
-    """The KV cache a step's server should have: fp8 for GLM's rewrite checks until it has failed."""
-    if step["model_key"] in KV_FP8_MODELS and all(phase == "panel_variants" for phase, _ in step["parts"]) \
+def kv_for(step: dict, role: str) -> str:
+    """The KV cache a step's server should have: fp8 for the KV_FP8_MODELS' rewrite checks on h200,
+    until it has failed for that model."""
+    if role == H200 and step["model_key"] in KV_FP8_MODELS \
+            and all(phase == "panel_variants" for phase, _ in step["parts"]) \
             and step["model_key"] not in _KV_DROPPED and not kv_failed_marker(step["model_key"]).exists():
         return "fp8"
     return "auto"
@@ -421,7 +427,7 @@ def kv_fp8_placement(model_key: str, role: str, index: int = 0) -> dict:
     """The bf16 placement the reference was measured on (`index`), with an fp8 cache."""
     base = placements(model_key, role)
     pl = base[min(index, len(base) - 1)]
-    return dict(pl, mem=round((pl.get("mem") or 0.92) - 0.02, 2), kv="fp8",     # 0.90 on split and glm
+    return dict(pl, mem=round((pl.get("mem") or 0.92) - KV_FP8_MODELS[model_key], 2), kv="fp8",
                 extra=[*pl.get("extra", []), "--kv-cache-dtype", "fp8"])
 
 
@@ -1095,7 +1101,7 @@ class Node:
         self.spares, self.server, self.server_key = Spares(card_vram()), None, None
         self.watch, self.gen, self.moved, self.step = None, None, None, None
         self.skip: dict[str, int] = {}  # model_key -> placements whose server died mid-step here
-        self.remeasured = False         # kv_reference measured again in this process
+        self.remeasured: set[str] = set()   # models whose kv_reference was measured again in this process
         self.spares.start(bad)
 
     def stop_server(self) -> None:
@@ -1123,20 +1129,24 @@ class Node:
         placement, which the fp8 one must beat. The index of that placement, for the fp8 start."""
         import kv_check
         try:
-            index = int(json.loads(kv_check.REF.read_text()).get("placement") or 0)
+            stored = json.loads(kv_check.ref_path(model_key).read_text())
+            if stored.get("kv_tokens") is None or stored.get("placement") is None:
+                raise ValueError("a reference without its bf16 cache size or placement (made by hand)")
+            index = int(stored["placement"])
             # a later placement only because an earlier one did not start then (cards in use): once
             # per process, measure again where this node starts now, or fp8 would sit on a placement
             # whose cache is smaller than the layer split's in bf16 (review, 13 Oct)
-            if index <= self.skip.get(model_key, 0) or self.remeasured:
+            if index <= self.skip.get(model_key, 0) or model_key in self.remeasured:
                 return index
-            self.remeasured = True
+            self.remeasured.add(model_key)
         except Exception:  # noqa: BLE001  (none yet, unreadable, or not a reference: measure it again)
             pass
         log(f"{model_key}: measuring the bf16 reference for the fp8 KV check")
         self.server = start_server(model_key, self.spares, self.role, self.mind, self.skip.get(model_key, 0))
         index = self.server.placement or 0
         try:
-            kv_check.ref(self.server.url, kv_check.kv_tokens(self.server.log_path, self.server.log_offset), index)
+            kv_check.ref(self.server.url, model_key, kv_check.kv_tokens(self.server.log_path, self.server.log_offset),
+                         index)
         except Exception as exc:  # noqa: BLE001  (no reference: the fp8 check fails, bf16 it is)
             log(f"{model_key}: the bf16 reference failed: {exc!r}")
         finally:
@@ -1148,7 +1158,7 @@ class Node:
         import kv_check
         log(f"{model_key}: checking the fp8 KV cache against the bf16 reference")
         try:
-            ok, details = kv_check.check(self.server.url, self.server.log_path, self.server.log_offset)
+            ok, details = kv_check.check(self.server.url, model_key, self.server.log_path, self.server.log_offset)
         except Exception as exc:  # noqa: BLE001  (a check that cannot run is a check that fails)
             ok, details = False, {"why": f"the check failed to run: {exc!r}"[:500]}
         log(f"{model_key}: fp8 KV check {'passed' if ok else 'FAILED'}: {json.dumps(details)}")
@@ -1284,13 +1294,13 @@ class Node:
     def run_gpu(self, step: dict) -> None:
         name, model_key = step["name"], step["model_key"]
         batches = requests_for(model_key, step["parts"], step["part"], step["chunk"])
-        for attempt in range(3 + (kv_for(step) == "fp8")):     # an fp8 death costs bf16 none of its 3 tries
+        for attempt in range(3 + (kv_for(step, self.role) == "fp8")):   # an fp8 death costs bf16 none of its 3 tries
             self.mind()
             left = sum(len({r["request_id"] for r in rows} - runner.done_ids(phase, model_key)) for phase, rows in batches)
             if not left:        # finished by an earlier holder or attempt: no giant to load for nothing
                 log(f"{name}: every request already has a record")
                 return
-            want = kv_for(step)
+            want = kv_for(step, self.role)
             if self.server_key != model_key or self.server is None or not self.server.alive() \
                     or getattr(self.server, "kv", "auto") != want:
                 self.load(model_key, want)
@@ -1310,16 +1320,15 @@ class Node:
             except runner.ServerDied as exc:
                 self.mind()     # stopped by tick for a lost lease or another step list: no retry
                 log(f"SERVER DIED in {name} (attempt {attempt + 1}): {exc}")
-                if self.server is not None and model_key == "panel-glm":
-                    if getattr(self.server, "kv", "auto") == "fp8":
-                        # its larger batch outgrew the memory left beside the cache: back to bf16,
-                        # at the placement that held before
-                        kv_failed(model_key, f"the server died mid-step in {name}: {exc}")
-                    else:
-                        # the next start begins one placement on: this one's memory did not hold.
-                        # GLM only: DeepSeek's next placement is the 8-stage one over the throttled GPU 2
-                        self.skip[model_key] = max(self.skip.get(model_key, 0),
-                                                   (getattr(self.server, "placement", 0) or 0) + 1)
+                if self.server is not None and getattr(self.server, "kv", "auto") == "fp8":
+                    # its larger batch outgrew the memory left beside the cache: back to bf16, at the
+                    # placement that held before
+                    kv_failed(model_key, f"the server died mid-step in {name}: {exc}")
+                elif self.server is not None and model_key == "panel-glm":
+                    # the next start begins one placement on: this one's memory did not hold. GLM
+                    # only: DeepSeek's next placement is the 8-stage one over the throttled GPU 2
+                    self.skip[model_key] = max(self.skip.get(model_key, 0),
+                                               (getattr(self.server, "placement", 0) or 0) + 1)
                 self.stop_server()
         if self.role == RTX:    # the h200 node can still run it; crashing would idle this node too
             raise Unrunnable(f"{model_key}'s server kept dying on {self.role} ({name})")
