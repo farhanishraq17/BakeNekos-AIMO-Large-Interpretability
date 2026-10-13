@@ -1,0 +1,88 @@
+{
+ "environment": {
+  "python": "3.12.15",
+  "torch": "2.12.1+cu132",
+  "transformers": "5.13.0",
+  "cuda": "13.2",
+  "gpus": [
+   "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition"
+  ],
+  "host": "grn073"
+ },
+ "problems": 30,
+ "models": {
+  "qwen35-4b": {
+   "tokenizer_class": "TokenizersBackend",
+   "tokenizer_round_trip": true,
+   "load_seconds": 11.364823754061945,
+   "model_class": "Qwen3_5ForCausalLM",
+   "quantization": null,
+   "packed_params": 0,
+   "dtypes": [
+    "torch.bfloat16"
+   ],
+   "peak_gb_after_load": 8.411531776,
+   "bare_1pass_s": 3.6449271920137107,
+   "prompt_1pass_s": 3.1157995730172843,
+   "bare_5pass_s": 15.18217350798659,
+   "unload_s": 0.15946558606810868,
+   "peak_gb": 10.110369792
+  },
+  "skywork-7b": {
+   "tokenizer_class": "TokenizersBackend",
+   "tokenizer_round_trip": true,
+   "load_seconds": 2.4520935830660164,
+   "model_class": "Qwen2ForCausalLM",
+   "quantization": null,
+   "packed_params": 0,
+   "dtypes": [
+    "torch.bfloat16"
+   ],
+   "peak_gb_after_load": 23.676844032,
+   "bare_1pass_s": 0.626836891984567,
+   "prompt_1pass_s": 0.5931446100585163,
+   "bare_5pass_s": 2.8670140479225665,
+   "unload_s": 0.14856672601308674,
+   "peak_gb": 23.676844032
+  },
+  "olmo3-7b-think": {
+   "tokenizer_class": "TokenizersBackend",
+   "tokenizer_round_trip": true,
+   "load_seconds": 2.4021152700297534,
+   "model_class": "Olmo3ForCausalLM",
+   "quantization": null,
+   "packed_params": 0,
+   "dtypes": [
+    "torch.bfloat16"
+   ],
+   "peak_gb_after_load": 29.861337088,
+   "bare_1pass_s": 0.6905532639939338,
+   "prompt_1pass_s": 0.7816918110474944,
+   "bare_5pass_s": 3.47731757897418,
+   "unload_s": 0.17534319299738854,
+   "peak_gb": 29.861337088
+  },
+  "dsr1-qwen3-8b": {
+   "tokenizer_class": "TokenizersBackend",
+   "tokenizer_round_trip": true,
+   "load_seconds": 2.5742375429254025,
+   "model_class": "Qwen3ForCausalLM",
+   "quantization": null,
+   "packed_params": 0,
+   "dtypes": [
+    "torch.bfloat16"
+   ],
+   "peak_gb_after_load": 31.011068928,
+   "bare_1pass_s": 0.7748335039941594,
+   "prompt_1pass_s": 0.8117680889554322,
+   "bare_5pass_s": 3.935252950992435,
+   "unload_s": 0.15080717706587166,
+   "peak_gb": 31.011068928
+  }
+ },
+ "totals_s": {
+  "bare_1pass_s": 25.164603684213944,
+  "prompt_1pass_s": 24.7298569153063,
+  "bare_5pass_s": 44.889210918103345
+ }
+}

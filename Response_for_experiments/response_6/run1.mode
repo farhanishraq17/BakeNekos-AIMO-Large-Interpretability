@@ -1,0 +1,2 @@
+full command failed rc=124 -- split run
+gptoss --skip-sampling rc=0

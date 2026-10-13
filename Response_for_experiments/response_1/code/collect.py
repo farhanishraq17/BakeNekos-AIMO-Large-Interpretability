@@ -128,10 +128,15 @@ def main() -> None:
                 shutil.copyfileobj(src, dst)
             raw += sorted(d.glob("*.npy"))
     elif n == 6:
-        for f in ("run1.json", "run2.json", "run_local.log"):
-            if (DATA / "audit" / f).exists():
-                shutil.copy(DATA / "audit" / f, out / f)
-        raw = sorted((DATA / "audit").glob("*"))
+        # A full audit that times out is split by comp_job.sh into run<k>_small.json and
+        # run<k>_gptoss_nosampling.json (run<k>.mode says which); the console logs hold the timed-out
+        # full command's lines and the load warnings. Everything is small, so all of it is committed.
+        audit = DATA / "audit"
+        copied = sorted({p for pat in ("run*.json", "run*.mode", "run*.console.log", "device.txt", "run_local.log")
+                         for p in audit.glob(pat)})
+        for p in copied:
+            shutil.copy(p, out / p.name)
+        raw = [p for p in sorted(audit.glob("*")) if p not in copied]
     files = [p for p in out.rglob("*") if p.is_file() and "code" not in p.relative_to(out).parts]
     text = file_list(files, f"Files in Response_for_experiments/response_{n}/") + "\n" + \
         file_list(raw, "Kept on this machine (not committed)")

@@ -1,0 +1,23 @@
+{
+ "environment": {
+  "python": "3.12.15",
+  "torch": "2.12.1+cu132",
+  "transformers": "5.13.0",
+  "cuda": "13.2",
+  "gpus": [
+   "NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition"
+  ],
+  "host": "grn073"
+ },
+ "problems": 30,
+ "models": {
+  "gptoss-120b": {
+   "error": "OutOfMemoryError: CUDA out of memory. Tried to allocate 3.96 GiB. GPU 0 has a total capacity of 94.97 GiB of which 3.40 GiB is free. Including non-PyTorch memory, this process has 91.56 GiB memory in use. Of the allocated memory 74.93 GiB is allocated by PyTorch, and 15.98 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://docs.pytorch.org/doc"
+  }
+ },
+ "totals_s": {
+  "bare_1pass_s": 0,
+  "prompt_1pass_s": 0,
+  "bare_5pass_s": 0
+ }
+}

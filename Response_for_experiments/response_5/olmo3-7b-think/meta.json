@@ -1,0 +1,38 @@
+{
+ "model_key": "olmo3-7b-think",
+ "model_id": "allenai/Olmo-3-7B-Think",
+ "revision": "d97e442d7cc678210054dbcc9b440894d62c89a4",
+ "local_path": null,
+ "tokenizer_class": "TokenizersBackend",
+ "tokenizer_round_trip": true,
+ "load_seconds": 5.816726963035762,
+ "model_class": "Olmo3ForCausalLM",
+ "quantization": null,
+ "packed_params": 0,
+ "dtypes": [
+  "torch.bfloat16"
+ ],
+ "environment": {
+  "python": "3.12.15",
+  "torch": "2.12.1+cu132",
+  "transformers": "5.13.0",
+  "cuda": "13.2",
+  "gpus": [
+   "NVIDIA H200"
+  ],
+  "host": "grn030"
+ },
+ "texts": 3360,
+ "rows": 3360,
+ "seconds": 315.82929111196427,
+ "hidden_shape": [
+  33,
+  4096
+ ],
+ "suffix_sha1": "8ed8604d85c462285f8d138980d98630cf6193e9",
+ "max_tokens_bare": 2048,
+ "inputs_sha256": {
+  "problems.jsonl": "3962798d0e4c03b515d74e09e953090926a717776f755c881d1ac66dd300bb27",
+  "typos.jsonl": "49eff3f7f72cdf6bb101c2f28baa7922d813614442a0aee5f25c576763a5c10e"
+ }
+}
