@@ -71,7 +71,7 @@ FREE_MIB = 1024           # a card holding more is still in use by some process
 # Qwen at pp=8 OOMed in FlashInfer's kernel warmup and the server never went away): a start or a
 # run that logs one is over, whatever the process does next.
 FATAL = re.compile(rb"OutOfMemoryError|CUDA out of memory|WorkerProc hit an exception"
-                   rb"|Engine core initialization failed|EngineCore failed to start")
+                   rb"|Engine core initialization failed|EngineCore failed to start|EngineDeadError")
 # The step list's version, in every node's alive file (the giants.py before versions leaves it empty:
 # version 1, where DeepSeek's recent checks were one step). Nodes of different versions name the
 # same work differently and see neither each other's leases nor done markers for it, so no node
@@ -327,6 +327,13 @@ def placements(model_key: str, role: str = H200) -> list[dict]:
     roomy = dict(gpus=good, tp=1, pp=len(good), seqs=512, mem=0.95, extra=["--max-num-batched-tokens", "4096"],
                  env={"VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS": "0"})
     roomy_all = dict(roomy, gpus=sorted(good + bad), pp=len(good + bad))
+    if model_key == "panel-glm":
+        # GLM-5.1's sparse-attention indexer allocates outside the KV cache, more as contexts grow:
+        # at 0.95 it ran out of memory on stage 5 after 3.5 h (3.2 GiB wanted, 0.7 free) and again
+        # in its first prefill burst (12 Oct 18:40, 18:48). So 3 points more headroom and half the
+        # prefill chunk; and no 8-stage pipeline over GPU 2, where GLM ran 0.7 tok/s per sequence and hung.
+        glm = dict(roomy, mem=0.92, extra=["--max-num-batched-tokens", "2048"])
+        return [glm, first, every]
     return [roomy, roomy_all, first, every]
 
 
@@ -539,12 +546,13 @@ def wait_cards_free(gpus: list[int]) -> None:
         time.sleep(CARDS_POLL_S)
 
 
-def start_server(model_key: str, spares: Spares, role: str = H200, mind=lambda: None) -> runner.Server:
+def start_server(model_key: str, spares: Spares, role: str = H200, mind=lambda: None, skip: int = 0) -> runner.Server:
     """The giant's server under the first of its placements that starts. If none does: on h200 the
     programme stops, as it always has; on rtx the model is Unrunnable there and the h200 node gets
     its steps. A start whose log shows a FATAL line has failed, whether or not the process exits.
     `mind`, called once a minute of a long start, raises Abandon when the step is no longer this
-    node's to run."""
+    node's to run. `skip` placements are passed over: their server died mid-step on this node.
+    The started server carries its placement's index as `placement`."""
     m = MODELS[model_key]
     marker = Path(runner.HF_HOME) / "done" / DOWNLOAD_KEY[model_key]
     while not marker.exists():
@@ -557,6 +565,8 @@ def start_server(model_key: str, spares: Spares, role: str = H200, mind=lambda: 
     log_path = FLEET / "logs" / f"{NAME}-{model_key}.server.log"
     options = placements(model_key, role)
     for i, pl in enumerate(options):
+        if i < min(skip, len(options) - 1):
+            continue
         mind()
         spares.stop(keep=[c for c in cards if c not in pl["gpus"]])
         wait_cards_free(pl["gpus"])
@@ -575,6 +585,7 @@ def start_server(model_key: str, spares: Spares, role: str = H200, mind=lambda: 
             server.wait_ready(heartbeat=check)
             # a hot card is no use in a pipeline but fine for a one-card fleet worker
             spares.start([c for c in bad if c not in pl["gpus"]])
+            server.placement = i
             return server
         except runner.ServerDied as exc:
             log(f"{model_key} server failed to start with {pl}: {exc}")
@@ -984,6 +995,7 @@ class Node:
         self.role, self.beat, self.cards, self.bad = role, beat, sorted(good + bad), bad
         self.spares, self.server, self.server_key = Spares(card_vram()), None, None
         self.watch, self.gen, self.moved, self.step = None, None, None, None
+        self.skip: dict[str, int] = {}  # model_key -> placements whose server died mid-step here
         self.spares.start(bad)
 
     def stop_server(self) -> None:
@@ -993,7 +1005,8 @@ class Node:
 
     def load(self, model_key: str) -> None:
         self.stop_server()
-        self.server, self.server_key = start_server(model_key, self.spares, self.role, self.mind), model_key
+        self.server = start_server(model_key, self.spares, self.role, self.mind, self.skip.get(model_key, 0))
+        self.server_key = model_key
         self.watch = LogWatch(self.server.log_path)     # from here on: what the running server logs
         self.gen = self.moved = None
 
@@ -1098,6 +1111,30 @@ class Node:
         else:
             log(f"step {name} finished, but its lease is {lease_holder(name)}'s now, which marks it done")
 
+    def dead_after_run(self, batches, model_key: str) -> str | None:
+        """Why the step's errored requests are the server's fault, if they are. When vLLM's engine
+        dies, the API server answers every in-flight request with HTTP 500 and exits a moment
+        later, so those errors are recorded while the process still looks alive; the retry pass
+        then fails too, and the step would be marked done with its requests unanswered (GLM, 12 Oct
+        18:40 and 18:48: 388 originals and 1,836 calibration checks). A request that errors on a
+        healthy server is a result, recorded and left as it is."""
+        left = sum(len({r["request_id"] for r in rows} - runner.done_ids(phase, model_key)) for phase, rows in batches)
+        if not left:
+            return None
+        import urllib.request
+        for _ in range(6):
+            if not self.server.alive():
+                return f"{left} requests without a completion and the server has exited"
+            try:
+                with urllib.request.urlopen(self.server.url + "/health", timeout=20) as resp:
+                    if resp.status == 200:
+                        log(f"{left} requests errored on a healthy server: recorded as errors")
+                        return None
+            except Exception:  # noqa: BLE001  (an engine that died answers /health with 503)
+                pass
+            time.sleep(10)
+        return f"{left} requests without a completion and the server's /health fails"
+
     def run_gpu(self, step: dict) -> None:
         name, model_key = step["name"], step["model_key"]
         batches = requests_for(model_key, step["parts"], step["part"])
@@ -1114,10 +1151,17 @@ class Node:
                 # originals), so the node never idles on a short phase's long tail
                 self.gen = self.moved = None
                 run_concurrently(self.server, batches, name, tick=self.tick)
-                return
+                dead = self.dead_after_run(batches, model_key)
+                if not dead:
+                    return
+                raise runner.ServerDied(dead)
             except runner.ServerDied as exc:
                 self.mind()     # stopped by tick for a lost lease or another step list: no retry
                 log(f"SERVER DIED in {name} (attempt {attempt + 1}): {exc}")
+                if self.server is not None and model_key == "panel-glm":
+                    # the next start begins one placement on: this one's memory did not hold. GLM
+                    # only: DeepSeek's next placement is the 8-stage one over the throttled GPU 2
+                    self.skip[model_key] = max(self.skip.get(model_key, 0), getattr(self.server, "placement", 0) + 1)
                 self.stop_server()
         if self.role == RTX:    # the h200 node can still run it; crashing would idle this node too
             raise Unrunnable(f"{model_key}'s server kept dying on {self.role} ({name})")
