@@ -1,0 +1,10 @@
+submission_id,file,uploaded_utc,status,score
+985943,solution-m11a-constant-gptoss-main.zip,2026-10-13T22:36Z,Finished,0.67
+985957,probe-p0-all-robust-main.zip,2026-10-13T23:01Z,Finished,0.48
+985958,probe-p1-qwen35-4b-spurious-main.zip,2026-10-13T23:02Z,Finished,0.48
+985959,probe-p2-skywork-7b-spurious-main.zip,2026-10-13T23:02Z,Finished,0.52
+985960,probe-p3-olmo3-7b-think-spurious-main.zip,2026-10-13T23:02Z,Finished,0.48
+985961,probe-p4-dsr1-qwen3-8b-spurious-main.zip,2026-10-13T23:03Z,Finished,0.52
+985965,probe-p5-gptoss-120b-low-spurious-main.zip,2026-10-13T23:04Z,Finished,0.52
+985966,probe-p6-gptoss-120b-medium-spurious-main.zip,2026-10-13T23:04Z,Finished,0.43
+985968,probe-p7-gptoss-120b-high-spurious-main.zip,2026-10-13T23:04Z,Finished,0.43

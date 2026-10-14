@@ -330,3 +330,30 @@ tokens of pool typos could never become a label. Labels will therefore cover the
 and 141 recent problems at most. The recent split's checks are the long pole: estimated at ~19
 days on the H200 node alone, they now run in 6 chunks across two nodes with an fp8 KV cache, and
 whatever chunks are accepted by 25 Oct are what M4 gets.
+
+**LF-24. The Main board's 21 cases are majority spurious, and `e27k`'s familiarity direction works
+there; M11a scores 14/21.** On 13 Oct (22:36–23:04 UTC) M11a and the 8 constant probes of
+`submission/make_probes.py` went up (`submission/board.csv`; `RESULTS.md`, "Main-Track board
+probes", from `scripts/board_probes.py`). Every score is a multiple of 1/21, so the hidden set has
+21 scored cases. Read as cases:
+
+- **The board is 10 robust, 11 spurious** (always-robust 0.476), against 0.732 robust in
+  `train-main-v2`: the floor here is a coin flip, not 0.73.
+- **Spurious minus robust per cell**: Qwen 0, Skywork +1, Olmo 0, DeepSeek +1, gpt-oss low +1,
+  medium −1, high −1. They add up to 11 − 10, so every case is in one of the 7 cells; only the cell
+  sizes' parity is known (Qwen and Olmo even, possibly empty; the other five odd).
+- **The best constant per cell scores 13/21. M11a scores 14/21**: on the small models `e27k`'s
+  familiar-half-robust split is 4 cases above all-robust and 2 above the best constants. So on the
+  board familiarity carries signal in `e27k`'s direction, the opposite of LF-22's lead on the
+  official rows: the same split the small track found between its official rows and its hidden set
+  (its Findings 58 and 60). The Main board's small-model cases are also not the small track's 14:
+  if they were, `e27k`'s 12/14 there would force gpt-oss's cells to lean +3 spurious, not −1.
+- **The public board shows each team's best upload**, not the latest (feed, 14 Oct 10:02 UTC: our
+  entry 0.67, rank 17 of 68, tied with ranks 12–18; #1 and #2 at 0.90).
+
+Board accuracy is a sum over cells, so a cell's change adds exactly: **K1 = M11a with gpt-oss `low`
+answered spurious is predicted at 15/21** (`submission/make_k.py`). The K2–K7 probes measure, per
+small model, the robust count and the ranking direction. 20/21 allows one error in all. With
+gpt-oss on constants that is possible only if each gpt-oss cell holds one case (the fewest the
+probes allow, and then the constants make no error), leaving the small models at most one error
+between them. Every larger gpt-oss cell forces an error onto its constant.

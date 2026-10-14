@@ -328,3 +328,45 @@ As a classifier on these rows:
 ## Gate G-M3 (our labels against `train-main-v2`)
 
 Not run: labels.parquet absent.
+
+## Main-Track board probes (`scripts/board_probes.py`)
+
+Codabench scores from `submission/board.csv` (an outside reading, entered from the submissions page), as cases right of the 21 hidden cases. `d` is a probe's cases right minus P0's: the spurious minus robust cases in that cell. The cells' d add up to spurious - robust, so every board case is in one of the 7 cells.
+
+Uploads:
+
+| submission_id | file | uploaded_utc | score | right_of_21 |
+| --- | --- | --- | --- | --- |
+| 985943 | solution-m11a-constant-gptoss-main.zip | 2026-10-13T22:36Z | 0.670 | 14 |
+| 985957 | probe-p0-all-robust-main.zip | 2026-10-13T23:01Z | 0.480 | 10 |
+| 985958 | probe-p1-qwen35-4b-spurious-main.zip | 2026-10-13T23:02Z | 0.480 | 10 |
+| 985959 | probe-p2-skywork-7b-spurious-main.zip | 2026-10-13T23:02Z | 0.520 | 11 |
+| 985960 | probe-p3-olmo3-7b-think-spurious-main.zip | 2026-10-13T23:02Z | 0.480 | 10 |
+| 985961 | probe-p4-dsr1-qwen3-8b-spurious-main.zip | 2026-10-13T23:03Z | 0.520 | 11 |
+| 985965 | probe-p5-gptoss-120b-low-spurious-main.zip | 2026-10-13T23:04Z | 0.520 | 11 |
+| 985966 | probe-p6-gptoss-120b-medium-spurious-main.zip | 2026-10-13T23:04Z | 0.430 | 9 |
+| 985968 | probe-p7-gptoss-120b-high-spurious-main.zip | 2026-10-13T23:04Z | 0.430 | 9 |
+
+Per cell:
+
+| cell | d_spurious_minus_robust | best_constant | cases_in_cell |
+| --- | --- | --- | --- |
+| Qwen3.5-4B | 0 | robust | even (maybe 0) |
+| Skywork-OR1-Math-7B | 1 | spurious | odd |
+| Olmo-3-7B-Think | 0 | robust | even (maybe 0) |
+| DeepSeek-R1-0528-Qwen3-8B | 1 | spurious | odd |
+| gpt-oss-120b low | 1 | spurious | odd |
+| gpt-oss-120b medium | -1 | robust | odd |
+| gpt-oss-120b high | -1 | robust | odd |
+
+Summary:
+
+| quantity | cases | score |
+| --- | --- | --- |
+| robust cases R (P0) | 10 | 0.476 |
+| spurious cases | 11 | 0.524 |
+| best constant per cell | 13 | 0.619 |
+| M11a (e27k on the small models, gpt-oss robust) | 14 | 0.667 |
+| e27k's gain over all-robust, small models | 4 | 0.190 |
+| e27k's gain over the best constants, small models | 2 | 0.095 |
+| K1 predicted: M11a with gpt-oss cells at their best constants | 15 | 0.714 |

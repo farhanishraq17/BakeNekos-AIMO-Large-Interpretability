@@ -8,10 +8,13 @@ Workspace for the **AIMO Interpretability Challenge (NeurIPS 2026)**, entered in
   For each (model, problem) pair, predict whether that model's answer is **robust** (survives
   answer-preserving perturbations) or **spurious**.
 - **Goal: #1 on the Main Track leaderboard** (the open-model track: the site's "🏆 Main Track",
-  `https://aimo-interp.github.io/#leaderboard`). The bar on 13 Oct 2026 is **0.90**, held by two
-  teams, and we have no entry yet. `PLAN.md` "Objective" says what it takes.
-- **What ships today:** *nothing yet.* M11a (`dist/solution-m11a-constant-gptoss-main.zip`) is
-  built, contract-checked and waiting to be uploaded.
+  `https://aimo-interp.github.io/#leaderboard`). The bar on 14 Oct 2026 is **0.90** (19 of 21
+  hidden cases), held by two teams. `PLAN.md` "Objective" says what it takes.
+- **What ships today:** **M11a, 0.67 (14/21)**, uploaded 13 Oct 22:36 UTC, rank 17 of 68. Every
+  Main-Track upload's score is logged in `submission/board.csv` and read by
+  `scripts/board_probes.py` (LF-24); the public board shows each team's best upload.
+- **Branch:** the team's notes and builds go to `IQ-BRANCH` (pushed to GitHub); the friend pulls
+  `main`, so a change the friend must see (pipeline, instructions) also goes to `main`.
 - **Read `PLAN.md` §0 first** — ten lines of state — then `PLAN.md` §1, how the work is split.
 - **We propose; a friend on the team runs.** Our task is to choose the math models that need to
   run (every checkpoint, revision, precision and sampling setting) and every experiment, encode
@@ -172,8 +175,11 @@ python scripts/familiarity_check.py                                # Response 5'
 python jobs/forward.py features --model-key <key> --offline
 python jobs/forward.py audit --offline --out data/audit/run1.json
 
-# The submission and its CPU test
+# The submissions and their CPU checks
 python submission/make_m11a.py ; python submission/test_m11a.py   # must print: m11a: ok
+python submission/make_probes.py                                   # the 8 constant probes -> dist/probes/, must print: probes: ok
+python submission/make_k.py                                        # the K-series -> dist/k/, must print: k-series: ok
+python scripts/board_probes.py                                     # board.csv's scores as cases of 21, per-cell d, predictions
 
 # History: the aimo-interp mirror, the L1 panel list, RESULTS.md (~35 s)
 python scripts/download_data.py ; python scripts/build_items.py ; python scripts/write_results.py
@@ -187,10 +193,10 @@ Instructions_for_experiments/   instruction_<n>.md, forwarded to the friend; REA
 Response_for_experiments/       response_<n>.md + response_<n>/ small files from the friend (no raw records)
 model_weights/                  fine-tuned weights, one folder per set + meta.json (local only, git-ignored)
 protocols/                      pre-registrations, frozen before the run they judge
-scripts/                        pipeline (+ test), m3_gate (+ test), familiarity_check, download_data, build_items, write_results
+scripts/                        pipeline (+ test), m3_gate (+ test), familiarity_check, board_probes, download_data, build_items, write_results
 jobs/                           forward.py: features and the budget audit, run in the competition image
-submission/                     make_m11a.py builds dist/'s ZIP from the vendored policy; test_m11a.py
-dist/                           built submission ZIPs (committed: the rules require open source)
+submission/                     make_m11a.py (+ test), make_probes.py, make_k.py; board.csv, every Main-Track upload's score
+dist/                           built submission ZIPs: M11a, probes/, k/ (committed: the rules require open source)
 vendor/small_track/             frozen copies of the small-track brief and files imported here
 data/inputs/ data/requests/     built by pipeline.py inputs (git-ignored, deterministic)
 data/records/ data/derived/     records from the GPU side; tables pipeline.py makes from them

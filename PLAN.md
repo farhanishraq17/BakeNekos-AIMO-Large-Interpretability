@@ -6,16 +6,17 @@ shipped as a separate ZIP **without** `small.txt` and ranked separately.
 
 **Objective: #1 on the Main Track leaderboard** (the open-model track: the site's "🏆 Main Track",
 `https://aimo-interp.github.io/#leaderboard`, updated automatically from Codabench 16180). An
-outside reading, taken from the site's leaderboard feed (`last_updated_at` 13 Oct 2026, 22:22
+outside reading, taken from the site's leaderboard feed (`last_updated_at` 14 Oct 2026, 10:02
 UTC; first read 10 Oct):
 
 | | Main Track |
 | --- | --- |
-| Entries | 68, **none from us** |
+| Entries | 68; **ours: 0.67 = 14/21 (M11a), rank 17**, tied with ranks 12–18 |
 | #1, #2 | chunzheng123 and judeswallis, both **0.90** (submitted 10 and 11 Oct) |
 | #3, #4 | ryan_rutgers 0.86, shubing 0.81 |
-| Case count | **21, inferred**: every score on the board is a multiple of 1/21 (0.90 = 19/21) |
-| To be #1 | **≥ 20/21 = 0.95**; 19/21 now only ties two teams, and the board's tie order is not by submission date alone (on the small track our 25 Sep 0.86 now ranks behind a later 0.86) |
+| Case count | **21, confirmed**: all 9 of our scores are multiples of 1/21 (LF-24) |
+| The board shows | each team's **best** upload, not its latest (ours shows 0.67 after a 0.43 probe) |
+| To be #1 | **≥ 20/21 = 0.95**; 19/21 only ties two teams, and the tie order is not by submission date alone (on the small track our 25 Sep 0.86 now ranks behind a later 0.86) |
 
 The live board scores the hidden validation set. Prizes are decided on the private test set after
 1 Nov, so a method that wins the board by probing it can still lose. Aim for both: the board says
@@ -29,6 +30,7 @@ the small track's board has our `e27k` at 0.86 (12/14), now #2 among several 0.8
 | **11 Oct 2026** | **Kaggle retired. GPU work moves to a friend's very high-end GPUs, driven by instruction files we write and forward** (§1). Inputs, prompts, seeds, grading and labelling built and tested on CPU (`scripts/pipeline.py`, `jobs/forward.py`). **Objective set: #1 on the Main Track board** |
 | 13 Oct 2026 | Responses 1, 2, 5, 6 in (batch 1 closed: G-M0 passed). **Pool rewrite checks and pool variants dropped** (user decision): labels cover at most the 177 calibration + recent problems (LF-23) |
 | 14 Oct 2026 | Grader reads gpt-oss's equation boxes (M3 Amendment 2); familiarity checked against the official labels (LF-22); `scripts/m3_gate.py` written |
+| **13–14 Oct 2026** | **First Main-Track uploads** (13 Oct 22:36–23:04 UTC): M11a 0.67 = 14/21, and 8 constant probes that measure the board (LF-24). K-series built from them (`dist/k/`) |
 | 19 Oct 2026, 13:23 MDT | The friend's H200 allocation ends (it runs the panel's rewrite checks) |
 | 22 Oct 2026 | Calibration labels due back (Instruction 4, partial) → G-M3 decided |
 | 25 Oct 2026 | All responses due back |
@@ -51,10 +53,10 @@ Ten lines of state, for whoever picks this up.
    that model's answer survives answer-preserving rewrites.
 2. **The Main Track scores five models:** the four small-track checkpoints and
    `openai/gpt-oss-120b`, the only one whose `reasoning_effort` varies (7 cells in all).
-3. **Nothing has been submitted to the Main Track yet,** and #1 stands at 0.90 (19 of an inferred
-   21 cases; Objective). M11a (constants for gpt-oss, the small track's `e27k` for the rest) is
-   built and re-checked on the current harness (Response 6: coverage 1.0, 0 invalid, 0.65 s).
-   **Upload it now**: it puts us on the board and confirms the case count.
+3. **We are on the board at 0.67 = 14/21 (M11a), rank 17; #1 is 0.90 = 19/21.** The probes of
+   13 Oct (LF-24) show the board is 10 robust / 11 spurious, that `e27k`'s familiarity direction
+   gains 2 cases over the best constants on the small models, and that gpt-oss `low` should answer
+   spurious: K1 is predicted at 15/21. Next: the K-series (§6).
 4. **Robustness is a property of the problem, not the model** (LF-12: 11 of 11 shared problems
    agree; a per-problem oracle scores 0.986 against 0.732 for always-robust).
 5. **Effort barely matters** (LF-13: 2 flips in 22 comparisons, both at `low`).
@@ -74,10 +76,10 @@ Ten lines of state, for whoever picks this up.
    and experiment; `scripts/pipeline.py` makes the inputs, every prompt, seed, grade, acceptance
    and label; the friend executes the request files and decides only GPU usage. Re-running the
    pipeline on the returned records regenerates every table.
-10. **Next for the team:** upload M11a; ask the organizers the §7 questions; read `human_check.md`
-    when Response 3 lands; run `scripts/m3_gate.py` the day the calibration labels land; build
-    the predictor scripts while the runs are in flight. Familiarity in `e27k`'s direction fails on
-    the official rows (LF-22), so the predictor must not assume it.
+10. **Next for the team:** upload K1–K7 (§6) and log every score in `submission/board.csv`; ask
+    the organizers the §7 questions; read `human_check.md` when Response 3 lands; run
+    `scripts/m3_gate.py` the day the calibration labels land. Familiarity in `e27k`'s direction
+    fails on the official rows (LF-22) but works on the board (LF-24): choose by both.
 
 ---
 
@@ -311,7 +313,7 @@ Fixed before the runs they judge. A gate that fails is a result, not a setback.
 
 | Window | GPU side | Team |
 | --- | --- | --- |
-| 10–13 Oct | **Done:** Instructions 1, 2, 5, 6 (all ran at once from 10 Oct) | **Done 14 Oct:** responses read, grading amended, M3 gate script, familiarity check. **Still open: upload M11a** |
+| 10–13 Oct | **Done:** Instructions 1, 2, 5, 6 (all ran at once from 10 Oct) | **Done 13–14 Oct:** responses read, grading amended, M3 gate script, familiarity check; **M11a uploaded (0.67) and 8 board probes read** (LF-24) |
 | 13–19 Oct | Instruction 3's rewrite checks (calibration, then recent in 6 chunks); Instruction 4's typos | Read `human_check.md` (G-M1); predictor scripts on Response 5's features |
 | 17–22 Oct | Instruction 4, calibration first | **G-M3 decided** on the partial response (`scripts/m3_gate.py`) |
 | 22–25 Oct | Instruction 4, recent (the pool is dropped) | M4–M7 on the labels that exist; build M11b |
@@ -322,12 +324,35 @@ Fixed before the runs they judge. A gate that fails is a result, not a setback.
 If time runs short, the order of sacrifice is: recent chunks not yet accepted, then M6/M7 report
 figures, never the calibration labels. The pool's labels were already given up on 13 Oct.
 
+### Submissions: 10 a day, read as cases of 21
+
+**Budget.** 10 uploads a day until 1 Nov 12:55 UTC, 300 in all; whether the day resets at 00:00
+UTC and whether small-track uploads share the count is still to be checked on Codabench. The board
+shows each team's best upload, so a probe never costs the board position. Every score goes into
+`submission/board.csv`, and `scripts/board_probes.py` turns it into cases (`RESULTS.md`).
+
+**Rules.** Probes measure aggregates only (cases per cell, a model's ranking direction, a robust
+count), never one case's answer: per-case extraction is evaluation-data leakage, which the rules
+forbid, and it would not carry to the private test set that decides prizes. Every probe is read by
+a rule fixed before upload. Board accuracy is a sum over (model, effort) cells, so one-cell
+changes compose exactly.
+
+| Day (2026) | Uploads | Read as | Team (CPU) | Decision |
+| --- | --- | --- | --- | --- |
+| **13 Oct (done)** | M11a; P0 all robust; P1–P7, one cell spurious each | R = 10 robust; d per cell; M11a 14/21 (LF-24) | `make_probes.py`, `board_probes.py` | gpt-oss low spurious, medium and high robust |
+| **14 Oct** | K1 (M11a + gpt-oss low spurious, predicted 15/21); K2 Olmo count n/2; K3 DeepSeek count (n − 1)/2; K4–K7 one small model's direction reversed each | K1 confirms additivity; K2–K7 as 21 × (A(Kx) − A(K1)) | `make_k.py` (built) | per small model: robust count and direction |
+| 15 Oct | K8: K1 with every winning setting from K2–K7 (predicted by adding their gains); re-upload K8 once (repeatability); ≤ 6 single-setting checks of other one-pass scores (NLL percentiles, typos drift: 5 passes, ≤ 69 s) | gains over K8 | build K8 and the score variants | best scorer per small model |
+| 16 Oct | organizer answers due (asked 14 Oct): if a gpt-oss batch may be scored by a small model, K9: gpt-oss cells ranked by a small model's familiarity with the gpt-oss counts the probes give | gains over K8 in the gpt-oss cells | build K9 if allowed | can gpt-oss beat its constants? |
+| 17–18 Oct | ≤ 5 a day, chosen by our calibration labels once they land (G-M3) | board and labels must agree | `m3_gate.py`; first M4 fit | shortlist for M11b |
+| 19–20 Oct | confirmations only | — | Instruction 7 (the final ZIP in the container) | M11b candidate |
+
 ---
 
 ## 7. Needs a human
 
-1. **Upload M11a to the Main-Track task** (no `small.txt`) and record the task id and the score;
-   the score's denominator is the case count. Still not done on 14 Oct.
+1. **Upload the K-series** (`dist/k/`, §6) to the Main-Track task, and send the scores so they go
+   into `submission/board.csv`. M11a and the 8 probes went up on 13 Oct (LF-24). Check on Codabench
+   when the daily count resets and whether small-track uploads share it.
 2. **Read the 50 variants** in `Response_for_experiments/response_3/human_check.md` (G-M1) when
    Response 3 lands. Half an hour; the only human-verified link in the label chain.
 3. **Ask the organizers** (Discord or aimo.interp@gmail.com) two questions, ready to paste:

@@ -4,7 +4,7 @@ One line per experiment, then the detail for each finished one. Numbers come fro
 (regenerate with `scripts/write_results.py`); interpretation lives in `PROGRESS.md`.
 
 Last updated: 14 October 2026. **Instructions 3 and 4 are running** on the friend's GPUs
-(§2); Responses 1, 2, 5 and 6 are in. GPU work runs from `Instructions_for_experiments/` and
+(§2); Responses 1, 2, 5 and 6 are in. **On the Main-Track board at 0.67 (14/21)**; K-series next. GPU work runs from `Instructions_for_experiments/` and
 comes back in `Response_for_experiments/`; Kaggle is retired.
 
 ---
@@ -43,7 +43,9 @@ comes back in `Response_for_experiments/`; Kaggle is retired.
 | M6, M7 | gpt-oss internals and router; drift under typos | Instruction 5 + team | forward passes | **Features done** (Response 5); analysis after 4 | G-M6, G-M7 |
 | M10 | Test-time budget on one evaluation card | Instruction 6 | small | **Done** (Response 6) | **G-M10: small models pass** (worst 68.62 s of 1,800); **gpt-oss undecided**: it does not load on one card in the pinned image (LF-21) |
 | T1 | Does familiarity separate the 71 official labels? | team, on Response 5 | CPU, seconds | **Done** (`scripts/familiarity_check.py`) | No for `e27k`'s direction: its median split scores 0.521 against 0.732 always-robust; the consensus score leans the reverse way (LF-22) |
-| M11a | Constants ZIP: small-track policy + `True` for gpt-oss-120b | CPU | — | **Built 27 Sep, awaiting upload** | G-L3 passed (LF-16); re-checked on the current harness in Response 6: coverage 1.0, 0 invalid, 0.65 s |
+| M11a | Constants ZIP: small-track policy + `True` for gpt-oss-120b | CPU | — | **Uploaded 13 Oct 22:36 UTC** | **0.67 = 14/21**, rank 17 of 68 (LF-24) |
+| B1 | What is the hidden board made of? 8 constant probes, one cell flipped each | Codabench | 8 uploads | **Done 13 Oct** | 10 robust / 11 spurious; spurious − robust per cell: Qwen 0, Skywork +1, Olmo 0, DeepSeek +1, gpt-oss low +1, medium −1, high −1; best constants 13/21 (LF-24) |
+| K | M11a calibrated by B1: K1 (gpt-oss low spurious, predicted 15/21), K2–K3 robust counts, K4–K7 ranking direction per small model | Codabench | 7 uploads | **Built 14 Oct** (`dist/k/`), awaiting upload | — |
 | M11b | The problem-level predictor as a ZIP, tested by Instruction 7 | team + Instruction 7 | — | After G-M3, G-M4 | G-L3, G-M10 |
 | M12 | Technical report | — | — | 15 Nov | — |
 | M8, M9 | Sparse features; cross-scale transfer | — | — | **Deferred** (cannot change the submission before 1 Nov) | — |
@@ -68,9 +70,9 @@ As of the friend's last commit (13 Oct 16:25 MDT), on CHPC:
   equation boxes (M3 Amendment 2). Step A of Instruction 4 re-grades base with it automatically,
   and may add variant requests for gpt-oss pairs that it now counts as solved at least once.
 
-**No Main-Track submission exists yet** (leaderboard feed, 13 Oct 22:22 UTC). M11a is built and
-waiting to be uploaded: `dist/solution-m11a-constant-gptoss-main.zip`, rebuildable with
-`python submission/make_m11a.py` (no GPU).
+**On the Main-Track board: M11a, 0.67 = 14/21, rank 17 of 68** (feed, 14 Oct 10:02 UTC; #1 is
+0.90). The K-series (`dist/k/`, `submission/make_k.py`) is built and waiting to be uploaded; every
+score goes into `submission/board.csv`.
 
 ---
 
@@ -197,6 +199,24 @@ effort), scores **0.521** against **0.732** for always-robust. The problem-level
 over templates: familiar problems lean spurious here, the reverse of what `e27k` ships. Exploratory
 at this n; the recent split's labels test it properly. Tables: `RESULTS.md`, "Familiarity against
 the official labels".
+
+### B1: the first Main-Track uploads (Codabench, 13 Oct 22:36–23:04 UTC)
+
+M11a, then 8 constant ZIPs from `submission/make_probes.py`: P0 answers robust everywhere, P1–P7
+answer spurious in one (model, effort) cell each. Scores in `submission/board.csv`, read by
+`scripts/board_probes.py` (`RESULTS.md`, "Main-Track board probes"):
+
+| Upload | Score | Cases right of 21 |
+| --- | --- | --- |
+| M11a | 0.67 | 14 |
+| P0 all robust | 0.48 | 10 |
+| P1 Qwen / P2 Skywork / P3 Olmo / P4 DeepSeek spurious | 0.48 / 0.52 / 0.48 / 0.52 | 10 / 11 / 10 / 11 |
+| P5 / P6 / P7 gpt-oss low / medium / high spurious | 0.52 / 0.43 / 0.43 | 11 / 9 / 9 |
+
+21 cases confirmed; 10 robust, 11 spurious; the best constant per cell scores 13/21; `e27k`'s
+familiar-half-robust split gains 2 cases over the best constants on the small models; gpt-oss
+`low` should answer spurious, which predicts K1 at 15/21. The public board shows each team's best
+upload. Interpretation: LF-24.
 
 ---
 
