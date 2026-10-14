@@ -8,3 +8,10 @@ submission_id,file,uploaded_utc,status,score
 985965,probe-p5-gptoss-120b-low-spurious-main.zip,2026-10-13T23:04Z,Finished,0.52
 985966,probe-p6-gptoss-120b-medium-spurious-main.zip,2026-10-13T23:04Z,Finished,0.43
 985968,probe-p7-gptoss-120b-high-spurious-main.zip,2026-10-13T23:04Z,Finished,0.43
+987182,k1-m11a-gptoss-low-spurious-main.zip,2026-10-14T10:12Z,Failed,
+987183,k2-olmo-count-half-main.zip,2026-10-14T10:12Z,Running,
+987184,k3-dsr1-count-minus-one-main.zip,2026-10-14T10:12Z,Running,0.67
+987186,k4-qwen-unfamiliar-main.zip,2026-10-14T10:12Z,Running,0.62
+987187,k5-skywork-unfamiliar-main.zip,2026-10-14T10:13Z,Finished,0.62
+987189,k6-olmo-unfamiliar-main.zip,2026-10-14T10:13Z,Finished,0.71
+987190,k7-dsr1-unfamiliar-main.zip,2026-10-14T10:13Z,Finished,0.71

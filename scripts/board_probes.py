@@ -33,16 +33,28 @@ SMALL = list(CELLS.values())[:4]
 
 
 def board() -> pd.DataFrame:
+    """Every upload; `right` is null where Codabench gave no score (failed, or still running)."""
     frame = pd.read_csv(BOARD)
-    frame["right"] = (frame.score * CASES).round().astype(int)
+    frame["right"] = (frame.score * CASES).round().astype("Int64")
     # Codabench prints 2 decimals: a score that is no multiple of 1/21 would refute the case count
-    off = (frame.score - frame.right / CASES).abs() > 0.005 + 1e-9
+    off = ((frame.score - frame.right.astype(float) / CASES).abs() > 0.005 + 1e-9).fillna(False)
     assert not off.any(), f"not a multiple of 1/{CASES}: {frame[off].file.tolist()}"
     return frame
 
 
+def k_series(frame: pd.DataFrame, k1_predicted: int) -> tuple[pd.DataFrame, int, bool]:
+    """Each K upload as cases gained over K1; K1's own score if it has one, else its prediction."""
+    scored = frame.dropna(subset=["right"])
+    ks = scored[scored.file.str.startswith("k")]
+    k1 = ks[ks.file.str.startswith("k1-")]
+    base, measured = (int(k1.right.iloc[-1]), True) if len(k1) else (k1_predicted, False)
+    rows = ks[~ks.file.str.startswith("k1-")].assign(gain_over_k1=lambda f: f.right.astype(int) - base)
+    return rows[["file", "status", "right", "gain_over_k1"]], base, measured
+
+
 def analyse(frame: pd.DataFrame) -> dict:
-    right = {f.split("-main")[0]: r for f, r in zip(frame.file, frame.right)}
+    frame = frame.dropna(subset=["right"])
+    right = {f.split("-main")[0]: int(r) for f, r in zip(frame.file, frame.right)}
     first = lambda prefix: next(r for f, r in right.items() if f.startswith(prefix))  # noqa: E731
     robust = first("probe-p0")
     d = {cell: first(prefix) - robust for prefix, cell in CELLS.items()}
@@ -62,7 +74,10 @@ def section() -> str:
         return "## Main-Track board probes\n\nNo board readings yet."
     frame = board()
     a = analyse(frame)
-    uploads = frame[["submission_id", "file", "uploaded_utc", "score", "right"]].rename(columns={"right": f"right_of_{CASES}"})
+    uploads = frame[["submission_id", "file", "uploaded_utc", "status", "score", "right"]].rename(
+        columns={"right": f"right_of_{CASES}"})
+    ks, k1_base, k1_measured = k_series(frame, a["k1_predicted"])
+    best = frame.dropna(subset=["right"]).sort_values("right", kind="stable").iloc[-1]
     cells = pd.DataFrame([dict(cell=c, d_spurious_minus_robust=v, best_constant="spurious" if v > 0 else "robust",
                                cases_in_cell="odd" if v % 2 else "even (maybe 0)") for c, v in a["d"].items()])
     summary = pd.DataFrame([
@@ -80,7 +95,11 @@ def section() -> str:
             f"page), as cases right of the {CASES} hidden cases. `d` is a probe's cases right minus P0's: the "
             "spurious minus robust cases in that cell. The cells' d add up to spurious - robust, so every "
             "board case is in one of the 7 cells.\n\nUploads:\n\n" + markdown(uploads)
-            + "\n\nPer cell:\n\n" + markdown(cells) + "\n\nSummary:\n\n" + markdown(summary))
+            + "\n\nPer cell:\n\n" + markdown(cells) + "\n\nSummary:\n\n" + markdown(summary)
+            + f"\n\nK-series (`submission/make_k.py`): each changes one setting on top of K1, read as cases "
+            f"gained over K1 = {k1_base} ({'measured' if k1_measured else 'predicted, since K1 has no score yet'}):\n\n"
+            + (markdown(ks) if len(ks) else "No K score yet.")
+            + f"\n\nBest upload so far: `{best.file}`, {int(best.right)}/{CASES} = {best.right / CASES:.3f}.")
 
 
 if __name__ == "__main__":

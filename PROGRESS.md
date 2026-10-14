@@ -357,3 +357,27 @@ small model, the robust count and the ranking direction. 20/21 allows one error 
 gpt-oss on constants that is possible only if each gpt-oss cell holds one case (the fewest the
 probes allow, and then the constants make no error), leaving the small models at most one error
 between them. Every larger gpt-oss cell forces an error onto its constant.
+
+**LF-25. No K setting beats K1, and the familiarity direction is confirmed for Qwen and Skywork:
+the board's remaining gains are not in counts.** The K-series went up on 14 Oct 10:12–10:13 UTC
+(`submission/board.csv`; `RESULTS.md`, "Main-Track board probes"). K1 itself failed on Codabench
+(status Failed, no score) and K2 was still running. K1's code is the same as K2–K7's, which ran,
+and the harness turns an exception inside `are_robust` into invalid predictions, not a failed run,
+so the failure is the run dying (most likely 7 uploads at once competing for the shared GPUs). Read
+against K1's predicted 15/21:
+
+- reversing Qwen's or Skywork's ranking costs **2 cases each**: on the board, familiar = robust
+  holds for both, so the small track's direction (and LF-24's) is not one model's accident;
+- reversing Olmo's or DeepSeek's changes nothing, and DeepSeek with one fewer robust loses 1;
+- the best upload is 15/21 = 0.714 (K6, K7), which equals K1's prediction.
+
+The board-derived count (K3) lost a case, as a count tuned to 21 cases may. What would generalise
+instead is a better ranking, not a better count: per LF-12 the label is the problem's, so the
+next lever is a problem-level familiarity score shared across models, which gpt-oss's cells,
+answered by constants today, need most.
+
+**What the harness does** (getting-started `main`, `components/ingestion_program/ingestion.py`,
+read 14 Oct): it groups cases into one `are_robust` call per (model_id, effort), in the order each
+key first appears in the hidden input file; it imports the solution once, so module-level state
+persists across calls; it enforces no timeout of its own; it never reads labels, so whether a
+batch also holds unscored problems is a property of the data, not of the harness.

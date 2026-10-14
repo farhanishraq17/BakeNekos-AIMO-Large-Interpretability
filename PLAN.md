@@ -11,7 +11,7 @@ UTC; first read 10 Oct):
 
 | | Main Track |
 | --- | --- |
-| Entries | 68; **ours: 0.67 = 14/21 (M11a), rank 17**, tied with ranks 12–18 |
+| Entries | 68; **ours: 0.71 = 15/21** (K6, K7; 14 Oct), after M11a's 0.67 |
 | #1, #2 | chunzheng123 and judeswallis, both **0.90** (submitted 10 and 11 Oct) |
 | #3, #4 | ryan_rutgers 0.86, shubing 0.81 |
 | Case count | **21, confirmed**: all 9 of our scores are multiples of 1/21 (LF-24) |
@@ -53,10 +53,11 @@ Ten lines of state, for whoever picks this up.
    that model's answer survives answer-preserving rewrites.
 2. **The Main Track scores five models:** the four small-track checkpoints and
    `openai/gpt-oss-120b`, the only one whose `reasoning_effort` varies (7 cells in all).
-3. **We are on the board at 0.67 = 14/21 (M11a), rank 17; #1 is 0.90 = 19/21.** The probes of
-   13 Oct (LF-24) show the board is 10 robust / 11 spurious, that `e27k`'s familiarity direction
-   gains 2 cases over the best constants on the small models, and that gpt-oss `low` should answer
-   spurious: K1 is predicted at 15/21. Next: the K-series (§6).
+3. **We are on the board at 0.71 = 15/21; #1 is 0.90 = 19/21.** The probes (LF-24) show the board
+   is 10 robust / 11 spurious and that gpt-oss `low` should answer spurious; the K-series (LF-25)
+   confirms familiar = robust for Qwen and Skywork (reversing either costs 2 cases) and finds no
+   count or direction change that beats K1. The next gains must come from a better *ranking*,
+   chosen by the generalisation rule in §6, not from more tuning to the 21 cases.
 4. **Robustness is a property of the problem, not the model** (LF-12: 11 of 11 shared problems
    agree; a per-problem oracle scores 0.986 against 0.732 for always-robust).
 5. **Effort barely matters** (LF-13: 2 flips in 22 comparisons, both at `low`).
@@ -337,12 +338,28 @@ forbid, and it would not carry to the private test set that decides prizes. Ever
 a rule fixed before upload. Board accuracy is a sum over (model, effort) cells, so one-cell
 changes compose exactly.
 
+**Generalisation rule** (fixed 14 Oct, before any label of ours exists). The private test set
+decides prizes, and 21 board cases are few, so a setting ships only if it passes both:
+
+1. **Board:** it is no worse than the current best upload (cases of 21).
+2. **Our labels**, once Instruction 4 returns them: on the `recent` split (problems the models
+   are unlikely to have seen, like the private AIMO-3 test set), its ranking's AUC in the shipped
+   direction has a template-bootstrap 95% CI lower bound above 0.5, pooled over the small models.
+   Before those labels exist, only settings the board supports in at least two cases ship.
+
+What this keeps: familiar = robust for Qwen and Skywork (board −2 each when reversed, and the
+small track's hidden set agrees); the median split with M11a's tilts (no count tuned to the
+board). gpt-oss's per-effort constants follow the board, because some answer is needed and it is
+the only evidence there is, but they rest on one case each (LF-24) and are the first thing a
+ranking that passes both checks replaces. What waits for labels: Olmo's and DeepSeek's direction
+(board-neutral), and any new score (NLL percentiles, typos drift, the shared problem-level score).
+
 | Day (2026) | Uploads | Read as | Team (CPU) | Decision |
 | --- | --- | --- | --- | --- |
 | **13 Oct (done)** | M11a; P0 all robust; P1–P7, one cell spurious each | R = 10 robust; d per cell; M11a 14/21 (LF-24) | `make_probes.py`, `board_probes.py` | gpt-oss low spurious, medium and high robust |
-| **14 Oct** | K1 (M11a + gpt-oss low spurious, predicted 15/21); K2 Olmo count n/2; K3 DeepSeek count (n − 1)/2; K4–K7 one small model's direction reversed each | K1 confirms additivity; K2–K7 as 21 × (A(Kx) − A(K1)) | `make_k.py` (built) | per small model: robust count and direction |
-| 15 Oct | K8: K1 with every winning setting from K2–K7 (predicted by adding their gains); re-upload K8 once (repeatability); ≤ 6 single-setting checks of other one-pass scores (NLL percentiles, typos drift: 5 passes, ≤ 69 s) | gains over K8 | build K8 and the score variants | best scorer per small model |
-| 16 Oct | organizer answers due (asked 14 Oct): if a gpt-oss batch may be scored by a small model, K9: gpt-oss cells ranked by a small model's familiarity with the gpt-oss counts the probes give | gains over K8 in the gpt-oss cells | build K9 if allowed | can gpt-oss beat its constants? |
+| **14 Oct (done)** | K1–K7, all at once | K1 **failed** (the run died; re-upload alone); K2 running; K3 −1, K4 −2, K5 −2, K6 0, K7 0 against K1's predicted 15 (LF-25) | `make_k.py`; `board_probes.py` reads K gains | K1's settings stand: no count or direction change helps |
+| 15 Oct | K1 again, **alone** (confirms 15/21 and additivity); K2's score when it finishes. Upload one at a time from now on | K1 = 15? | write the label-side test of the rule below; ask the organizers the §7 questions if not yet asked | — |
+| 16 Oct | organizer answers due: if cross-model scores are allowed, K9: a problem-level familiarity score (the small models' NLL percentiles, cached across batches; LF-12) ranks every cell, gpt-oss included, at the median | gain over K1 | build K9 | does a shared ranking beat gpt-oss's constants? |
 | 17–18 Oct | ≤ 5 a day, chosen by our calibration labels once they land (G-M3) | board and labels must agree | `m3_gate.py`; first M4 fit | shortlist for M11b |
 | 19–20 Oct | confirmations only | — | Instruction 7 (the final ZIP in the container) | M11b candidate |
 
@@ -350,9 +367,10 @@ changes compose exactly.
 
 ## 7. Needs a human
 
-1. **Upload the K-series** (`dist/k/`, §6) to the Main-Track task, and send the scores so they go
-   into `submission/board.csv`. M11a and the 8 probes went up on 13 Oct (LF-24). Check on Codabench
-   when the daily count resets and whether small-track uploads share it.
+1. **Re-upload K1 on its own** (`dist/k/k1-…`; it failed on 14 Oct) and send K2's score when it
+   finishes, so both go into `submission/board.csv`. Upload one ZIP at a time from now on. Check
+   on Codabench when the daily count resets, whether small-track uploads share it, and, for any
+   failed run, the error behind its "?" icon.
 2. **Read the 50 variants** in `Response_for_experiments/response_3/human_check.md` (G-M1) when
    Response 3 lands. Half an hour; the only human-verified link in the label chain.
 3. **Ask the organizers** (Discord or aimo.interp@gmail.com) two questions, ready to paste:

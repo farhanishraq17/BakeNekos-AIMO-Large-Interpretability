@@ -4,7 +4,7 @@ One line per experiment, then the detail for each finished one. Numbers come fro
 (regenerate with `scripts/write_results.py`); interpretation lives in `PROGRESS.md`.
 
 Last updated: 14 October 2026. **Instructions 3 and 4 are running** on the friend's GPUs
-(§2); Responses 1, 2, 5 and 6 are in. **On the Main-Track board at 0.67 (14/21)**; K-series next. GPU work runs from `Instructions_for_experiments/` and
+(§2); Responses 1, 2, 5 and 6 are in. **On the Main-Track board at 0.71 (15/21)**. GPU work runs from `Instructions_for_experiments/` and
 comes back in `Response_for_experiments/`; Kaggle is retired.
 
 ---
@@ -45,7 +45,7 @@ comes back in `Response_for_experiments/`; Kaggle is retired.
 | T1 | Does familiarity separate the 71 official labels? | team, on Response 5 | CPU, seconds | **Done** (`scripts/familiarity_check.py`) | No for `e27k`'s direction: its median split scores 0.521 against 0.732 always-robust; the consensus score leans the reverse way (LF-22) |
 | M11a | Constants ZIP: small-track policy + `True` for gpt-oss-120b | CPU | — | **Uploaded 13 Oct 22:36 UTC** | **0.67 = 14/21**, rank 17 of 68 (LF-24) |
 | B1 | What is the hidden board made of? 8 constant probes, one cell flipped each | Codabench | 8 uploads | **Done 13 Oct** | 10 robust / 11 spurious; spurious − robust per cell: Qwen 0, Skywork +1, Olmo 0, DeepSeek +1, gpt-oss low +1, medium −1, high −1; best constants 13/21 (LF-24) |
-| K | M11a calibrated by B1: K1 (gpt-oss low spurious, predicted 15/21), K2–K3 robust counts, K4–K7 ranking direction per small model | Codabench | 7 uploads | **Built 14 Oct** (`dist/k/`), awaiting upload | — |
+| K | M11a calibrated by B1: K1 (gpt-oss low spurious, predicted 15/21), K2–K3 robust counts, K4–K7 ranking direction per small model | Codabench | 7 uploads | **Uploaded 14 Oct 10:12 UTC**: K1 failed (re-upload alone), K2 running | Against K1's 15: K3 −1, K4 (Qwen reversed) −2, K5 (Skywork reversed) −2, K6, K7 0; **best 15/21 = 0.71**; no setting beats K1 (LF-25) |
 | M11b | The problem-level predictor as a ZIP, tested by Instruction 7 | team + Instruction 7 | — | After G-M3, G-M4 | G-L3, G-M10 |
 | M12 | Technical report | — | — | 15 Nov | — |
 | M8, M9 | Sparse features; cross-scale transfer | — | — | **Deferred** (cannot change the submission before 1 Nov) | — |
@@ -70,9 +70,15 @@ As of the friend's last commit (13 Oct 16:25 MDT), on CHPC:
   equation boxes (M3 Amendment 2). Step A of Instruction 4 re-grades base with it automatically,
   and may add variant requests for gpt-oss pairs that it now counts as solved at least once.
 
-**On the Main-Track board: M11a, 0.67 = 14/21, rank 17 of 68** (feed, 14 Oct 10:02 UTC; #1 is
-0.90). The K-series (`dist/k/`, `submission/make_k.py`) is built and waiting to be uploaded; every
-score goes into `submission/board.csv`.
+**On the Main-Track board: 0.71 = 15/21** (K6, K7; 14 Oct), up from M11a's 0.67; #1 is 0.90.
+K1 failed on Codabench and is to be re-uploaded alone; K2 was still running. Every score goes into
+`submission/board.csv`.
+
+**From `main` (14 Oct):** the friend's fleet now runs a *speculative* variant phase (`f9f7307`):
+the variant requests of every calibration and recent rewrite that passed the mechanical checks,
+before the panel confirms it, so idle GPUs work ahead of the panel. After each accept, records
+whose request equals the real one are promoted unchanged; rejected rewrites never reach a label.
+Labels should therefore arrive soon after each accept rather than a day later.
 
 ---
 

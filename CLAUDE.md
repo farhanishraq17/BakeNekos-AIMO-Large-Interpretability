@@ -10,9 +10,10 @@ Workspace for the **AIMO Interpretability Challenge (NeurIPS 2026)**, entered in
 - **Goal: #1 on the Main Track leaderboard** (the open-model track: the site's "🏆 Main Track",
   `https://aimo-interp.github.io/#leaderboard`). The bar on 14 Oct 2026 is **0.90** (19 of 21
   hidden cases), held by two teams. `PLAN.md` "Objective" says what it takes.
-- **What ships today:** **M11a, 0.67 (14/21)**, uploaded 13 Oct 22:36 UTC, rank 17 of 68. Every
-  Main-Track upload's score is logged in `submission/board.csv` and read by
-  `scripts/board_probes.py` (LF-24); the public board shows each team's best upload.
+- **What ships today:** best upload **0.71 (15/21)** (K6, K7 of `submission/make_k.py`, 14 Oct),
+  after M11a's 0.67. Every Main-Track upload's score is logged in `submission/board.csv` and read
+  by `scripts/board_probes.py` (LF-24, LF-25); the public board shows each team's best upload.
+  What may ship next is decided by the generalisation rule in `PLAN.md` §6.
 - **Branch:** the team's notes and builds go to `IQ-BRANCH` (pushed to GitHub); the friend pulls
   `main`, so a change the friend must see (pipeline, instructions) also goes to `main`.
 - **Read `PLAN.md` §0 first** — ten lines of state — then `PLAN.md` §1, how the work is split.

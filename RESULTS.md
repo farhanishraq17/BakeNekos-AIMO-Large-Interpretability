@@ -335,17 +335,24 @@ Codabench scores from `submission/board.csv` (an outside reading, entered from t
 
 Uploads:
 
-| submission_id | file | uploaded_utc | score | right_of_21 |
-| --- | --- | --- | --- | --- |
-| 985943 | solution-m11a-constant-gptoss-main.zip | 2026-10-13T22:36Z | 0.670 | 14 |
-| 985957 | probe-p0-all-robust-main.zip | 2026-10-13T23:01Z | 0.480 | 10 |
-| 985958 | probe-p1-qwen35-4b-spurious-main.zip | 2026-10-13T23:02Z | 0.480 | 10 |
-| 985959 | probe-p2-skywork-7b-spurious-main.zip | 2026-10-13T23:02Z | 0.520 | 11 |
-| 985960 | probe-p3-olmo3-7b-think-spurious-main.zip | 2026-10-13T23:02Z | 0.480 | 10 |
-| 985961 | probe-p4-dsr1-qwen3-8b-spurious-main.zip | 2026-10-13T23:03Z | 0.520 | 11 |
-| 985965 | probe-p5-gptoss-120b-low-spurious-main.zip | 2026-10-13T23:04Z | 0.520 | 11 |
-| 985966 | probe-p6-gptoss-120b-medium-spurious-main.zip | 2026-10-13T23:04Z | 0.430 | 9 |
-| 985968 | probe-p7-gptoss-120b-high-spurious-main.zip | 2026-10-13T23:04Z | 0.430 | 9 |
+| submission_id | file | uploaded_utc | status | score | right_of_21 |
+| --- | --- | --- | --- | --- | --- |
+| 985943 | solution-m11a-constant-gptoss-main.zip | 2026-10-13T22:36Z | Finished | 0.670 | 14 |
+| 985957 | probe-p0-all-robust-main.zip | 2026-10-13T23:01Z | Finished | 0.480 | 10 |
+| 985958 | probe-p1-qwen35-4b-spurious-main.zip | 2026-10-13T23:02Z | Finished | 0.480 | 10 |
+| 985959 | probe-p2-skywork-7b-spurious-main.zip | 2026-10-13T23:02Z | Finished | 0.520 | 11 |
+| 985960 | probe-p3-olmo3-7b-think-spurious-main.zip | 2026-10-13T23:02Z | Finished | 0.480 | 10 |
+| 985961 | probe-p4-dsr1-qwen3-8b-spurious-main.zip | 2026-10-13T23:03Z | Finished | 0.520 | 11 |
+| 985965 | probe-p5-gptoss-120b-low-spurious-main.zip | 2026-10-13T23:04Z | Finished | 0.520 | 11 |
+| 985966 | probe-p6-gptoss-120b-medium-spurious-main.zip | 2026-10-13T23:04Z | Finished | 0.430 | 9 |
+| 985968 | probe-p7-gptoss-120b-high-spurious-main.zip | 2026-10-13T23:04Z | Finished | 0.430 | 9 |
+| 987182 | k1-m11a-gptoss-low-spurious-main.zip | 2026-10-14T10:12Z | Failed | nan | <NA> |
+| 987183 | k2-olmo-count-half-main.zip | 2026-10-14T10:12Z | Running | nan | <NA> |
+| 987184 | k3-dsr1-count-minus-one-main.zip | 2026-10-14T10:12Z | Running | 0.670 | 14 |
+| 987186 | k4-qwen-unfamiliar-main.zip | 2026-10-14T10:12Z | Running | 0.620 | 13 |
+| 987187 | k5-skywork-unfamiliar-main.zip | 2026-10-14T10:13Z | Finished | 0.620 | 13 |
+| 987189 | k6-olmo-unfamiliar-main.zip | 2026-10-14T10:13Z | Finished | 0.710 | 15 |
+| 987190 | k7-dsr1-unfamiliar-main.zip | 2026-10-14T10:13Z | Finished | 0.710 | 15 |
 
 Per cell:
 
@@ -370,3 +377,15 @@ Summary:
 | e27k's gain over all-robust, small models | 4 | 0.190 |
 | e27k's gain over the best constants, small models | 2 | 0.095 |
 | K1 predicted: M11a with gpt-oss cells at their best constants | 15 | 0.714 |
+
+K-series (`submission/make_k.py`): each changes one setting on top of K1, read as cases gained over K1 = 15 (predicted, since K1 has no score yet):
+
+| file | status | right | gain_over_k1 |
+| --- | --- | --- | --- |
+| k3-dsr1-count-minus-one-main.zip | Running | 14 | -1 |
+| k4-qwen-unfamiliar-main.zip | Running | 13 | -2 |
+| k5-skywork-unfamiliar-main.zip | Finished | 13 | -2 |
+| k6-olmo-unfamiliar-main.zip | Finished | 15 | 0 |
+| k7-dsr1-unfamiliar-main.zip | Finished | 15 | 0 |
+
+Best upload so far: `k7-dsr1-unfamiliar-main.zip`, 15/21 = 0.714.
