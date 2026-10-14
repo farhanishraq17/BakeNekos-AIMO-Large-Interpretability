@@ -34,6 +34,7 @@ import asyncio
 import hashlib
 import json
 import os
+import re
 import shutil
 import socket
 import sys
@@ -45,11 +46,19 @@ import runner  # noqa: E402
 from runner import FLEET, DATA, MODELS, ROOT, log, now_iso  # noqa: E402
 
 EVALUATED = [k for k, m in MODELS.items() if m["role"] == "evaluated"]
+# Instruction 4's variant phase run ahead of the panel, on every rewrite that passed the mechanical
+# checks (user decision, 13 Oct 21:40; spec_variants.py builds the file outside data/requests). It
+# ranks below every real unit, never runs a request already in the real file, and its records reach
+# data/records/variants only through promote_spec: once per version of variant_phase.jsonl, before
+# any real variants unit may be claimed, a record whose speculative request equals the real one
+# (messages included) is copied over. A rewrite the panel rejects never leaves the phase.
+SPEC_DIR = FLEET / "spec"
 REQUEST_FILE = {"smoke": "smoke.jsonl", "smoke-ceiling": "smoke.jsonl", "base": "base.jsonl",
-                "variants": "variant_phase.jsonl"}
+                "variants": "variant_phase.jsonl", "variants_spec": str(SPEC_DIR / "variant_spec.jsonl")}
 # buckets per split (calibration, recent, pool): units of a few hundred requests
-BUCKETS = {"smoke": (1, 1, 1), "smoke-ceiling": (1, 1, 1), "base": (1, 4, 12), "variants": (4, 16, 48)}
-PHASE_RANK = {"smoke": 0, "smoke-ceiling": 0, "base": 1, "variants": 2, "job": 8}
+BUCKETS = {"smoke": (1, 1, 1), "smoke-ceiling": (1, 1, 1), "base": (1, 4, 12), "variants": (4, 16, 48),
+           "variants_spec": (8, 32, 48)}
+PHASE_RANK = {"smoke": 0, "smoke-ceiling": 0, "base": 1, "variants": 2, "variants_spec": 3, "job": 8}
 SPLITS = ("cal", "rec", "pool")
 DOWNLOAD_KEY = {k: ("gptoss-120b" if k.startswith("gptoss") else k) for k in EVALUATED}
 STALE_LEASE_S = 20 * 60
@@ -90,10 +99,24 @@ def requests_of(phase: str) -> list[dict]:
     return _FILES[path.name][1]
 
 
+_REAL: list = [None, frozenset()]     # the real variant file's version, and its request ids
+
+
+def real_variant_ids() -> frozenset:
+    rows = requests_of("variants")
+    version = _FILES.get(Path(REQUEST_FILE["variants"]).name, (None,))[0]
+    if version is None or _REAL[0] != version:
+        _REAL[0], _REAL[1] = version, frozenset(r["request_id"] for r in rows)
+    return _REAL[1]
+
+
 def units() -> dict[str, dict]:
     out = {}
+    real = real_variant_ids()
     for phase in REQUEST_FILE:
         for r in requests_of(phase):
+            if phase == "variants_spec" and r["request_id"] in real:
+                continue                    # the real phase has it now (promote_spec, or a run there)
             split = int(r["priority"])
             uid = unit_id(phase, r["model_key"], split, bucket_of(r["problem_id"], BUCKETS[phase][split]))
             u = out.setdefault(uid, dict(id=uid, phase=phase, model_key=r["model_key"], split=split,
@@ -184,9 +207,91 @@ def skipped(u: dict) -> bool:
 
 
 def claimable(all_units: dict) -> list[dict]:
+    promoted = promoted_current()       # no real variants unit before promote_spec has seen its file
     return [u for u in all_units.values()
             if done_marker(u["id"]) < u["n"] and open_for(u) and not skipped(u) and lease_owner(u["id"]) is None
-            and not (FLEET / "failed" / u["id"]).exists()]
+            and (promoted or u["phase"] != "variants") and not (FLEET / "failed" / u["id"]).exists()]
+
+
+def spec_stamp() -> str | None:
+    """The real variant file's version while there are speculative records to promote into it."""
+    real, spec = DATA / "requests" / REQUEST_FILE["variants"], Path(REQUEST_FILE["variants_spec"])
+    if not real.exists() or not spec.exists():
+        return None
+    st = real.stat()
+    return f"{st.st_mtime_ns} {st.st_size}"
+
+
+def promoted_current() -> bool:
+    want = spec_stamp()
+    if want is None:
+        return True
+    try:
+        return (SPEC_DIR / "promoted.stamp").read_text().strip() == want
+    except FileNotFoundError:
+        return False
+
+
+SPEC_RID = re.compile(r'^\{"request_id": "([^"]+)"')
+
+
+def promote_spec(name: str, hb=lambda: None) -> int:
+    """Copy into the real phase every finished speculative record whose request is in the real file
+    now and has no record there yet, provided the speculative request equals the real one (messages
+    included) and the record carries its fields. Logged in spec/promoted.tsv."""
+    real = {r["request_id"]: r for r in requests_of("variants")}
+    spec = {r["request_id"]: r for r in requests_of("variants_spec")}
+    total = 0
+    for mk in EVALUATED:
+        hb()
+        done_real, done_spec = runner.done_ids("variants", mk), runner.done_ids("variants_spec", mk)
+        want = {rid for rid in done_spec if rid in real and rid not in done_real and spec.get(rid) == real[rid]}
+        if not want:
+            continue
+        found = {}
+        for part in sorted((FLEET / "parts" / "variants_spec" / mk).glob("*.jsonl")):
+            with open(part, encoding="utf-8") as fh:
+                for line in fh:
+                    m = SPEC_RID.match(line)
+                    if not m or m.group(1) not in want:
+                        continue
+                    try:
+                        rec = json.loads(line)
+                    except json.JSONDecodeError:       # a line still being written
+                        continue
+                    if rec.get("error") is None and all(rec.get(k) == v for k, v in real[m.group(1)].items()
+                                                        if k != "messages"):
+                        found[m.group(1)] = (rec, part.name)        # the last error-free one, as load_records
+        if not found:
+            continue
+        writer = runner.RecordWriter("variants", mk, f"{name}-promoted")
+        try:
+            for rid in sorted(found):
+                writer.write(dict(found[rid][0]), runner.max_tokens_for(mk))
+        finally:
+            writer.close()
+        with open(SPEC_DIR / "promoted.tsv", "a", encoding="utf-8") as fh:
+            fh.writelines(f"{rid}\t{mk}\t{src}\t{rec['utc']}\t{now_iso()}\n" for rid, (rec, src) in sorted(found.items()))
+        total += len(found)
+    return total
+
+
+def ensure_promoted(name: str) -> None:
+    """promote_spec once per version of the real variant file, by whichever worker takes the lock."""
+    want = spec_stamp()
+    if want is None or promoted_current():
+        return
+    lock = SPEC_DIR / "promote.lock"
+    token = claim_dir(lock, name)
+    if not token:
+        return                                  # another worker promotes; real units wait for its stamp
+    try:
+        if spec_stamp() == want and not promoted_current():
+            n = promote_spec(name, hb=lambda: (lock / "hb").touch())
+            (SPEC_DIR / "promoted.stamp").write_text(want + "\n")
+            log(f"worker {name}: promoted {n} speculative variant records into the real phase")
+    finally:
+        release_slot(lock, token)
 
 
 def running_by_hf() -> dict[str, int]:
@@ -1000,6 +1105,10 @@ def worker(slot: str, vram: float) -> None:
                 heal_gates()
             except Exception as exc:  # noqa: BLE001  (a part line another node is writing; the next pass decides)
                 log(f"worker {name}: gates not healed: {exc!r}")
+            try:
+                ensure_promoted(name)
+            except Exception as exc:  # noqa: BLE001  (real variants units wait until a promotion succeeds)
+                log(f"worker {name}: speculative records not promoted: {exc!r}")
             u = pick()
             if u is None and help_out():            # nothing to claim: help a running unit instead
                 idle_since = time.time()
