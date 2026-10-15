@@ -1,0 +1,3 @@
+phase,model_key,completions,errors,answered,truncated,keyed,accuracy,mean_completion_tokens
+panel_variants,panel-deepseek,962,0,0.9833679833679834,0.0,962,0.9054054054054054,17977.2920997921
+panel_variants,panel-glm,2076,0,0.9460500963391136,0.041425818882466284,2076,0.9132947976878613,23167.93737957611

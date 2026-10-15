@@ -1,11 +1,16 @@
 """The giants' programme: generator, panel, and the CPU steps between them (Instruction 3), then the
-evaluated cells (Instructions 2 and 4) once the giants are done. One or two nodes run it at once:
+evaluated cells (Instructions 2 and 4) once the giants are done. One to three nodes run it at once:
 
   h200  grn030, 8xH200 (power-capped): the only node that holds GLM-5.1 (705 GB) and the
         generator, Kimi-K2 (1 TB), which do not fit 8 x 96 GB; DeepSeek's calibration checks and
         60% of its recent ones, which it runs two to three times as fast as rtx.
   rtx   grn074, 8x RTX PRO 6000 Blackwell (96 GB, PCIe): Qwen's rewrite checks and the other 40%
         of DeepSeek's recent ones, beside grn030's work instead of after it; and the accept steps.
+  a100  notch366, 8x A100 80GB PCIe: Qwen's calibration and recent rewrite checks only. 640 GB
+        holds Qwen3.5-397B-FP8 (~400 GB; on sm80 vLLM serves its FP8 weights through Marlin) but
+        neither DeepSeek-R1 (~690 GB) nor GLM-5.1 (~750 GB). The cards are seven Slurm jobs of
+        one or two cards, so Qwen runs as one pipeline over a Ray cluster with a node in each job
+        (Ray mode: AIMO_RAY_ADDRESS and AIMO_RAY_PP); giants.py runs in the job of the Ray head.
 
 The four giants (0.4-1 TB each) take a whole node, one at a time. Calibration comes before recent
 on every node, as Instructions 3 and 4 ask:
@@ -14,18 +19,18 @@ on every node, as Instructions 3 and 4 ask:
   generation generator                   (with its 4 smoke requests)               h200
   originals  panel-glm                                                             h200
   CPU        panel-requests              keys.json, candidates.parquet, panel_variants.jsonl
-  rewrites   calibration: glm, deepseek (h200); qwen (rtx)
-  CPU        accept + variant-requests   (Instruction 4 starts)                    either node
-  rewrites   recent:      glm, deepseek part h (h200); qwen, deepseek part r (rtx)
-  CPU        accept + variant-requests                                             either node
+  rewrites   calibration: glm, deepseek (h200); qwen (rtx or a100)
+  CPU        accept + variant-requests   (Instruction 4 starts)                    h200 or rtx
+  rewrites   recent:      glm, deepseek part h (h200); qwen (rtx or a100), deepseek part r (rtx)
+  CPU        accept + variant-requests                                             h200 or rtx
   rewrites   pool:        glm, deepseek, qwen, then accept + variant-requests (final)
   then each node runs fleet workers on the evaluated cells like every other node.
 
 A node runs a step under a lease (data/fleet/giants/<step>.lease), so no step runs on two nodes,
 and marks it done (<step>.done). Every step is resumable (the runner skips finished request_ids),
 so a restart, or a node taking over a dead node's lease, picks up where it stopped. A step goes to
-another role only while no live node of its own can run it; with no rtx node alive, the h200 node
-runs every step, in the order of STEPS.
+another role only while no live node of its own can run it; with no rtx or a100 node alive, the
+h200 node runs every step, in the order of STEPS.
 """
 
 from __future__ import annotations
@@ -54,8 +59,9 @@ HOST = os.uname().nodename.split(".")[0]
 JOB = os.environ.get("SLURM_JOB_ID", "nojob")
 NAME = f"{HOST}-{JOB}-giants"
 
-H200, RTX = "h200", "rtx"
-GPU_ROLES = {"H200": H200, "RTX PRO 6000": RTX}     # part of nvidia-smi's card name -> role
+H200, RTX, A100 = "h200", "rtx", "a100"
+# a whole word of nvidia-smi's card name -> role ("NVIDIA A100 80GB PCIe" is a100, "NVIDIA RTX A1000" is not)
+GPU_ROLES = {"H200": H200, "RTX PRO 6000": RTX, "A100": A100}
 POLL_S = 60               # how often a node with nothing to run looks again
 BEAT_S = 60               # the node's alive file and the heartbeat of the lease it holds
 LEASE_STALE_S = 30 * 60   # a step lease without a heartbeat this long belongs to a dead node
@@ -205,6 +211,10 @@ ORIG = [("smoke", None), ("panel_originals", None)]
 PV = ["panel-requests"]
 TO_H200 = dict(roles=(H200, RTX), prefer=(H200,))
 TO_RTX = dict(roles=(H200, RTX), prefer=(RTX,))
+# Qwen's calibration and recent rewrite checks: an a100 node holds Qwen and no other giant, so they
+# are its only steps; while an rtx or a100 node can run them, grn030 keeps to GLM and DeepSeek
+# (~46 h of Qwen off it). The pool's stay rtx's: deferred, and never measured on a100.
+TO_QWEN = dict(roles=(H200, RTX, A100), prefer=(RTX, A100))
 
 
 def rec_chunk(c: int) -> list[dict]:
@@ -216,7 +226,7 @@ def rec_chunk(c: int) -> list[dict]:
     glm = gpu(f"pv-rec{c}-glm", "panel-glm", [("panel_variants", 1)], PV, chunk=c)
     dsh = gpu(f"pv-rec{c}-deepseek-h", "panel-deepseek", [("panel_variants", 1)], PV, **TO_H200, part="h", chunk=c)
     dsr = gpu(f"pv-rec{c}-deepseek-r", "panel-deepseek", [("panel_variants", 1)], PV, **TO_RTX, part="r", chunk=c)
-    qwen = gpu(f"pv-rec{c}-qwen", "panel-qwen", [("panel_variants", 1)], PV, **TO_RTX, chunk=c)
+    qwen = gpu(f"pv-rec{c}-qwen", "panel-qwen", [("panel_variants", 1)], PV, **TO_QWEN, chunk=c)
     steps = [qwen, dsr, dsh, glm] if c % 2 else [glm, dsh, dsr, qwen]
     prev = "accept-cal" if c == 1 else f"accept-rec{c - 1}"
     return steps + [cpu(f"accept-rec{c}", accept_and_request(1, chunk=c), deps=[prev] + [s["name"] for s in steps])]
@@ -232,7 +242,7 @@ STEPS = [
     cpu("panel-requests", panel_requests, deps=["orig-qwen", "orig-deepseek", "generation", "orig-glm"], roles=(H200,)),
     gpu("pv-cal-glm", "panel-glm", [("panel_variants", 0)], PV),
     gpu("pv-cal-deepseek", "panel-deepseek", [("panel_variants", 0)], PV, **TO_H200),
-    gpu("pv-cal-qwen", "panel-qwen", [("panel_variants", 0)], PV, **TO_RTX),
+    gpu("pv-cal-qwen", "panel-qwen", [("panel_variants", 0)], PV, **TO_QWEN),
     cpu("accept-cal", accept_and_request(0), deps=["pv-cal-glm", "pv-cal-deepseek", "pv-cal-qwen"]),
     *[s for c in range(1, REC_CHUNKS + 1) for s in rec_chunk(c)],
     gpu("pv-pool-glm", "panel-glm", [("panel_variants", 2)], PV),
@@ -245,14 +255,17 @@ STEPS = [
 # accept as soon as it is ready, wherever, since a node looks for its next step only between steps.
 # rtx alternates Qwen and its part of DeepSeek from chunk to chunk, as h200 does; a step of another role (DeepSeek's
 # calibration and part h on rtx, Qwen's and part r on h200) is its own only while no live node of
-# that role can run it.
+# that role can run it. a100 runs Qwen alone, calibration then the chunks in order, so each chunk's
+# Qwen checks are in before its accept can run; with rtx alive too, the two share them by lease.
 ORDER = {H200: [s["name"] for s in STEPS],
          RTX: ["pv-cal-qwen", "pv-cal-deepseek", "accept-cal",
                *[n for c in range(1, REC_CHUNKS + 1)
                  for n in ((f"pv-rec{c}-qwen", f"pv-rec{c}-deepseek-r") if c % 2 else
                            (f"pv-rec{c}-deepseek-r", f"pv-rec{c}-qwen")) + (f"pv-rec{c}-deepseek-h", f"accept-rec{c}")],
-               "pv-pool-qwen", "pv-pool-deepseek", "accept-final"]}
+               "pv-pool-qwen", "pv-pool-deepseek", "accept-final"],
+         A100: ["pv-cal-qwen", *[f"pv-rec{c}-qwen" for c in range(1, REC_CHUNKS + 1)]]}
 assert all(s["name"] in ORDER[r] for s in STEPS for r in s["roles"])
+assert all(r in s["roles"] for r, names in ORDER.items() for s in STEPS if s["name"] in names)  # and no other
 FILES = {"smoke": "smoke.jsonl", "panel_originals": "panel_originals.jsonl", "generation": "generation.jsonl",
          "panel_variants": "panel_variants.jsonl"}
 # Pool deferred (team decision, 11 Oct). With the three-model panel the pool split's rewrite checks
@@ -298,18 +311,20 @@ def run_concurrently(server: runner.Server, batches: list[tuple[str, list[dict]]
 # ---------------------------------------------------------------------------------------------
 
 def node_role() -> str | None:
-    """h200 or rtx from the cards' name (AIMO_GIANTS_ROLE overrides); None only for cards of other
-    models. A failed or empty nvidia-smi, or a mix of roles, raises: guessing could put a giant on
-    the wrong hardware or leave a node idle without a word."""
+    """h200, rtx or a100 from the cards' name (AIMO_GIANTS_ROLE overrides); None only for cards of
+    other models. A failed or empty nvidia-smi, or a mix of roles, raises: guessing could put a giant
+    on the wrong hardware or leave a node idle without a word. In Ray mode the name is that of the
+    head job's own one or two cards."""
     if os.environ.get("AIMO_GIANTS_ROLE"):
-        if os.environ["AIMO_GIANTS_ROLE"] not in (H200, RTX):
-            raise RuntimeError(f"AIMO_GIANTS_ROLE={os.environ['AIMO_GIANTS_ROLE']!r} is neither {H200} nor {RTX}")
+        if os.environ["AIMO_GIANTS_ROLE"] not in (H200, RTX, A100):
+            raise RuntimeError(f"AIMO_GIANTS_ROLE={os.environ['AIMO_GIANTS_ROLE']!r} is none of {H200}, {RTX}, {A100}")
         return os.environ["AIMO_GIANTS_ROLE"]
     out = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"], capture_output=True, text=True)
     names = [line.strip() for line in out.stdout.splitlines() if line.strip()]
     if out.returncode or not names:
         raise RuntimeError(f"nvidia-smi gave no card names (rc={out.returncode}): {out.stderr.strip()[:300]}")
-    roles = {next((r for key, r in GPU_ROLES.items() if key in name), None) for name in names}
+    roles = {next((r for key, r in GPU_ROLES.items() if re.search(rf"\b{re.escape(key)}\b", name)), None)
+             for name in names}
     if len(roles) > 1:
         raise RuntimeError(f"cards of more than one kind on this node: {sorted(set(names))}")
     return roles.pop()
@@ -323,6 +338,33 @@ def node_gpus() -> tuple[list[int], list[int]]:
     bad_file = FLEET / "bad_gpus.json"
     bad = {int(k) for k in json.loads(bad_file.read_text()).get(HOST, {})} if bad_file.exists() else set()
     return [c for c in cards if c not in bad], [c for c in cards if c in bad]
+
+
+def ray_address() -> str | None:
+    """AIMO_RAY_ADDRESS (host:port of a running Ray cluster), or None."""
+    return os.environ.get("AIMO_RAY_ADDRESS") or None
+
+
+def ray_mode(role: str) -> bool:
+    """An a100 node whose Qwen runs over a Ray cluster. notch366's eight A100s are seven Slurm jobs,
+    and each job's device cgroup hides the others' cards, so no one process sees eight; a Ray node in
+    each job pools them. This node's own one or two cards are then Ray workers' like every other
+    job's: nothing here counts them, waits for them or gives them to a fleet worker."""
+    return role == A100 and ray_address() is not None
+
+
+def ray_pp() -> int:
+    """AIMO_RAY_PP: the pipeline's stages over the Ray cluster, one per card."""
+    raw = os.environ.get("AIMO_RAY_PP", "").strip()
+    if not raw.isdigit() or int(raw) < 1:
+        raise RuntimeError(f"Ray mode (AIMO_RAY_ADDRESS={ray_address()!r}) needs AIMO_RAY_PP, the number of "
+                           f"pipeline stages, as a positive integer, not {raw!r}")
+    return int(raw)
+
+
+def local_gpus(role: str) -> tuple[list[int], list[int]]:
+    """node_gpus(), except in Ray mode, where this node's giant has no cards of its own."""
+    return ([], []) if ray_mode(role) else node_gpus()
 
 
 def card_vram() -> dict[int, int]:
@@ -340,9 +382,13 @@ def placements(model_key: str, role: str = H200) -> list[dict]:
     giant's speed scales with how many cards compute for it and how large a batch its KV cache
     holds; and a tensor-parallel group runs at its slowest card, GPU 2 here. So every giant that
     fits is pipelined over the healthy cards; only Kimi-K2 (1.03 TB) needs all 8 in one TP group.
+    An rtx or a100 node has its own (rtx_placements, a100_placements); [] means the giant does not
+    run there.
     """
     if role == RTX:
         return rtx_placements(model_key)
+    if role == A100:
+        return a100_placements(model_key)
     good, bad = node_gpus()
     every = dict(gpus=sorted(good + bad), tp=len(good + bad), pp=1)
     if model_key == "generator" or not bad:
@@ -453,9 +499,35 @@ def rtx_placements(model_key: str) -> list[dict]:
     return []
 
 
+def a100_placements(model_key: str) -> list[dict]:
+    """notch366: 8 x A100 80GB on PCIe without NVLink, so Qwen3.5-397B is pipelined, one stage per
+    card, as on rtx; no other giant fits 640 GB. sm80 has no FP8 arithmetic: vLLM 0.30 serves the
+    checkpoint's FP8 weights through Marlin (8-bit weights, bf16 activations), for the experts and
+    the block-scaled linears alike, and runs the gated-delta-net prefill in Triton, not FlashInfer.
+    Nothing has been measured on these cards: rtx's first settings, then less memory and smaller
+    prefill chunks, and outside Ray mode a tensor-parallel pair per stage last.
+
+    Ray mode: the stages are the Ray cluster's cards, AIMO_RAY_PP of them and none of this node's
+    (gpus=[]: the server's CUDA_VISIBLE_DEVICES is left as it is), and RAY_ADDRESS points vLLM's Ray
+    executor at the cluster."""
+    if model_key != "panel-qwen":
+        return []
+    if ray_address():
+        ray = ["--distributed-executor-backend", "ray"]
+        first = dict(gpus=[], tp=1, pp=ray_pp(), seqs=512, mem=0.90, extra=["--max-num-batched-tokens", "4096", *ray],
+                     env={"RAY_ADDRESS": ray_address()})
+        return [first, dict(first, mem=0.85, extra=["--max-num-batched-tokens", "2048", *ray])]
+    good, _ = node_gpus()
+    first = dict(gpus=good, tp=1, pp=len(good), seqs=512, mem=0.90, extra=["--max-num-batched-tokens", "4096"])
+    small = dict(first, mem=0.85, extra=["--max-num-batched-tokens", "2048"])
+    pairs = len(good) // 2
+    return [first, small] + ([dict(small, gpus=good[:2 * pairs], tp=2, pp=pairs)] if pairs else [])
+
+
 class Spares:
     """Fleet workers (evaluated cells) on the cards no giant of this node will use (grn030's GPU 2;
-    none on rtx) and, once the programme is over, on every card. Never on a card a giant may need:
+    none on rtx or a100, nor in Ray mode, where this node's cards are the Ray workers') and, once the
+    programme is over, on every card it counts (none in Ray mode). Never on a card a giant may need:
     a worker stopped mid-unit has its in-flight requests drawn again, and only the short draws had
     finished (fleet.py, "helping")."""
 
@@ -624,8 +696,8 @@ def cards_used_mib() -> dict[int, float] | None:
 
 def wait_cards_free(gpus: list[int]) -> bool:
     """Until the cards a giant is about to take hold no memory, for at most CARDS_FREE_S: a process
-    left on one (a server still exiting, a stray worker) fails the start, and on rtx a failed start
-    makes the model unrunnable there for good. False if they were still in use."""
+    left on one (a server still exiting, a stray worker) fails the start, and on rtx or a100 a failed
+    start makes the model unrunnable there for good. False if they were still in use."""
     end = time.time() + CARDS_FREE_S
     while True:
         used = cards_used_mib()
@@ -643,8 +715,9 @@ def wait_cards_free(gpus: list[int]) -> bool:
 def start_server(model_key: str, spares: Spares, role: str = H200, mind=lambda: None, skip: int = 0,
                  kv: str = "auto", kv_index: int = 0) -> runner.Server:
     """The giant's server under the first of its placements that starts. If none does: on h200 the
-    programme stops, as it always has; on rtx the model is Unrunnable there and the h200 node gets
-    its steps. A start whose log shows a FATAL line has failed, whether or not the process exits.
+    programme stops, as it always has; on rtx or a100 the model is Unrunnable there and the h200 node
+    gets its steps. A start whose log shows a FATAL line has failed, whether or not the process exits.
+    In Ray mode the cards are the Ray cluster's: none here to free, wait for or leave to spares.
     `mind`, called once a minute of a long start, raises Abandon when the step is no longer this
     node's to run. `skip` placements are passed over: their server died mid-step on this node.
     `kv` "fp8" tries kv_fp8_placement (on placement `kv_index`) first; if it does not start on free
@@ -658,7 +731,8 @@ def start_server(model_key: str, spares: Spares, role: str = H200, mind=lambda: 
         log(f"waiting for the {model_key} download")
         time.sleep(60)
     mt = runner.max_tokens_for(model_key)
-    good, bad = node_gpus()
+    ray = ray_mode(role)
+    good, bad = local_gpus(role)
     cards = sorted(good + bad)
     log_path = FLEET / "logs" / f"{NAME}-{model_key}.server.log"
     base = placements(model_key, role)
@@ -667,8 +741,9 @@ def start_server(model_key: str, spares: Spares, role: str = H200, mind=lambda: 
         options.insert(0, (None, kv_fp8_placement(model_key, role, kv_index)))
     for n, (i, pl) in enumerate(options):
         mind()
-        spares.stop(keep=[c for c in cards if c not in pl["gpus"]])
-        free = wait_cards_free(pl["gpus"])
+        if not ray:
+            spares.stop(keep=[c for c in cards if c not in pl["gpus"]])
+        free = ray or wait_cards_free(pl["gpus"])
         giant_flags(m["hf_id"], pl.get("extra", []), pl.get("env"))
         watch = LogWatch(log_path)
 
@@ -677,13 +752,16 @@ def start_server(model_key: str, spares: Spares, role: str = H200, mind=lambda: 
             hit = watch.fatal()
             if hit:
                 raise runner.ServerDied(f"'{hit}' in {log_path.name}; the server may hang rather than exit")
+        # gpus=None in Ray mode: runner.Server then leaves CUDA_VISIBLE_DEVICES as this process has it,
+        # and Ray gives each pipeline stage its card; "" would hide every card from the engine
         server = runner.Server(m["hf_id"], m["revision"], runner.server_len(m["hf_id"], mt), pl["tp"], log_path,
-                               max_num_seqs=pl.get("seqs", 512), pp=pl["pp"], gpus=",".join(map(str, pl["gpus"])),
-                               mem=pl.get("mem"))
+                               max_num_seqs=pl.get("seqs", 512), pp=pl["pp"],
+                               gpus=None if ray else ",".join(map(str, pl["gpus"])), mem=pl.get("mem"))
         try:
             server.wait_ready(heartbeat=check)
             # a hot card is no use in a pipeline but fine for a one-card fleet worker
-            spares.start([c for c in bad if c not in pl["gpus"]])
+            if not ray:
+                spares.start([c for c in bad if c not in pl["gpus"]])
             server.placement, server.kv, server.log_offset = i, pl.get("kv", "auto"), watch.base
             return server
         except runner.ServerDied as exc:
@@ -695,7 +773,8 @@ def start_server(model_key: str, spares: Spares, role: str = H200, mind=lambda: 
                 else:           # a process left on the cards (12 Oct 18:51): fp8 is not to blame
                     log(f"{model_key}: fp8 start failed on cards still in use; tried again at the next start")
             mind()
-            if n == len(options) - 1 and role != RTX:
+            # only h200 has no other node to leave the model to; rtx and a100 mark it Unrunnable
+            if n == len(options) - 1 and role == H200:
                 raise
         except BaseException:           # a step abandoned, a SIGTERM: no server left behind
             server.stop()
@@ -1096,7 +1175,7 @@ class Node:
     of one model, and while the node waits), its spare fleet workers and its heartbeat."""
 
     def __init__(self, role: str, beat: Beat):
-        good, bad = node_gpus()
+        good, bad = local_gpus(role)    # in Ray mode none: no spare worker, now or after the programme
         self.role, self.beat, self.cards, self.bad = role, beat, sorted(good + bad), bad
         self.spares, self.server, self.server_key = Spares(card_vram()), None, None
         self.watch, self.gen, self.moved, self.step = None, None, None, None
@@ -1330,7 +1409,7 @@ class Node:
                     self.skip[model_key] = max(self.skip.get(model_key, 0),
                                                (getattr(self.server, "placement", 0) or 0) + 1)
                 self.stop_server()
-        if self.role == RTX:    # the h200 node can still run it; crashing would idle this node too
+        if self.role != H200:   # the h200 node can still run it; crashing would idle this node too
             raise Unrunnable(f"{model_key}'s server kept dying on {self.role} ({name})")
         raise SystemExit(f"{name}: server keeps dying")
 
@@ -1355,6 +1434,14 @@ def main() -> None:
     STATE.mkdir(parents=True, exist_ok=True)
     try:
         role = node_role()
+        if ray_mode(role):
+            # a Ray mode set up wrong stops here, before any lease: a server that cannot start would
+            # mark panel-qwen unrunnable on a100 for good, and a person would have to lift it
+            ray_pp()
+            import importlib.util
+            if importlib.util.find_spec("ray") is None:
+                raise RuntimeError("Ray mode, but this Python cannot import ray, so neither can the vLLM "
+                                   "server it starts (PYTHONPATH must name the Ray install)")
     except Exception:
         # what this giants.py logs before it stops must not pass for a giants.py from before leases
         (STATE / f"node-none-{HOST}.alive").touch()
@@ -1366,6 +1453,9 @@ def main() -> None:
     BEAT = beat = Beat(role)
     clean_views()
     log(f"giants: {NAME} as {role}; steps it may run, in order: {', '.join(ORDER[role])}")
+    if ray_mode(role):
+        log(f"giants: Ray mode: the giant is a {ray_pp()}-stage pipeline over the Ray cluster at {ray_address()}; "
+            "no card of this node is counted or given to a fleet worker")
     node, waiting = Node(role, beat), None
     try:
         while True:
