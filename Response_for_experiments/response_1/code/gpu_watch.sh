@@ -8,7 +8,9 @@
 #         holding fleet units only gets a line in data/fleet/observations.md: its units go back to
 #         the fleet by themselves once their leases go stale, and the responses need the line (the
 #         requests in flight there are drawn again)
-# New allocations are logged but do not end the wait.
+#   NEW   (opt-in) a new allocation whose GPU name matches NEW_EVENT_RE, e.g. 'A100.*80|H100|H200' while
+#         the runner waits for big cards to rebuild a multi-job Ray pipeline (notch366, 16 Oct)
+# Other new allocations are logged but do not end the wait.
 # Reads the same cache ./gpu_top.sh draws (TimeWarp/.gpu_state.tsv, kept fresh by the gpu-watchers
 # collector; refreshed here through gpu_top.sh --once when older than 3 min). A card counts as busy
 # when a CUDA context is resident, so a vLLM server loading or between requests is not idle.
@@ -26,6 +28,7 @@ POLL=${POLL:-120}
 IDLE_CHECKS=${IDLE_CHECKS:-5}
 GIANTS_JOB=${GIANTS_JOB:-2063860}   # grn030: idle there is always news
 KEEP_JOBS=${KEEP_JOBS:-"2063860 2153134"}   # grn030, grn074: losing them is always news
+NEW_EVENT_RE=${NEW_EVENT_RE:-}   # empty: no new allocation ends the wait
 
 snapshot() {   # jobid node ngpu busy gpuname timeleft, one line per allocation
   local age=$(( $(date +%s) - $(stat -c %Y "$CACHE" 2>/dev/null || echo 0) ))
@@ -66,7 +69,10 @@ while :; do
     now[$j]=1; where[$j]="$node, ${n}x $name"
     # a new allocation is only logged: the catch-all dispatcher takes it, and if nothing does,
     # it shows up as IDLE a few minutes later
-    [[ -n ${known[$j]:-} ]] || echo "$(date '+%m-%d %H:%M') NEW job $j $node ${n}x $name, $left left"
+    if [[ -z ${known[$j]:-} ]]; then
+      echo "$(date '+%m-%d %H:%M') NEW job $j $node ${n}x $name, $left left"
+      [[ -n $NEW_EVENT_RE && $name =~ $NEW_EVENT_RE ]] && events+="NEW   job $j $node: ${n}x $name, $left left"$'\n'
+    fi
     # the giants' node keeps one card (the throttled GPU 2) for a fleet worker that is often idle
     # for lack of work; only more idle cards than that mean a giant is down
     slack=0; [[ $j == "$GIANTS_JOB" ]] && slack=1
