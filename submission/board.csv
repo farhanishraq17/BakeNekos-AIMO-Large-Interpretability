@@ -11,8 +11,14 @@ submission_id,file,uploaded_utc,status,score
 987182,k1-m11a-gptoss-low-spurious-main.zip,2026-10-14T10:12Z,Failed,
 987183,k2-olmo-count-half-main.zip,2026-10-14T10:12Z,Running,
 987184,k3-dsr1-count-minus-one-main.zip,2026-10-14T10:12Z,Running,0.67
-987186,k4-qwen-unfamiliar-main.zip,2026-10-14T10:12Z,Running,0.62
+987186,k4-qwen-unfamiliar-main.zip,2026-10-14T10:12Z,Failed,0.62
 987187,k5-skywork-unfamiliar-main.zip,2026-10-14T10:13Z,Finished,0.62
 987189,k6-olmo-unfamiliar-main.zip,2026-10-14T10:13Z,Finished,0.71
 987190,k7-dsr1-unfamiliar-main.zip,2026-10-14T10:13Z,Finished,0.71
 987730,k1-m11a-gptoss-low-spurious-main.zip,2026-10-14T15:04Z,Finished,0.71
+989270,k8-gptoss-low-size3-main.zip,2026-10-15T07:25Z,Finished,0.67
+989271,k9-gptoss-medium-size3-main.zip,2026-10-15T07:25Z,Finished,0.67
+989273,k10-gptoss-high-size3-main.zip,2026-10-15T07:26Z,Finished,0.67
+989276,k11-nll-q90-main.zip,2026-10-15T07:28Z,Submitting,
+989292,k12-nll-max-main.zip,2026-10-15T07:36Z,Finished,0.62
+989297,k13-nll-std-main.zip,2026-10-15T07:37Z,Finished,0.62

@@ -401,3 +401,23 @@ can do (`RESULTS.md`, "Response 3"):
 
 So the board stays the main guide until the freeze, and the generalisation rule's label check
 (`PLAN.md` §6) will run on the calibration labels plus whatever recent chunks are accepted.
+
+**LF-27. Every gpt-oss cell holds 3+ problems, so its constant is where most of K1's errors sit;
+the mean NLL stays the small models' statistic.** Uploads of 15 Oct 07:25–07:37 UTC
+(`submission/board.csv`), read as gains over K1 = 15:
+
+- **K8, K9, K10 (one gpt-oss effort's constant flipped only for a batch of ≥ 3): −1 each.** So
+  each gpt-oss batch holds at least 3 problems. Each gpt-oss cell's spurious-minus-robust is ±1
+  (LF-24), so if its batch is all scored, a cell of 3 holds a 2–1 split and its constant gets one
+  case wrong; a cell of 5, two. **At least 3 of K1's 6 errors are then in gpt-oss's cells**, and at
+  most 3 in the small models'. If a batch also holds unscored problems, the bound loosens.
+- **K12 (token-NLL maximum) and K13 (spread): −2 each.** The mean (e27k's) ranks better; K11 (90th
+  percentile) had not scored yet.
+
+So the next gain is a ranking for gpt-oss. `submission/make_k.py` K14 reads whether the
+evaluation image could keep gpt-oss in MXFP4 (the `kernels` package; the MXFP4 kernels in the
+cache), which decides whether gpt-oss's own familiarity is usable (LF-21). K15–K17 rank gpt-oss's
+cells by Qwen's, Skywork's or both models' familiarity (LF-12: the label is the problem's), and
+K18 ranks Olmo's and DeepSeek's by Qwen's. K15–K18 load a model other than the batch's
+`model_id` from the worker cache; whether the final submission may do so is the organizers'
+question 2 (`PLAN.md` §7).

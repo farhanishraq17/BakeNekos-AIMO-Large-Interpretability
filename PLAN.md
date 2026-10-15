@@ -34,7 +34,7 @@ the small track's board has our `e27k` at 0.86 (12/14), now #2 among several 0.8
 | 19 Oct 2026, 13:23 MDT | The friend's H200 allocation ends (it runs the panel's rewrite checks) |
 | 22 Oct 2026 | Calibration labels due back (Instruction 4, partial) → G-M3 decided |
 | 25 Oct 2026 | All responses due back |
-| **27 Oct 2026** | **Freeze**: final method chosen; Instruction 7 tests the ZIP in the evaluation container |
+| **27 Oct 2026** | **Freeze**: final method chosen (the Codabench uploads are its container test; Instruction 7 dropped) |
 | 1 Nov 2026, 12:55 UTC | Codabench submissions close |
 | 15 Nov 2026 | Technical report and open-source code due (no Main-Track paper content until the team lifts the rule in `CLAUDE.md`) |
 
@@ -56,8 +56,9 @@ Ten lines of state, for whoever picks this up.
 3. **We are on the board at 0.71 = 15/21; #1 is 0.90 = 19/21.** The probes (LF-24) show the board
    is 10 robust / 11 spurious and that gpt-oss `low` should answer spurious; the K-series (LF-25)
    confirms familiar = robust for Qwen and Skywork (reversing either costs 2 cases) and finds no
-   count or direction change that beats K1. The next gains must come from a better *ranking*,
-   chosen by the generalisation rule in §6, not from more tuning to the 21 cases.
+   count or direction change that beats K1. K8–K10 (LF-27) put at least 3 of K1's 6 errors in
+   gpt-oss's cells, which answer constants: **the next gain is a ranking for gpt-oss** (K14–K19,
+   §6), chosen by the generalisation rule in §6, not more tuning to the 21 cases.
 4. **Robustness is a property of the problem, not the model** (LF-12: 11 of 11 shared problems
    agree; a per-problem oracle scores 0.986 against 0.732 for always-robust).
 5. **Effort barely matters** (LF-13: 2 flips in 22 comparisons, both at `low`).
@@ -110,7 +111,7 @@ results").
 | 1 | 1 | `response_1` lands | G-M0; `max_tokens.json` for every later run | **Closed 13 Oct**: G-M0 passed (LF-19) |
 | 2 | 2, 3, 5, 6, in parallel | all four responses are final and the team has read `human_check.md` | G-M1, G-M10; keys for the 20 unkeyed problems | 2, 5, 6 in; 3 partial (14 Oct: Steps A, B; Step C running) |
 | 3 | 4 | twice: the partial response (calibration) decides G-M3, the final one completes the labels | G-M3, then M4–M7 | Running (typos started early) |
-| 4 | 7, written at the freeze | `response_7` lands | G-L3; what gets uploaded | Not written |
+| 4 | ~~7~~ dropped 15 Oct: every Codabench upload runs in the real container | — | — | — |
 
 ### The problem set (`scripts/pipeline.py inputs`, LF-17)
 
@@ -213,7 +214,7 @@ The test-time shapes, cheapest first, as Instruction 6 measured them (LF-21):
 | **M6** | gpt-oss-120b internals: layer probes, MoE router statistics | team, on 5 | G-M6 | features in; report-only while gpt-oss cannot load at test time (LF-21) |
 | **M7** | Do internals move under `typos` rewrites, and does that predict? | team, on 5 | G-M7 | features in; analysis after 4 |
 | **M10** | Test-time budget on one evaluation card | 6 | G-M10 | **done**: small models pass; gpt-oss undecided (LF-21) |
-| **M11** | The submission ladder: M11a constants → M11b predictor | team + Instruction 7 | G-L3 | M11a built, not uploaded |
+| **M11** | The submission ladder: M11a constants → K-series → M11b predictor | team, on the board | G-L3 | M11a 0.67, K1 0.71 (LF-24–LF-27) |
 | **M12** | The report (Small track only until the team lifts the rule) | — | 15 Nov | — |
 
 **Deferred:** M8 (sparse autoencoder features) and M9 (cross-scale transfer). Neither can change
@@ -289,8 +290,8 @@ the organizers say the evaluation image keeps MXFP4.
 small track's `e27k` for the four small models and `True` for gpt-oss-120b without loading it.
 No `small.txt`. **M11b, after G-M3 and G-M4:** the problem-level predictor with M11a as the
 fallback path inside the same `solution.py`. **G-L3:** coverage 1.0, 0 invalid predictions, native
-`bool`s, loads in `Dockerfile.competition`, no `small.txt`. Instruction 7 (written at the freeze)
-runs the candidate ZIP in the evaluation container before upload.
+`bool`s, loads in `Dockerfile.competition`, no `small.txt`. Every Codabench upload runs in the
+real evaluation container, so the board is the container test (Instruction 7 dropped, 15 Oct).
 
 ---
 
@@ -318,8 +319,8 @@ Fixed before the runs they judge. A gate that fails is a result, not a setback.
 | 13–19 Oct | Instruction 3's rewrite checks (calibration, then recent in 6 chunks); Instruction 4's typos | Read `human_check.md` (G-M1); predictor scripts on Response 5's features |
 | 17–22 Oct | Instruction 4, calibration first | **G-M3 decided** on the partial response (`scripts/m3_gate.py`) |
 | 22–25 Oct | Instruction 4, recent (the pool is dropped) | M4–M7 on the labels that exist; build M11b |
-| **25–27 Oct** | Instruction 7: candidate ZIPs in the evaluation container | **Freeze 27 Oct** |
-| 28–31 Oct | Re-runs only if Instruction 7 fails | Final uploads by 31 Oct; record the Main-Track task id |
+| **25–27 Oct** | Instruction 4's last recent chunks | **Freeze 27 Oct** |
+| 28–31 Oct | — | Final uploads by 31 Oct (the last upload is the final pick) |
 | 1–15 Nov | — | Report (Small track; Main Track only if the team lifts the rule) |
 
 If time runs short, the order of sacrifice is: recent chunks not yet accepted, then M6/M7 report
@@ -359,10 +360,15 @@ ranking that passes both checks replaces. What waits for labels: Olmo's and Deep
 | **13 Oct (done)** | M11a; P0 all robust; P1–P7, one cell spurious each | R = 10 robust; d per cell; M11a 14/21 (LF-24) | `make_probes.py`, `board_probes.py` | gpt-oss low spurious, medium and high robust |
 | **14 Oct (done)** | K1–K7, all at once | K1 **failed** (the run died; re-upload alone); K2 running; K3 −1, K4 −2, K5 −2, K6 0, K7 0 against K1's predicted 15 (LF-25) | `make_k.py`; `board_probes.py` reads K gains | K1's settings stand: no count or direction change helps |
 | **14–15 Oct (done)** | K1 again, alone | **15/21, as predicted**: additivity holds (LF-26) | Response 3 (partial) read: G-M3 can use at most 11 problems | — |
-| 15 Oct | K8–K10: each gpt-oss effort's constant flipped only for a batch of ≥ 3 (14 = the cell holds 3+ problems, 15 = one); K11–K13: the small models ranked by the token NLL's 90th percentile, maximum, spread. One at a time | where K1's 6 errors sit; whether a sharper familiarity statistic ranks better | write the label-side test of the rule below; ask the organizers the §7 questions if not yet asked | gpt-oss ranking worth building (K9 below)? a new statistic needs ≥ 2 cases on the board, or the labels, to ship |
-| 16 Oct | organizer answers due: if cross-model scores are allowed (and K8–K10 show gpt-oss cells of 3+), K-pool: a problem-level familiarity score (the small models' NLL percentiles, cached across batches; LF-12) ranks every cell, gpt-oss included, at the median | gain over K1 | build K9 | does a shared ranking beat gpt-oss's constants? |
-| 17–18 Oct | ≤ 5 a day, chosen by our calibration labels once they land (G-M3) | board and labels must agree | `m3_gate.py`; first M4 fit | shortlist for M11b |
-| 19–20 Oct | confirmations only | — | Instruction 7 (the final ZIP in the container) | M11b candidate |
+| **15 Oct (done)** | K8–K13, one at a time | K8–K10 −1 each: every gpt-oss cell holds 3+ problems, so its constant costs ≥ 1 case, ≥ 3 of K1's 6 errors; K12, K13 −2: the mean NLL stays; K11 pending (LF-27) | — | build a gpt-oss ranking |
+| 15 Oct (4 left) | **K14** environment probe: 15 = neither, 14 = `kernels` installed only, 13 = MXFP4 kernels cached only, 12 = both; **K15 / K16 / K17**: gpt-oss's cells ranked by Qwen's / Skywork's / both models' familiarity, the board's count per effort | can the image keep gpt-oss in MXFP4? does a small model's familiarity rank gpt-oss's problems? | ask the organizers the §7 questions if not yet asked | which gpt-oss route |
+| 16 Oct | **K18** (Olmo, DeepSeek ranked by Qwen); if K14 reads 13 or 12: **K19**, gpt-oss ranked by its own NLL (loaded once in MXFP4, cached across efforts, constants if the load fails); a per-effort split of the best gpt-oss ranking only if its total gain is ambiguous | gains over K1 | build K19 if the image allows | the gpt-oss ranking to keep |
+| 17–18 Oct | calibration labels land: G-M3 (`m3_gate.py`), the label-side test of the rule; ≤ 5 uploads a day, combinations of kept settings | board and labels must agree | first M4 fit | shortlist for M11b |
+| 19–24 Oct | recent chunks land as they are accepted: the familiarity direction re-tested on unseen problems | — | M11b built | M11b candidate |
+
+**Instruction 7 is dropped (15 Oct).** It was to run the final ZIP in the evaluation container
+before upload; every Codabench upload already runs in the real container, with real model ids, so
+the board is that test.
 
 ---
 

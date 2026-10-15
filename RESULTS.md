@@ -378,11 +378,17 @@ Uploads:
 | 987182 | k1-m11a-gptoss-low-spurious-main.zip | 2026-10-14T10:12Z | Failed | nan | <NA> |
 | 987183 | k2-olmo-count-half-main.zip | 2026-10-14T10:12Z | Running | nan | <NA> |
 | 987184 | k3-dsr1-count-minus-one-main.zip | 2026-10-14T10:12Z | Running | 0.670 | 14 |
-| 987186 | k4-qwen-unfamiliar-main.zip | 2026-10-14T10:12Z | Running | 0.620 | 13 |
+| 987186 | k4-qwen-unfamiliar-main.zip | 2026-10-14T10:12Z | Failed | 0.620 | 13 |
 | 987187 | k5-skywork-unfamiliar-main.zip | 2026-10-14T10:13Z | Finished | 0.620 | 13 |
 | 987189 | k6-olmo-unfamiliar-main.zip | 2026-10-14T10:13Z | Finished | 0.710 | 15 |
 | 987190 | k7-dsr1-unfamiliar-main.zip | 2026-10-14T10:13Z | Finished | 0.710 | 15 |
 | 987730 | k1-m11a-gptoss-low-spurious-main.zip | 2026-10-14T15:04Z | Finished | 0.710 | 15 |
+| 989270 | k8-gptoss-low-size3-main.zip | 2026-10-15T07:25Z | Finished | 0.670 | 14 |
+| 989271 | k9-gptoss-medium-size3-main.zip | 2026-10-15T07:25Z | Finished | 0.670 | 14 |
+| 989273 | k10-gptoss-high-size3-main.zip | 2026-10-15T07:26Z | Finished | 0.670 | 14 |
+| 989276 | k11-nll-q90-main.zip | 2026-10-15T07:28Z | Submitting | nan | <NA> |
+| 989292 | k12-nll-max-main.zip | 2026-10-15T07:36Z | Finished | 0.620 | 13 |
+| 989297 | k13-nll-std-main.zip | 2026-10-15T07:37Z | Finished | 0.620 | 13 |
 
 Per cell:
 
@@ -413,9 +419,14 @@ K-series (`submission/make_k.py`): each changes one setting on top of K1, read a
 | file | status | right | gain_over_k1 |
 | --- | --- | --- | --- |
 | k3-dsr1-count-minus-one-main.zip | Running | 14 | -1 |
-| k4-qwen-unfamiliar-main.zip | Running | 13 | -2 |
+| k4-qwen-unfamiliar-main.zip | Failed | 13 | -2 |
 | k5-skywork-unfamiliar-main.zip | Finished | 13 | -2 |
 | k6-olmo-unfamiliar-main.zip | Finished | 15 | 0 |
 | k7-dsr1-unfamiliar-main.zip | Finished | 15 | 0 |
+| k8-gptoss-low-size3-main.zip | Finished | 14 | -1 |
+| k9-gptoss-medium-size3-main.zip | Finished | 14 | -1 |
+| k10-gptoss-high-size3-main.zip | Finished | 14 | -1 |
+| k12-nll-max-main.zip | Finished | 13 | -2 |
+| k13-nll-std-main.zip | Finished | 13 | -2 |
 
 Best upload so far: `k1-m11a-gptoss-low-spurious-main.zip`, 15/21 = 0.714.
