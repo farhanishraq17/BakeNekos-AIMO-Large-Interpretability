@@ -14,6 +14,18 @@ LOGS=$ROOT/data/fleet/logs; mkdir -p "$LOGS"
 IFS=',' read -r -a TOKENS <<< "${CUDA_VISIBLE_DEVICES:-$(nvidia-smi --query-gpu=index --format=csv,noheader | paste -sd,)}"
 echo "[node] $HOST job $JOB: ${#TOKENS[@]} GPU(s) ${TOKENS[*]}"
 
+# Cards of 20-31 GB run the fleet on card pairs instead (group_node.sh): the fleet's last open model,
+# DeepSeek-R1-0528-Qwen3-8B at 98k tokens, cannot start on one such card, and 23 of them idled under
+# node.sh on 15 Oct. One card alone, larger cards and the giants' node keep the path below.
+if [[ ${1:-} != giants ]] && (( ${#TOKENS[@]} >= 2 )); then
+  minv=$(for t in "${TOKENS[@]}"; do nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits -i "$t" 2>/dev/null; done |
+         awk '$1 ~ /^[0-9]+$/ {if (!n++ || $1 < m) m = $1} END {printf "%d", n ? m / 1024 : 0}')
+  if (( minv >= 19 && minv < 32 )); then        # 20 GB cards report 19.99 GiB
+    echo "[node] $HOST job $JOB: ${minv} GiB cards -> group_node.sh (card pairs)"
+    exec bash "$CODE/group_node.sh"
+  fi
+fi
+
 # Claims, in both conventions this user's other sessions read, removed on exit.
 CLAIMS=()
 claim() {

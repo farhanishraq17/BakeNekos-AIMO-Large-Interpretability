@@ -82,11 +82,14 @@ while :; do
     # a lost allocation matters if it held fleet units (their leases are orphaned until stale) or is
     # one of the long-lived nodes; an idle one recycled by the GPU watcher is only logged
     held=$(grep -l -- "-$j-" "$ROOT"/data/fleet/leases/*/owner 2>/dev/null | xargs -r -n1 dirname | xargs -r -n1 basename | paste -sd' ')
+    # a helper's in-flight requests are drawn again too once its slot goes stale (the 24 GB pair
+    # workers mostly help, 15 Oct), so a job that only helped needs the line as much
+    helped=$(grep -l -- "-$j-" "$ROOT"/data/fleet/help/*/h*/owner 2>/dev/null | xargs -r -n1 dirname | xargs -r -n1 dirname | xargs -r -n1 basename | sort -u | paste -sd' ')
     if [[ " $KEEP_JOBS " == *" $j "* ]]; then
-      events+="OUT   job $j is gone${held:+; it held: $held}"$'\n'
-    elif [[ -n $held ]]; then
-      echo "- $(date '+%Y-%m-%d %H:%M') ${where[$j]:-?} (job $j) gone while holding $held; in-flight requests re-drawn after the leases go stale (logged by gpu_watch.sh). Record in the response of that phase." >> "$ROOT/data/fleet/observations.md"
-      echo "$(date '+%m-%d %H:%M') OUT job $j (${where[$j]:-?}) is gone; it held: $held (logged to observations.md)"
+      events+="OUT   job $j is gone${held:+; it held: $held}${helped:+; it helped: $helped}"$'\n'
+    elif [[ -n $held || -n $helped ]]; then
+      echo "- $(date '+%Y-%m-%d %H:%M') ${where[$j]:-?} (job $j) gone while holding ${held:-no unit}${helped:+ and helping $helped}; in-flight requests re-drawn after the leases and helper slots go stale (logged by gpu_watch.sh). Record in the response of that phase." >> "$ROOT/data/fleet/observations.md"
+      echo "$(date '+%m-%d %H:%M') OUT job $j (${where[$j]:-?}) is gone; it held: ${held:-no unit}${helped:+; helped: $helped} (logged to observations.md)"
     else
       echo "$(date '+%m-%d %H:%M') OUT job $j is gone (held no unit)"
     fi
