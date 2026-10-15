@@ -1,8 +1,9 @@
 """Response 3 (partial): the numbers it quotes about Steps A-C, read from what the run left.
 
 CPU only, the repository's .venv, any working directory. It changes nothing in the repository: the
-one section that re-runs a pipeline.py command (`stepb`) writes into a temporary directory and
-compares. Sources, all on the runner's machine:
+one section that re-runs a pipeline.py command (`stepb`) writes into a temporary directory, compares
+and removes it, and no bytecode is written (sys.dont_write_bytecode). Sources, all on the runner's
+machine:
 
   data/fleet/parts/<phase>/<model_key>/*.jsonl   every record line a worker wrote, errors included
                                                  (records are written with `text` last, so every
@@ -34,6 +35,8 @@ import tempfile
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+sys.dont_write_bytecode = True  # `stepb` and `answers` import pipeline: no scripts/__pycache__ either
 
 ROOT = Path(__file__).resolve().parents[3]
 DATA = ROOT / "data"
