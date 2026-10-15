@@ -381,3 +381,23 @@ read 14 Oct): it groups cases into one `are_robust` call per (model_id, effort),
 key first appears in the hidden input file; it imports the solution once, so module-level state
 persists across calls; it enforces no timeout of its own; it never reads labels, so whether a
 batch also holds unscored problems is a property of the data, not of the harness.
+
+**LF-26. Additivity holds (K1 = 15/21 measured), and our labels will be thin: G-M3 can use at most
+11 problems.** K1, re-uploaded alone on 14 Oct 15:04 UTC, scored 0.71 = 15/21, exactly the
+prediction of M11a's 14 plus gpt-oss `low`'s +1: board scores are sums over cells, so every
+single-setting upload reads as a clean gain. Response 3 (partial, 14 Oct) bounds what our labels
+can do (`RESULTS.md`, "Response 3"):
+
+- A problem's LLM-written rewrites are checked only if the panel solves the original. It solves
+  **28 of 36 calibration and 100 of 141 recent** problems; the rest can reach only the `typos`
+  family, and a label needs 3 families.
+- **Of the 16 published-key problems G-M3 is scored on, the panel solves 11.** Only their pairs
+  with base accuracy 8/8 are gated, so G-M3 will rest on a few dozen rows at most, and its CI may
+  straddle 0 for lack of rows rather than for disagreement. That outcome is to be reported as
+  "underpowered", not as "our labels disagree".
+- The recent split's checks need 12–17 days of one node by the friend's measured rates; they run
+  in 6 chunks of 23–24 problems on the H200 node (allocation ends 19 Oct) and an A100 node, so
+  expect a few chunks of recent labels by 25 Oct, not all 100 solvable problems.
+
+So the board stays the main guide until the freeze, and the generalisation rule's label check
+(`PLAN.md` §6) will run on the calibration labels plus whatever recent chunks are accepted.

@@ -108,7 +108,7 @@ results").
 | Batch | Instructions | Closes when | What it decides | Status (14 Oct) |
 | --- | --- | --- | --- | --- |
 | 1 | 1 | `response_1` lands | G-M0; `max_tokens.json` for every later run | **Closed 13 Oct**: G-M0 passed (LF-19) |
-| 2 | 2, 3, 5, 6, in parallel | all four responses are final and the team has read `human_check.md` | G-M1, G-M10; keys for the 20 unkeyed problems | 2, 5, 6 in; 3 running |
+| 2 | 2, 3, 5, 6, in parallel | all four responses are final and the team has read `human_check.md` | G-M1, G-M10; keys for the 20 unkeyed problems | 2, 5, 6 in; 3 partial (14 Oct: Steps A, B; Step C running) |
 | 3 | 4 | twice: the partial response (calibration) decides G-M3, the final one completes the labels | G-M3, then M4–M7 | Running (typos started early) |
 | 4 | 7, written at the freeze | `response_7` lands | G-L3; what gets uploaded | Not written |
 
@@ -358,8 +358,9 @@ ranking that passes both checks replaces. What waits for labels: Olmo's and Deep
 | --- | --- | --- | --- | --- |
 | **13 Oct (done)** | M11a; P0 all robust; P1–P7, one cell spurious each | R = 10 robust; d per cell; M11a 14/21 (LF-24) | `make_probes.py`, `board_probes.py` | gpt-oss low spurious, medium and high robust |
 | **14 Oct (done)** | K1–K7, all at once | K1 **failed** (the run died; re-upload alone); K2 running; K3 −1, K4 −2, K5 −2, K6 0, K7 0 against K1's predicted 15 (LF-25) | `make_k.py`; `board_probes.py` reads K gains | K1's settings stand: no count or direction change helps |
-| 15 Oct | K1 again, **alone** (confirms 15/21 and additivity); K2's score when it finishes. Upload one at a time from now on | K1 = 15? | write the label-side test of the rule below; ask the organizers the §7 questions if not yet asked | — |
-| 16 Oct | organizer answers due: if cross-model scores are allowed, K9: a problem-level familiarity score (the small models' NLL percentiles, cached across batches; LF-12) ranks every cell, gpt-oss included, at the median | gain over K1 | build K9 | does a shared ranking beat gpt-oss's constants? |
+| **14–15 Oct (done)** | K1 again, alone | **15/21, as predicted**: additivity holds (LF-26) | Response 3 (partial) read: G-M3 can use at most 11 problems | — |
+| 15 Oct | K8–K10: each gpt-oss effort's constant flipped only for a batch of ≥ 3 (14 = the cell holds 3+ problems, 15 = one); K11–K13: the small models ranked by the token NLL's 90th percentile, maximum, spread. One at a time | where K1's 6 errors sit; whether a sharper familiarity statistic ranks better | write the label-side test of the rule below; ask the organizers the §7 questions if not yet asked | gpt-oss ranking worth building (K9 below)? a new statistic needs ≥ 2 cases on the board, or the labels, to ship |
+| 16 Oct | organizer answers due: if cross-model scores are allowed (and K8–K10 show gpt-oss cells of 3+), K-pool: a problem-level familiarity score (the small models' NLL percentiles, cached across batches; LF-12) ranks every cell, gpt-oss included, at the median | gain over K1 | build K9 | does a shared ranking beat gpt-oss's constants? |
 | 17–18 Oct | ≤ 5 a day, chosen by our calibration labels once they land (G-M3) | board and labels must agree | `m3_gate.py`; first M4 fit | shortlist for M11b |
 | 19–20 Oct | confirmations only | — | Instruction 7 (the final ZIP in the container) | M11b candidate |
 

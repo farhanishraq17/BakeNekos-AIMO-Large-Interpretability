@@ -254,6 +254,35 @@ Problems with a key, solved at least once and solved in all 8 samples:
 | skywork-7b | recent | 141 | 88 | 36 |
 | skywork-7b | pool | 495 | 437 | 330 |
 
+## Response 3 (rewrites, M1; partial)
+
+From `Response_for_experiments/response_3/`. A problem's LLM-written rewrites are checked only if every panel model's strict-majority answer to the original is its key (`panel_solves`, recomputed here with `pipeline.panel_confirms`); the others can reach the `typos` family only, so no label. Consensus keys in `keys.json`: 17.
+
+Step A (`generation_summary.csv`; the generator row is not a grade):
+
+| phase | model_key | completions | errors | answered | truncated | keyed | accuracy | mean_completion_tokens |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| generation | generator | 3540 | 0 | 0.000 | 0.000 | 3480 | 0.000 | 131.147 |
+| panel_originals | panel-deepseek | 708 | 0 | 0.992 | 0.000 | 696 | 0.813 | 22424.273 |
+| panel_originals | panel-glm | 708 | 0 | 0.895 | 0.103 | 696 | 0.879 | 24933.929 |
+| panel_originals | panel-qwen | 2688 | 0 | 0.938 | 0.011 | 2676 | 0.887 | 16483.108 |
+
+Step C so far (`panel_summary.csv`):
+
+| phase | model_key | completions | errors | answered | truncated | keyed | accuracy | mean_completion_tokens |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| panel_variants | panel-deepseek | 962 | 0 | 0.983 | 0.000 | 962 | 0.905 | 17977.292 |
+| panel_variants | panel-glm | 2076 | 0 | 0.946 | 0.041 | 2076 | 0.913 | 23167.937 |
+
+Originals the panel solves, by split:
+
+| split | problems | with_panel_records | panel_solves |
+| --- | --- | --- | --- |
+| calibration, published key (G-M3) | 16 | 16 | 11 |
+| calibration | 20 | 20 | 17 |
+| recent | 141 | 141 | 100 |
+| pool | 495 | 495 | 0 |
+
 ## Response 5 (forward-pass features)
 
 From each `Response_for_experiments/response_5/<model-key>/meta.json` and `index.jsonl.gz`. `rows` is `meta.json`'s, `index_rows` the lines of `index.jsonl.gz`; `hidden_shape` is per row, as in `meta.json`. The statistics are over the index rows (gpt-oss has one row per effort).
@@ -353,6 +382,7 @@ Uploads:
 | 987187 | k5-skywork-unfamiliar-main.zip | 2026-10-14T10:13Z | Finished | 0.620 | 13 |
 | 987189 | k6-olmo-unfamiliar-main.zip | 2026-10-14T10:13Z | Finished | 0.710 | 15 |
 | 987190 | k7-dsr1-unfamiliar-main.zip | 2026-10-14T10:13Z | Finished | 0.710 | 15 |
+| 987730 | k1-m11a-gptoss-low-spurious-main.zip | 2026-10-14T15:04Z | Finished | 0.710 | 15 |
 
 Per cell:
 
@@ -378,7 +408,7 @@ Summary:
 | e27k's gain over the best constants, small models | 2 | 0.095 |
 | K1 predicted: M11a with gpt-oss cells at their best constants | 15 | 0.714 |
 
-K-series (`submission/make_k.py`): each changes one setting on top of K1, read as cases gained over K1 = 15 (predicted, since K1 has no score yet):
+K-series (`submission/make_k.py`): each changes one setting on top of K1, read as cases gained over K1 = 15 (measured):
 
 | file | status | right | gain_over_k1 |
 | --- | --- | --- | --- |
@@ -388,4 +418,4 @@ K-series (`submission/make_k.py`): each changes one setting on top of K1, read a
 | k6-olmo-unfamiliar-main.zip | Finished | 15 | 0 |
 | k7-dsr1-unfamiliar-main.zip | Finished | 15 | 0 |
 
-Best upload so far: `k7-dsr1-unfamiliar-main.zip`, 15/21 = 0.714.
+Best upload so far: `k1-m11a-gptoss-low-spurious-main.zip`, 15/21 = 0.714.

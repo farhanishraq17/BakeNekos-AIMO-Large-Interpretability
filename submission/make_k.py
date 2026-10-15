@@ -43,7 +43,42 @@ CANDIDATES = {
     "k5-skywork-unfamiliar": dict(tilt=M11A_TILT, unfamiliar={SKY}),
     "k6-olmo-unfamiliar": dict(tilt=M11A_TILT, unfamiliar={OLMO}),
     "k7-dsr1-unfamiliar": dict(tilt=M11A_TILT, unfamiliar={DSR1}),
+    # 15 Oct, on K1 = 15/21 (measured). Cell size of each gpt-oss effort: its constant is flipped
+    # only if the batch holds >= 3 problems, so 14 means "3 or more", 15 means "1". The batch may
+    # also hold unscored problems, so this bounds the batch, not the scored cases.
+    "k8-gptoss-low-size3": dict(tilt=M11A_TILT, unfamiliar=set(), flip_at={(M.GPT_OSS, "low"): 3}),
+    "k9-gptoss-medium-size3": dict(tilt=M11A_TILT, unfamiliar=set(), flip_at={(M.GPT_OSS, "medium"): 3}),
+    "k10-gptoss-high-size3": dict(tilt=M11A_TILT, unfamiliar=set(), flip_at={(M.GPT_OSS, "high"): 3}),
+    # Which statistic of the bare problem's token NLLs ranks the small models (K1 uses the mean).
+    "k11-nll-q90": dict(tilt=M11A_TILT, unfamiliar=set(), stat="q90"),
+    "k12-nll-max": dict(tilt=M11A_TILT, unfamiliar=set(), stat="max"),
+    "k13-nll-std": dict(tilt=M11A_TILT, unfamiliar=set(), stat="std"),
 }
+
+# Optional edits, made only for a candidate that sets the key, so K1-K7 stay byte-identical to the
+# ZIPs that were uploaded.
+FLIP_EDIT = (
+    "        return [CELLS[(model_id, effort)]] * len(problems)\n",
+    "        answer = CELLS[(model_id, effort)]\n"
+    "        # size probe: the cell's constant flips only when its batch holds at least FLIP_AT problems\n"
+    "        if len(problems) >= FLIP_AT.get((model_id, effort), len(problems) + 1):\n"
+    "            answer = not answer\n"
+    "        return [answer] * len(problems)\n")
+STAT_EDIT = (
+    "                scores.append(float(model(input_ids=ids, labels=ids, use_cache=False).loss))\n",
+    "                # per-token NLL, as the model's own mean loss computes it, then this ZIP's statistic\n"
+    "                logits = model(input_ids=ids, use_cache=False).logits[0, :-1].float()\n"
+    "                scores.append(token_stat(torch.nn.functional.cross_entropy(logits, ids[0, 1:], reduction=\"none\")))\n")
+STAT_FUNCTION = '''
+
+def token_stat(nll) -> float:
+    """STAT of a problem's token NLLs; a problem of 0 or 1 scored tokens falls back to its mean."""
+    if nll.numel() < 2:
+        return float(nll.mean()) if nll.numel() else 0.0
+    if STAT == "q90":
+        return float(nll.quantile(0.9))
+    return float(nll.max() if STAT == "max" else nll.std())
+'''
 
 
 def source(spec: dict) -> str:
@@ -60,6 +95,11 @@ def source(spec: dict) -> str:
          "        return [CELLS[(model_id, effort)]] * len(problems)\n"
          "    if not uses_split(model_id):"),
     )
+    if "flip_at" in spec:
+        edits += (FLIP_EDIT, ("MAX_TOKENS = 2048", f"FLIP_AT = {spec['flip_at']!r}\nMAX_TOKENS = 2048"))
+    if "stat" in spec:
+        edits += (STAT_EDIT, ("MAX_TOKENS = 2048", f'STAT = "{spec["stat"]}"\nMAX_TOKENS = 2048'),
+                  ("\n\ndef problem_nll(", STAT_FUNCTION + "\n\ndef problem_nll("))
     for old, new in edits:
         if text.count(old) != 1:
             raise SystemExit(f"expected exactly one {old!r} in {M.POLICY.name}; the policy moved")
@@ -74,15 +114,58 @@ def check(path, spec: dict) -> None:
         namespace: dict = {}
         exec(bundle.read("solution.py"), namespace)
     are_robust, split_half = namespace["are_robust"], namespace["split_half"]
+    flip_at = spec.get("flip_at", {})
     for effort, want in (("low", False), ("medium", True), ("high", True), ("Low", False), ("default", True)):
-        out = are_robust(M.GPT_OSS, reasoning_effort=effort, problems=["a", "b"])  # the harness's call
-        assert out == [want, want] and all(type(v) is bool for v in out), (path.name, effort, out)
+        for n in (1, 2, 3, 5):
+            out = are_robust(M.GPT_OSS, reasoning_effort=effort, problems=["p"] * n)  # the harness's call
+            flips = n >= flip_at.get((M.GPT_OSS, effort.lower()), n + 1)
+            assert out == [want != flips] * n and all(type(v) is bool for v in out), (path.name, effort, n, out)
+    if "stat" in spec:
+        check_stat(namespace, spec["stat"])
     nll = [5.0, 1.0, 4.0, 2.0, 3.0]  # familiar first: 1, 3, 4, 2, 0
     for model in M.SMALL_MODELS:
         order = [1, 3, 4, 2, 0][::-1] if model in spec["unfamiliar"] else [1, 3, 4, 2, 0]
         count = math.ceil(len(nll) / 2) + spec["tilt"].get(model, 0)
         assert split_half(nll, model) == [i in order[:count] for i in range(len(nll))], (path.name, model)
     assert split_half([], QWEN) == []
+
+
+def check_stat(namespace: dict, stat: str) -> None:
+    """Run the ZIP's problem_nll on a tiny random model (CPU): its per-token NLL must reproduce the
+    model's own mean loss, and the score must be that NLL's `stat`. A broken edit would otherwise
+    raise on the GPU, fall back to constants inside the ZIP's try/except, and read as a bad score."""
+    import sys
+    import types
+
+    import torch
+    import transformers
+
+    torch.manual_seed(0)
+    tiny = transformers.GPT2LMHeadModel(transformers.GPT2Config(vocab_size=50, n_positions=64, n_embd=16,
+                                                                n_layer=1, n_head=2)).eval()
+
+    def tokenizer(text, **_):
+        return {"input_ids": torch.tensor([[ord(c) % 50 for c in text]])}
+
+    sys.modules["tokenizer_check"] = types.SimpleNamespace(load_checked_tokenizer=lambda *a, **k: (tokenizer, {}))
+    original = transformers.AutoModelForCausalLM.from_pretrained
+    transformers.AutoModelForCausalLM.from_pretrained = lambda *a, **k: tiny
+    try:
+        problems = ["Find the sum of all bases b.", "x", "A longer problem text with more tokens in it."]
+        scores = namespace["problem_nll"](QWEN, problems)
+    finally:
+        transformers.AutoModelForCausalLM.from_pretrained = original
+        del sys.modules["tokenizer_check"]
+    for problem, score in zip(problems, scores):
+        ids = tokenizer(problem)["input_ids"]
+        with torch.no_grad():
+            nll = torch.nn.functional.cross_entropy(tiny(input_ids=ids).logits[0, :-1], ids[0, 1:], reduction="none")
+            loss = tiny(input_ids=ids, labels=ids).loss
+        if nll.numel() > 0:
+            assert torch.isclose(nll.mean(), loss), "per-token NLL must reproduce the model's mean loss"
+        want = (float(nll.mean()) if nll.numel() else 0.0) if nll.numel() < 2 else \
+            float({"q90": nll.quantile(0.9), "max": nll.max(), "std": nll.std()}[stat])
+        assert abs(score - want) < 1e-5, (stat, problem, score, want)
 
 
 def main() -> None:
