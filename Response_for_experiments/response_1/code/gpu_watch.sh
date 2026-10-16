@@ -12,8 +12,10 @@
 #         the runner waits for big cards to rebuild a multi-job Ray pipeline (notch366, 16 Oct)
 #   BIGBAR (opt-in, BIG_BAR=N) N or more big cards (BIG_RE) sit on one cluster in jobs with at least
 #         BIG_MIN_LEFT seconds left, outside KEEP_JOBS / dispatch_exclude.txt and not under a preemptible
-#         class QOS: enough for the runner to rebuild a multi-job Ray pipeline. A set already reported is
-#         passed back in BIG_BAR_ACK (job ids, comma-separated) so it does not wake twice
+#         class QOS: enough for the runner to rebuild a multi-job Ray pipeline (Qwen). Or ONE job holds
+#         BIG_ONEJOB_N cards matching BIG_ONEJOB_RE (8 RTX PRO 6000 on one node: a DeepSeek "rtx" node;
+#         split over two nodes it ran at a third of the speed, 16 Oct). A set already reported is passed
+#         back in BIG_BAR_ACK (job ids, comma-separated) so it does not wake twice
 # Other new allocations are logged but do not end the wait.
 # Reads the same cache ./gpu_top.sh draws (TimeWarp/.gpu_state.tsv, kept fresh by the gpu-watchers
 # collector; refreshed here through gpu_top.sh --once when older than 3 min). A card counts as busy
@@ -34,7 +36,9 @@ GIANTS_JOB=${GIANTS_JOB:-2063860}   # grn030: idle there is always news
 KEEP_JOBS=${KEEP_JOBS:-"2063860 2153134"}   # grn030, grn074: losing them is always news
 NEW_EVENT_RE=${NEW_EVENT_RE:-}   # empty: no new allocation ends the wait
 BIG_BAR=${BIG_BAR:-0}
-BIG_RE=${BIG_RE:-'^(A100 80GB PCIe|A100-SXM4-80GB|H100.*|H200( NVL)?|RTX PRO 6000.*)$'}
+BIG_RE=${BIG_RE:-'^(A100 80GB PCIe|A100-SXM4-80GB|H100.*|H200( NVL)?)$'}
+BIG_ONEJOB_RE=${BIG_ONEJOB_RE:-'^RTX PRO 6000'}
+BIG_ONEJOB_N=${BIG_ONEJOB_N:-8}
 BIG_MIN_LEFT=${BIG_MIN_LEFT:-21600}
 # granite's student QOS is preempted by the class QOS: grn073's head of the second Ray Qwen node went
 # that way 85 min after it started (15 Oct 19:05)
@@ -69,9 +73,11 @@ bigbar() {     # "cluster cards ids" for each cluster whose free big cards reach
   qos=$(squeue -h -M granite,notchpeak -u "$USER" -t R -o '%i %q' 2>/dev/null)
   declare -A cards=() ids=()
   while IFS=$'\t' read -r j node n busy name left; do
-    [[ $name =~ $BIG_RE ]] || continue
     [[ $skip == *" $j "* ]] && continue
     (( $(secs "$left") >= BIG_MIN_LEFT )) || continue
+    # a whole-node RTX PRO 6000 job is reported on its own, whatever its QOS: the runner judges the risk
+    if [[ $name =~ $BIG_ONEJOB_RE ]] && (( n >= BIG_ONEJOB_N )); then echo "${node}-onejob $n $j"; continue; fi
+    [[ $name =~ $BIG_RE ]] || continue
     [[ $(awk -v j="$j" '$1==j {print $2}' <<< "$qos") =~ $BIG_SKIP_QOS_RE ]] && continue
     cl=granite; [[ $node == notch* ]] && cl=notchpeak
     cards[$cl]=$(( ${cards[$cl]:-0} + n )); ids[$cl]+="${ids[$cl]:+,}$j"
