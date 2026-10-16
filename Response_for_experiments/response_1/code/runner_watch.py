@@ -8,10 +8,11 @@ Waits for an event the runner must act on, prints it, and exits, so whoever star
   DEAD    a giants node stopped touching its alive file (giants.py beats every minute in every state)
   STALL   a giants node holding a step lease has not logged for STALE_MIN (95 min while a server
           loads or a reference is measured), or its step's done count has not moved for STALL_MIN
+          (FIRST_DONE_MIN while the step has no answer yet)
   IDLE    a giants node logged "nothing to run here": a loaded node with no step is idle cards
   RAY     a holder job of the notch366 Ray node (data/fleet/ray_jobs.txt) is not running: rebuild
   GROUP   a group worker (group_node.sh) logged a server failure
-  HANG    a fleet server (worker slots g<i>/p<i>) has had requests running at 0 tok/s for HANG_MIN
+  HANG    a fleet or giants server has had requests running at 0 tok/s for HANG_MIN
   BEAT    MAX_HOURS without an event: a progress summary, so the watch is renewed
 
 Byte offsets, the set of done steps and the events already reported persist in
@@ -38,6 +39,7 @@ POLL = int(os.environ.get("POLL", 120))
 STALE_MIN = int(os.environ.get("STALE_MIN", 45))
 STALL_MIN = int(os.environ.get("STALL_MIN", 60))
 HANG_MIN = int(os.environ.get("HANG_MIN", 30))
+FIRST_DONE_MIN = int(os.environ.get("FIRST_DONE_MIN", 180))
 MAX_HOURS = float(os.environ.get("MAX_HOURS", 4))
 ALIVE_DEAD_S = 300
 
@@ -242,6 +244,8 @@ def main() -> int:
             if at is not None and now - at > ALIVE_DEAD_S and once(f"dead:{host}:{int(at)}"):
                 events.append(f"DEAD    {host}: alive file not touched for {(now - at) / 60:.0f} min")
             last = tail(log, 20_000)
+            if at is not None and now - at > ALIVE_DEAD_S:
+                continue            # a dead node is reported once (DEAD); its silence and stuck count are no news
             if log.stem in held and last:
                 lt = mtime(log) or now
                 limit = 95 if SLOW_START.search(last[-1]) else STALE_MIN
@@ -249,7 +253,11 @@ def main() -> int:
                     events.append(f"STALL   {log.name}: holds a step lease, silent for {(now - lt) / 60:.0f} min; "
                                   f"last: {last[-1][:160]}")
             c = count_since(last)
-            if c and log.stem in held and now - c[2] >= STALL_MIN * 60 and once(f"count:{log.name}:{c[0]}:{c[1]}"):
+            # a step's first answers can take hours (DeepSeek's panel answers run ~20k tokens at a few tok/s
+            # each: pv-rec1-deepseek-r had none after 61 min on 15 Oct while generating 750 tok/s); an engine
+            # that truly stops is caught by HANG below
+            limit = STALL_MIN if c and c[1] > 0 else FIRST_DONE_MIN
+            if c and log.stem in held and now - c[2] >= limit * 60 and once(f"count:{log.name}:{c[0]}:{c[1]}"):
                 events.append(f"STALL   {log.name}: {c[0]} done count {c[1]} unchanged for {(now - c[2]) / 60:.0f} min")
         miss = ray_missing()
         for j in miss or []:
@@ -259,7 +267,7 @@ def main() -> int:
             hits = [x for x in new_lines(p, off) if GROUP_FAIL.search(x)]
             if hits:
                 events.append(f"GROUP   {p.name}:\n" + "\n".join(h[:300] for h in hits[-2:]))
-        for p in LOGS.glob("*-[gp][0-9]*.server.log"):
+        for p in list(LOGS.glob("*-[gp][0-9]*.server.log")) + list(LOGS.glob("*-giants-*.server.log")):
             t = mtime(p)
             if t is None or now - t > 2 * HANG_MIN * 60:
                 continue
