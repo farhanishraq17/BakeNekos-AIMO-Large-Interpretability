@@ -244,6 +244,8 @@ def main() -> int:
             if at is not None and now - at > ALIVE_DEAD_S and once(f"dead:{host}:{int(at)}"):
                 events.append(f"DEAD    {host}: alive file not touched for {(now - at) / 60:.0f} min")
             last = tail(log, 20_000)
+            if at is not None and now - at > ALIVE_DEAD_S:
+                continue            # a dead node is reported once (DEAD); its silence and stuck count are no news
             if log.stem in held and last:
                 lt = mtime(log) or now
                 limit = 95 if SLOW_START.search(last[-1]) else STALE_MIN
