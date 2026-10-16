@@ -271,8 +271,9 @@ Step C so far (`panel_summary.csv`):
 
 | phase | model_key | completions | errors | answered | truncated | keyed | accuracy | mean_completion_tokens |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| panel_variants | panel-deepseek | 962 | 0 | 0.983 | 0.000 | 962 | 0.905 | 17977.292 |
+| panel_variants | panel-deepseek | 2317 | 0 | 0.984 | 0.006 | 2317 | 0.877 | 21255.379 |
 | panel_variants | panel-glm | 2076 | 0 | 0.946 | 0.041 | 2076 | 0.913 | 23167.937 |
+| panel_variants | panel-qwen | 3648 | 0 | 0.897 | 0.007 | 3648 | 0.839 | 19621.138 |
 
 Originals the panel solves, by split:
 
@@ -282,6 +283,90 @@ Originals the panel solves, by split:
 | calibration | 20 | 20 | 17 |
 | recent | 141 | 141 | 100 |
 | pool | 495 | 495 | 0 |
+
+**G-M1, machine part** (calibration only, from `variants.parquet`; survival = confirmed / verified; pre-registered bar: >= 0.90 per family, a family below it dropped from M2's labels). The human part is the team's, on `human_check.md`.
+
+| family | candidates | verified | confirmed | selected | survival | verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| distract | 180 | 140 | 109 | 95 | 0.779 | **below the bar** |
+| domain | 180 | 117 | 77 | 75 | 0.658 | **below the bar** |
+| rename | 180 | 124 | 101 | 88 | 0.815 | **below the bar** |
+| rephrase | 180 | 138 | 120 | 104 | 0.870 | **below the bar** |
+| typos | 144 | 0 | 144 | 144 | nan |  |
+
+`g_m1.csv` as returned (`candidates` and `passed_checks` include recent; the rest is calibration):
+
+| family | candidates | passed_checks | verified | confirmed | selected | survival | problems_with_4 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| distract | 885 | 625 | 140 | 109 | 95 | 0.779 | 21 |
+| domain | 885 | 463 | 117 | 77 | 75 | 0.658 | 8 |
+| rename | 885 | 557 | 124 | 101 | 88 | 0.815 | 21 |
+| rephrase | 885 | 613 | 138 | 120 | 104 | 0.870 | 24 |
+| typos | 2688 | 2688 | 0 | 2688 | 2688 | nan | 672 |
+
+Calibration problems by number of families with a selected variant (a label needs 3, `pipeline.MIN_FAMILIES`):
+
+| families_with_a_selected_variant | calibration_problems |
+| --- | --- |
+| 1 | 8 |
+| 3 | 1 |
+| 4 | 6 |
+| 5 | 21 |
+
+## Response 4 (variant phase, M2; partial)
+
+From `Response_for_experiments/response_4/`. A pair is labelled only with >= 3 variant families (`pipeline.MIN_FAMILIES`), by `label_official_cuts` on `max_drop`: robust <= 0.10, spurious >= 0.25, unlabelled in between. `pipeline.py labels`' own `labelled` column counts pairs with any family, so it is not a label count; the tables below split it.
+
+Variant summary over every record so far (`variant_summary.csv`):
+
+| phase | model_key | completions | errors | answered | truncated | keyed | accuracy | mean_completion_tokens |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| variants | dsr1-qwen3-8b | 9426 | 0 | 0.975 | 0.018 | 9426 | 0.883 | 35504.968 |
+| variants | gptoss-120b-high | 5256 | 0 | 0.974 | 0.014 | 5256 | 0.948 | 13757.240 |
+| variants | gptoss-120b-low | 10208 | 0 | 0.975 | 0.000 | 10208 | 0.801 | 1416.766 |
+| variants | gptoss-120b-medium | 11496 | 0 | 0.973 | 0.000 | 11496 | 0.879 | 3798.953 |
+| variants | olmo3-7b-think | 10527 | 0 | 0.981 | 0.008 | 10527 | 0.853 | 13520.993 |
+| variants | qwen35-4b | 11512 | 0 | 0.970 | 0.022 | 11512 | 0.922 | 27058.086 |
+| variants | skywork-7b | 10036 | 0 | 0.977 | 0.013 | 10036 | 0.848 | 10329.136 |
+
+Records with an error-free completion (`graded_variant_phase.parquet`), by split and family:
+
+| split | distract | domain | rename | rephrase | typos |
+| --- | --- | --- | --- | --- | --- |
+| calibration | 2524 | 1992 | 2296 | 2740 | 3472 |
+| recent | 0 | 0 | 0 | 0 | 12576 |
+| pool | 0 | 0 | 0 | 0 | 42861 |
+
+Labels by split (`labels.parquet`):
+
+| split | pairs | problems | at_least_1_family | at_least_3_families | robust | spurious | in_between |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| calibration | 231 | 33 | 217 | 184 | 97 | 51 | 36 |
+| recent | 987 | 141 | 786 | 0 | 0 | 0 | 0 |
+| pool | 3465 | 495 | 2684 | 0 | 0 | 0 | 0 |
+
+Calibration labels per cell:
+
+| model_key | pairs | problems | at_least_1_family | at_least_3_families | robust | spurious | in_between |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| dsr1-qwen3-8b | 33 | 33 | 33 | 28 | 9 | 11 | 8 |
+| gptoss-120b-high | 33 | 33 | 33 | 28 | 22 | 3 | 3 |
+| gptoss-120b-low | 33 | 33 | 27 | 23 | 9 | 10 | 4 |
+| gptoss-120b-medium | 33 | 33 | 33 | 28 | 18 | 7 | 3 |
+| olmo3-7b-think | 33 | 33 | 31 | 26 | 13 | 5 | 8 |
+| qwen35-4b | 33 | 33 | 33 | 28 | 16 | 6 | 6 |
+| skywork-7b | 33 | 33 | 27 | 23 | 10 | 9 | 4 |
+| all | 231 | 33 | 217 | 184 | 97 | 51 | 36 |
+
+Calibration pairs by number of variant families present:
+
+| families_present | calibration_pairs |
+| --- | --- |
+| 0 | 14 |
+| 1 | 33 |
+| 3 | 5 |
+| 4 | 42 |
+| 5 | 137 |
 
 ## Response 5 (forward-pass features)
 
@@ -356,7 +441,108 @@ As a classifier on these rows:
 
 ## Gate G-M3 (our labels against `train-main-v2`)
 
-Not run: labels.parquet absent.
+`scripts/m3_gate.py` on `Response_for_experiments/response_4/labels.parquet` (sha256 `27211acc5bf34a81`), against `train-main-v2` at `23791d9b`, as pre-registered in `protocols/M3_PROTOCOL.md` (frozen decision and Amendment 1). Our label: robust if `max_drop` <= robust_cut, spurious if >= spurious_cut; a row we leave between the cuts counts as a disagreement in kappa. Bootstraps resample templates, 2,000 times, seed 20260927.
+
+**G-M3: FAIL** (failed: 1: LOTO kappa >= 0.4; 2: LOTO kappa CI lower bound > 0; 3: Spearman > 0 with CI above 0)
+
+| condition | value | holds |
+| --- | --- | --- |
+| 1: LOTO kappa >= 0.4 | 0.200 | no |
+| 2: LOTO kappa CI lower bound > 0 | [0.000, 1.000] | no |
+| 3: Spearman > 0 with CI above 0 | 0.224 [-0.128, 0.619] over 25 rows | no |
+
+### Populations
+
+Kappa columns: rows labelled by both sides. Spearman columns: the same rows plus the officially unlabelled ones. Only the first row is gated.
+
+| population | gated | rows | templates | fitted_pair | kappa_fitted | kappa_0p10_0p25 | loto_kappa | loto_ci | spearman_rows | spearman | spearman_ci |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| published key, base = 1 | yes | 24 | 10 | (0.1, 0.25) | 0.308 | 0.308 | 0.200 | [0.000, 1.000] | 25 | 0.224 | [-0.128, 0.619] |
+| published key, base >= 0.5 | no | 26 | 11 | (0.1, 0.25) | 0.395 | 0.395 | 0.395 | [0.000, 1.000] | 28 | 0.234 | [-0.215, 0.691] |
+| published key, base > 0 | no | 26 | 11 | (0.1, 0.25) | 0.395 | 0.395 | 0.395 | [0.000, 1.000] | 28 | 0.234 | [-0.215, 0.691] |
+| consensus key, base = 1 | no | 28 | 13 | (0.1, 0.35) | 0.039 | 0.020 | -0.029 | [-0.204, 0.272] | 31 | 0.093 | [-0.361, 0.707] |
+
+### Cut-point grid (gated population)
+
+| robust_cut | spurious_cut | kappa | between_cuts | chosen |
+| --- | --- | --- | --- | --- |
+| 0.050 | 0.200 | 0.153 | 6 |  |
+| 0.050 | 0.250 | 0.153 | 6 |  |
+| 0.050 | 0.300 | 0.114 | 12 |  |
+| 0.050 | 0.350 | 0.114 | 12 |  |
+| 0.050 | 0.400 | 0.114 | 12 |  |
+| 0.100 | 0.200 | 0.308 | 0 |  |
+| 0.100 | 0.250 | 0.308 | 0 | yes |
+| 0.100 | 0.300 | 0.236 | 6 |  |
+| 0.100 | 0.350 | 0.236 | 6 |  |
+| 0.100 | 0.400 | 0.236 | 6 |  |
+| 0.150 | 0.200 | 0.308 | 0 |  |
+| 0.150 | 0.250 | 0.308 | 0 |  |
+| 0.150 | 0.300 | 0.236 | 6 |  |
+| 0.150 | 0.350 | 0.236 | 6 |  |
+| 0.150 | 0.400 | 0.236 | 6 |  |
+| 0.200 | 0.250 | 0.308 | 0 |  |
+| 0.200 | 0.300 | 0.236 | 6 |  |
+| 0.200 | 0.350 | 0.236 | 6 |  |
+| 0.200 | 0.400 | 0.236 | 6 |  |
+
+Pairs fitted for the held-out templates: (0.1, 0.25) x 9, (0.1, 0.3) x 1.
+
+### Confusion (gated population)
+
+| labelling | ours | official_robust | official_spurious |
+| --- | --- | --- | --- |
+| chosen | robust | 16 | 0 |
+| chosen | spurious | 6 | 2 |
+| chosen | unlabelled | 0 | 0 |
+| organizers | robust | 16 | 0 |
+| organizers | spurious | 6 | 2 |
+| organizers | unlabelled | 0 | 0 |
+| loto | robust | 16 | 0 |
+| loto | spurious | 6 | 1 |
+| loto | unlabelled | 0 | 1 |
+
+### Per cell (gated population)
+
+| model_key | rows | kappa_chosen | kappa_organizers | kappa_loto | agreement_loto |
+| --- | --- | --- | --- | --- | --- |
+| qwen35-4b | 4 | 0.000 | 0.000 | 0.000 | 0.750 |
+| skywork-7b | 2 | nan | nan | nan | 1.000 |
+| olmo3-7b-think | 6 | 0.000 | 0.000 | 0.000 | 0.833 |
+| dsr1-qwen3-8b | 4 | 0.500 | 0.500 | 0.200 | 0.500 |
+| gptoss-120b-low | 2 | 0.000 | 0.000 | 0.000 | 0.500 |
+| gptoss-120b-medium | 3 | 0.000 | 0.000 | 0.000 | 0.667 |
+| gptoss-120b-high | 3 | 0.000 | 0.000 | 0.000 | 0.667 |
+
+### Eligibility (official rows by key scope and cell)
+
+| scope | model_key | rows | ours | eligible | labelled | eligibility |
+| --- | --- | --- | --- | --- | --- | --- |
+| consensus | dsr1-qwen3-8b | 5 | 5 | 5 | 5 | 1.000 |
+| consensus | gptoss-120b-high | 11 | 10 | 10 | 10 | 1.000 |
+| consensus | gptoss-120b-low | 3 | 3 | 2 | 2 | 0.667 |
+| consensus | gptoss-120b-medium | 10 | 10 | 7 | 7 | 0.700 |
+| consensus | olmo3-7b-think | 4 | 4 | 3 | 3 | 0.750 |
+| consensus | qwen35-4b | 7 | 5 | 4 | 4 | 0.800 |
+| consensus | skywork-7b | 1 | 1 | 0 | 0 | 0.000 |
+| published | dsr1-qwen3-8b | 5 | 5 | 4 | 4 | 0.800 |
+| published | gptoss-120b-high | 7 | 7 | 7 | 4 | 1.000 |
+| published | gptoss-120b-low | 5 | 5 | 3 | 2 | 0.600 |
+| published | gptoss-120b-medium | 9 | 9 | 5 | 3 | 0.556 |
+| published | olmo3-7b-think | 6 | 6 | 6 | 6 | 1.000 |
+| published | qwen35-4b | 7 | 7 | 6 | 4 | 0.857 |
+| published | skywork-7b | 2 | 2 | 2 | 2 | 1.000 |
+
+### Labelled on one side only (scope @ cut pair)
+
+| rows | published @ (0.1, 0.25) | consensus @ (0.1, 0.25) |
+| --- | --- | --- |
+| official labelled, ours not | 10 | 13 |
+| ... no row of ours | 0 | 3 |
+| ... base < 1 | 3 | 6 |
+| ... fewer than 3 families | 7 | 0 |
+| ... between the cuts | 0 | 4 |
+| ours labelled, official not | 1 | 3 |
 
 ## Main-Track board probes (`scripts/board_probes.py`)
 

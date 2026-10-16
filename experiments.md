@@ -3,8 +3,9 @@
 One line per experiment, then the detail for each finished one. Numbers come from `RESULTS.md`
 (regenerate with `scripts/write_results.py`); interpretation lives in `PROGRESS.md`.
 
-Last updated: 14 October 2026. **Instructions 3 and 4 are running** on the friend's GPUs
-(§2); Responses 1, 2, 5 and 6 are in. **On the Main-Track board at 0.71 (15/21)**. GPU work runs from `Instructions_for_experiments/` and
+Last updated: 17 October 2026. **Instructions 3 and 4 are running** on the friend's GPUs
+(§2); Responses 1, 2, 5 and 6 are in, 3 and 4 partial (calibration done). **G-M1 and G-M3 both
+fail on calibration** (M1, M3 rows). **On the Main-Track board at 0.71 (15/21)**. GPU work runs from `Instructions_for_experiments/` and
 comes back in `Response_for_experiments/`; Kaggle is retired.
 
 ---
@@ -36,9 +37,9 @@ comes back in `Response_for_experiments/`; Kaggle is retired.
 | --- | --- | --- | --- | --- | --- |
 | M0 | Do the models answer usably at the chosen settings? | Instruction 1 | 520 completions | **Done** (Response 1, final) | **G-M0 passed**: gpt-oss at 65,536; the four small models at their ceilings (LF-19) |
 | M2 base | Base accuracy: 672 problems × 7 cells × 8 samples | Instruction 2 | 37,632 completions | **Done** (Response 2) | 37,632 / 37,632, 0 errors; accuracy 0.70 (gpt-oss low) to 0.90 (gpt-oss high) (LF-20) |
-| M1 | Rewrites in the five official families, panel-verified | Instruction 3 | 21,504 + ≤ 161,280 completions | **Running**; Response 3 partial (14 Oct): Steps A, B done; Step C: GLM's calibration checks done, DeepSeek's half, Qwen's next; pool deferred | G-M1 pending (`accept-cal`); 17 of 20 unkeyed calibration problems keyed; panel solves 28/36 calibration, 100/141 recent, **11/16 G-M3 problems** (LF-26) |
-| M2 variants | Variant-phase sampling and labels | Instruction 4 | calibration + recent only | **Running** (typos started early); pool skipped (13 Oct) | — |
-| M3 | **Do our labels agree with the official ones?** | team, on response 4 | CPU | Protocol amended 11 and 14 Oct; `scripts/m3_gate.py` ready (`test_m3_gate.py` ok), waiting for labels | **G-M3** |
+| M1 | Rewrites in the five official families, panel-verified | Instruction 3 | 21,504 + ≤ 161,280 completions | **Running**; Response 3 partial (15 Oct): calibration through Step D (`accept-cal` 15 Oct 11:10 MDT); recent checked in 6 chunks, chunk 1 under way; pool deferred | **G-M1 machine part: all four LLM families below the 0.90 bar** on calibration: rephrase 0.870, rename 0.815, distract 0.779, domain 0.658. 44 of the 112 unconfirmed candidates fail only because panel-qwen ends without `\boxed{}` (grader fact, not regraded). Nothing dropped yet; the pre-registered consequence (drop the family) is the team's call. Human part: `response_3/human_check.md`, 50 blank. `RESULTS.md`, "Response 3" |
+| M2 variants | Variant-phase sampling and labels | Instruction 4 | calibration + recent only | **Running**; Response 4 partial (15 Oct): calibration complete, 13,024 / 13,024 records, 0 errors; recent typos only; pool skipped (13 Oct) | **148 calibration labels** (97 robust, 51 spurious, 36 in between) on 28 problems with ≥ 3 families, all four LLM families kept. `RESULTS.md`, "Response 4" |
+| M3 | **Do our labels agree with the official ones?** | team, on response 4 | CPU | **Run 17 Oct** on `response_4/labels.parquet` (`data/derived/m3_gate.json`) | **G-M3: FAIL** on all three conditions: LOTO kappa 0.200 (bar 0.4), CI [0.000, 1.000]; Spearman 0.224, CI [−0.128, 0.619]. 24 gated rows, 10 templates. All 16 of our robust labels are officially robust, but 6 of our 8 spurious labels are officially robust: our labels lean spurious. `RESULTS.md`, "Gate G-M3" |
 | M4, M5 | Problem-level predictor; is effort worth conditioning on? | team, on responses 4, 5 | CPU | After 4 | G-M4 |
 | M6, M7 | gpt-oss internals and router; drift under typos | Instruction 5 + team | forward passes | **Features done** (Response 5); analysis after 4 | G-M6, G-M7 |
 | M10 | Test-time budget on one evaluation card | Instruction 6 | small | **Done** (Response 6) | **G-M10: small models pass** (worst 68.62 s of 1,800); **gpt-oss undecided**: it does not load on one card in the pinned image (LF-21) |
@@ -56,21 +57,23 @@ comes back in `Response_for_experiments/`; Kaggle is retired.
 
 ## 2. Running now
 
-As of the friend's last commit (13 Oct 16:25 MDT), on CHPC:
+As of Responses 3 and 4 (partial, snapshots of 15 Oct 12:02–17:01 MDT; the friend's last commit is
+16 Oct), on CHPC:
 
-- **Instruction 3 (rewrite checks).** The panel ran on every original, and `keys.json` holds 17
-  consensus answers for the 20 unkeyed calibration problems. The panel models are re-checking
-  candidate rewrites on two 8-card nodes (H200 and RTX PRO 6000). The recent split runs in 6
-  chunks, so a cut-off still leaves whole chunks accepted. **The pool's checks are deferred**
-  (user decision, 13 Oct). The H200 allocation ends 19 Oct 13:23.
-- **Instruction 4 (variant phase).** The typo variants started early (approved deviation) for
-  calibration and recent; the LLM-written families follow as Instruction 3 accepts them. **Pool
-  variants are skipped** (user decision, 13 Oct): without rewrite checks a pool pair can only
-  reach the typos family, and a label needs 3 families. So labels will cover at most **177
-  problems** (36 calibration + 141 recent).
-- **For the friend's next `git pull`** (14 Oct): `pipeline.py`'s grader now reads gpt-oss's
-  equation boxes (M3 Amendment 2). Step A of Instruction 4 re-grades base with it automatically,
-  and may add variant requests for gpt-oss pairs that it now counts as solved at least once.
+- **Instruction 3 (rewrite checks).** Calibration is done (`accept-cal`, 15 Oct 11:10). The recent
+  split is checked in 6 chunks, each ending in its own `accept-rec<c>`: chunk 1's Qwen checks are
+  done, `pv-rec1-deepseek-r` was running on grn030 (258 of 648) and `pv-rec2-qwen` on notch366;
+  `pv-rec1-deepseek-h` and `pv-rec1-glm` follow on grn030 before `accept-rec1`. **The pool's
+  checks are deferred** (13 Oct). Allocations end: notch366's Ray head 17 Oct 09:25 MDT, grn030
+  19 Oct 13:23 MDT.
+- **Instruction 4 (variant phase).** Calibration is complete and labelled
+  (`response_4/labels.parquet`). Recent has its typo records (12,576 of 12,576); its LLM-family
+  records are run speculatively and promoted at each `accept-rec<c>`. **Pool variants are
+  skipped** (13 Oct), so labels cover at most **177 problems** (36 calibration + 141 recent).
+- **The grading change of 14 Oct** (M3 Amendment 2) added 0 variant requests (Response 4 §3).
+- **Decisions waiting on the team:** G-M1 says drop every family below the bar, and all four LLM
+  families are below it, which would leave typos only and no label at all. G-M3 fails on the
+  labels as returned. Read `human_check.md` (G-M1's human part).
 
 **On the Main-Track board: 0.71 = 15/21** (K6, K7; 14 Oct), up from M11a's 0.67; #1 is 0.90.
 K1 failed on Codabench and is to be re-uploaded alone; K2 was still running. Every score goes into

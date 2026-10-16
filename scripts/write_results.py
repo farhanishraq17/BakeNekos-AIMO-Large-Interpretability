@@ -273,7 +273,92 @@ def rewrites() -> str:
             "Step A (`generation_summary.csv`; the generator row is not a grade):\n\n"
             + csv_table(folder / "generation_summary.csv")
             + "\n\nStep C so far (`panel_summary.csv`):\n\n" + csv_table(folder / "panel_summary.csv")
-            + "\n\nOriginals the panel solves, by split:\n\n" + table(by_split))
+            + "\n\nOriginals the panel solves, by split:\n\n" + table(by_split)
+            + "\n\n" + gate_m1(folder, problems.split))
+
+
+# G-M1's bar, pre-registered in PLAN.md (gate table) and instruction_3.md §4 before Step C began.
+SURVIVAL_BAR = 0.90
+
+
+def gate_m1(folder: Path, split: pd.Series) -> str:
+    """G-M1's machine part on calibration, recomputed from `variants.parquet`.
+
+    why: `g_m1.csv` mixes splits (its `candidates` and `passed_checks` count recent too, while
+    `verified` onward saw calibration only), so the gate is recomputed on calibration rows alone.
+    """
+    import pipeline as P  # noqa: E402  (on sys.path from rewrites())
+
+    path = folder / "variants.parquet"
+    if not path.exists():
+        return "G-M1: " + NOT_RETURNED
+    v = pd.read_parquet(path, columns=["problem_id", "family", "verified", "confirmed", "selected"])
+    v = v[v.problem_id.map(split).eq("calibration")]
+    fam = v.groupby("family").agg(candidates=("problem_id", "size"), verified=("verified", "sum"),
+                                  confirmed=("confirmed", "sum"), selected=("selected", "sum")).reset_index()
+    fam["survival"] = fam.confirmed / fam.verified.where(fam.verified > 0)
+    # typos are never panel-checked (verified = 0 by construction), so they have no survival and no verdict
+    fam["verdict"] = fam.survival.map(lambda s: "" if pd.isna(s) else "pass" if s >= SURVIVAL_BAR else "**below the bar**")
+    families = v[v.selected].groupby("problem_id").family.nunique().reindex(split[split.eq("calibration")].index, fill_value=0)
+    spread = families.value_counts().sort_index().rename_axis("families_with_a_selected_variant") \
+        .reset_index(name="calibration_problems")
+    return ("**G-M1, machine part** (calibration only, from `variants.parquet`; survival = confirmed / verified; "
+            f"pre-registered bar: >= {SURVIVAL_BAR:.2f} per family, a family below it dropped from M2's labels). "
+            "The human part is the team's, on `human_check.md`.\n\n" + table(fam)
+            + "\n\n`g_m1.csv` as returned (`candidates` and `passed_checks` include recent; the rest is "
+              "calibration):\n\n" + csv_table(folder / "g_m1.csv")
+            + f"\n\nCalibration problems by number of families with a selected variant (a label needs "
+              f"{P.MIN_FAMILIES}, `pipeline.MIN_FAMILIES`):\n\n" + table(spread))
+
+
+def variant_phase() -> str:
+    """Response 4: the variant summary, records per split, and the labels by split and cell."""
+    folder = RESPONSES / "response_4"
+    labels_path = folder / "labels.parquet"
+    if not labels_path.exists():
+        return "## Response 4 (variant phase, M2)\n\n" + NOT_RETURNED
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import pipeline as P  # noqa: E402
+
+    order = ["calibration", "recent", "pool"]
+    labels = pd.read_parquet(labels_path)
+    labels["split"] = pd.Categorical(labels.split, order, ordered=True)
+    enough = labels.families_present.ge(P.MIN_FAMILIES)
+    labels = labels.assign(any_family=labels.families_present.ge(1), enough=enough,
+                           robust=labels.label_official_cuts.eq(True), spurious=labels.label_official_cuts.eq(False),
+                           between=enough & labels.max_drop.notna() & labels.label_official_cuts.isna())
+
+    def counts(frame: pd.DataFrame, by: list[str]) -> pd.DataFrame:
+        out = frame.groupby(by, observed=True).agg(
+            pairs=("problem_id", "size"), problems=("problem_id", "nunique"), at_least_1_family=("any_family", "sum"),
+            at_least_3_families=("enough", "sum"), robust=("robust", "sum"), spurious=("spurious", "sum"),
+            in_between=("between", "sum")).reset_index()
+        return out
+
+    calibration = labels[labels.split == "calibration"]
+    per_cell = counts(calibration, ["model_key"])
+    per_cell.loc[len(per_cell)] = ["all", *counts(calibration.assign(all="all"), ["all"]).iloc[0, 1:]]
+    families = calibration.families_present.value_counts().sort_index().rename_axis("families_present") \
+        .reset_index(name="calibration_pairs")
+
+    graded = pd.read_parquet(folder / "graded_variant_phase.parquet", columns=["problem_id", "model_key", "family"])
+    split = pd.read_json(ROOT / "data/inputs/problems.jsonl", lines=True).set_index("problem_id").split
+    graded["split"] = pd.Categorical(graded.problem_id.map(split), order, ordered=True)
+    records = graded.pivot_table(index="split", columns="family", values="problem_id", aggfunc="size",
+                                 fill_value=0, observed=True).reset_index()
+    records.columns.name = None
+    return ("## Response 4 (variant phase, M2; partial)\n\nFrom `Response_for_experiments/response_4/`. "
+            f"A pair is labelled only with >= {P.MIN_FAMILIES} variant families (`pipeline.MIN_FAMILIES`), by "
+            "`label_official_cuts` on `max_drop`: robust <= 0.10, spurious >= 0.25, unlabelled in between. "
+            "`pipeline.py labels`' own `labelled` column counts pairs with any family, so it is not a label "
+            "count; the tables below split it.\n\n"
+            "Variant summary over every record so far (`variant_summary.csv`):\n\n"
+            + csv_table(folder / "variant_summary.csv")
+            + "\n\nRecords with an error-free completion (`graded_variant_phase.parquet`), by split and family:\n\n"
+            + table(records)
+            + "\n\nLabels by split (`labels.parquet`):\n\n" + table(counts(labels, ["split"]))
+            + "\n\nCalibration labels per cell:\n\n" + table(per_cell)
+            + "\n\nCalibration pairs by number of variant families present:\n\n" + table(families))
 
 
 def forward_features() -> str:
@@ -344,7 +429,7 @@ def main() -> None:
     import m3_gate  # noqa: E402
 
     sections = [labels(), reference(), items(), probes(), panel_runs(), panel_coverage(), panel_answers(),
-                smoke(), base_phase(), rewrites(), forward_features(), budget_audit(),
+                smoke(), base_phase(), rewrites(), variant_phase(), forward_features(), budget_audit(),
                 familiarity_check.section(), m3_gate.section(), board_probes.section()]
     header = ("# Results: Large Models (Main) Track\n\nGenerated by `scripts/write_results.py`; "
               "do not hand-edit. Narrative and interpretation live in `PROGRESS.md`.\n")
