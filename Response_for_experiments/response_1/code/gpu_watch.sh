@@ -15,7 +15,7 @@
 #         class QOS: enough for the runner to rebuild a multi-job Ray pipeline (Qwen). Or ONE job holds
 #         BIG_ONEJOB_N cards matching BIG_ONEJOB_RE (8 RTX PRO 6000 on one node: a DeepSeek "rtx" node;
 #         split over two nodes it ran at a third of the speed, 16 Oct). A set already reported is passed
-#         back in BIG_BAR_ACK (job ids, comma-separated) so it does not wake twice
+#         back in BIG_BAR_ACK (job ids, comma-separated, any number of sets) so it does not wake twice
 # Other new allocations are logged but do not end the wait.
 # Reads the same cache ./gpu_top.sh draws (TimeWarp/.gpu_state.tsv, kept fresh by the gpu-watchers
 # collector; refreshed here through gpu_top.sh --once when older than 3 min). A card counts as busy
@@ -61,6 +61,8 @@ forbidden() {  # our jobs (any state) placed on or requesting an excluded node: 
     awk -F'|' -v x="(^|,)(${nx})(,|$)" 'NF>=5 && ($3 ~ x || $4 ~ x) {print $1, $2, $3, $4, $5}'
 }
 secs() {       # Slurm time left (d-hh:mm:ss, hh:mm:ss, mm:ss) -> seconds
+  # the cache shows INVALID (or UNLIMITED, or nothing) for some rows: count those as no time left
+  [[ $1 =~ ^([0-9]+-)?[0-9]+(:[0-9]+){0,2}$ ]] || { echo 0; return; }
   local t=$1 d=0 h=0 m=0 s=0 x
   [[ $t == *-* ]] && { d=${t%%-*}; t=${t#*-}; }
   IFS=: read -ra x <<< "$t"
@@ -107,7 +109,9 @@ while :; do
   if (( BIG_BAR > 0 )); then
     while read -r cl nc set; do
       [[ -n $cl ]] || continue
-      [[ $(tr ',' '\n' <<< "$set" | sort | paste -sd,) == $(tr ',' '\n' <<< "$BIG_BAR_ACK" | sort | paste -sd,) ]] && continue
+      # news only if the set holds a job not yet reported (BIG_BAR_ACK may list several sets)
+      fresh=0; for x in ${set//,/ }; do [[ ",$BIG_BAR_ACK," == *",$x,"* ]] || fresh=1; done
+      (( fresh )) || continue
       events+="BIGBAR $cl: $nc big cards with >= $(( BIG_MIN_LEFT / 3600 )) h left in jobs $set"$'\n'
     done < <(bigbar "$snap")
   fi
