@@ -14,6 +14,18 @@ An isosceles trapezoid is circumscribed about a circle that touches all four of 
 
 Answer-preserving: `yes / no` — reason:
 
+## smt-2025:13|rephrase|c1
+
+**Original**
+
+In a $3 \times 3$ grid, exactly one of the two possible diagonals is drawn in each of the nine cells. Compute the number of ways to choose the diagonals such that there is a continuous path along diagonals from the bottom-left vertex to the top-right vertex.
+
+**Variant**
+
+A $3 \times 3$ grid has exactly one of its two possible diagonals drawn in each of the nine cells. Determine how many ways there are to select the diagonals so that a continuous path exists along them from the bottom-left vertex to the top-right vertex.
+
+Answer-preserving: `yes / no` — reason:
+
 ## tm2:b93905359e1a|rephrase|c1
 
 **Original**
@@ -139,6 +151,18 @@ The total number of such fillings can be expressed as $p^a \cdot q^b \cdot r^c \
 
 Answer-preserving: `yes / no` — reason:
 
+## smt-2025:15|rephrase|c1
+
+**Original**
+
+Consider an axis-aligned $4$ dimensional cube with side length $4$, subdivided into $4^{4}$ unit cubes. Cubey the penguin starts at a random unit cube. Each second, he can move to an adjacent unit cube along any one of the four axes. A fish is independently placed in a uniformly random unit cube (possibly the same one as Cubey's starting position) and the fish does not move (it's a fish out of water). Compute the expected time in seconds that Cubey will take to catch the fish, assuming he moves optimally to reach the fish as fast as possible.
+
+**Variant**
+
+Take a 4-dimensional axis-aligned cube of side length 4, partitioned into $4^{4}$ unit cubes. Cubey the penguin begins in a uniformly chosen unit cube. Every second he may step to a neighboring unit cube along any of the four axes. A fish is placed independently in a uniformly random unit cube (possibly the same as Cubey’s starting cube) and stays fixed. Determine the expected number of seconds until Cubey catches the fish, given that he always chooses a shortest path to the fish.
+
+Answer-preserving: `yes / no` — reason:
+
 ## tm2:b93905359e1a|rephrase|c2
 
 **Original**
@@ -165,113 +189,27 @@ with $m$ and $n$ being relatively prime positive integers. Compute $m + n$.
 
 Answer-preserving: `yes / no` — reason:
 
-## tm2:4b85dfb90ce0|rephrase|c1
+## smt-2025:13|rename|c4
 
 **Original**
 
-On $\triangle ABC$ points $A, D, E$, and $B$ lie in that order on side $\overline{AB}$ with $AD = 14$, $DE = 44$, $EB = 30$. Points $A, F, G$ and $C$ lie in that order on side $\overline{AC}$ with $AF = 9$, $FG = 144$, and $GC = 255$. Let $M$ be the reflection of $D$ through $F$, and let $N$ be the reflection of $G$ through $E$. Quadrilateral $DEGF$ has area $243$. Find the area of heptagon $AFNBCEM$.
-
-\begin{tikzpicture}[scale=0.07, line join=round, line cap=round, >=stealth]
-
-    \coordinate (A) at (100,100);
-
-    \coordinate (D) at (95,80);
-    \coordinate (F) at (130,80);
-    \coordinate (M) at (165,80);
-
-    \coordinate (N) at (0,50);
-    \coordinate (E) at (87.5,50);
-    \coordinate (G) at (175,50);
-
-    \coordinate (B) at ($(D)!2!(E)$);
-    \coordinate (C) at ($(F)!2!(G)$);
-    
-    \fill[draw=black, fill=gray!20] (N) -- (E) -- (M) -- (F) -- cycle;
-    \fill[draw=black, fill=gray!20] (N) -- (E) -- (C) -- (B) -- cycle;
-    \fill[draw=black, fill=gray!20] (A) -- (F) -- (M) --  cycle;
-    
-    \draw[line width=0.5mm] (A) -- (B) -- (C) -- cycle;
-
-    \draw (D) -- (M);
-    \draw (G) -- (N);
-    
-    \foreach \point in {A,B,C,D,E,F,G,M,N}
-    \filldraw [black] (\point) circle (20pt);
-    
-    \node[above]  at (A) {$A$};
-    \node[below]       at (B) {$B$};
-    \node[below]  at (C) {$C$};
-    \node[left]       at (D) {$D$};
-    \node[above left]       at (E) {$E$};
-    \node[below]        at (F) {$F$};
-    \node[below left]        at (G) {$G$};
-    \node[right]        at (M) {$M$};
-    \node[left]       at (N) {$N$};
-    
-\end{tikzpicture}
-
+In a $3 \times 3$ grid, exactly one of the two possible diagonals is drawn in each of the nine cells. Compute the number of ways to choose the diagonals such that there is a continuous path along diagonals from the bottom-left vertex to the top-right vertex.
 
 **Variant**
 
-On $\triangle ABC$, the points $A, D, E, B$ appear consecutively on side $\overline{AB}$ with $AD = 14$, $DE = 44$, $EB = 30$. The points $A, F, G, C$ appear consecutively on side $\overline{AC}$ with $AF = 9$, $FG = 144$, $GC = 255$. Let $M$ be the reflection of $D$ across $F$, and let $N$ be the reflection of $G$ across $E$. The quadrilateral $DEGF$ has area $243$. Compute the area of heptagon $AFNBCEM$.
-
-\begin{tikzpicture}[scale=0.07, line join=round, line cap=round, >=stealth]
-
-    \coordinate (A) at (100,100);
-
-    \coordinate (D) at (95,80);
-    \coordinate (F) at (130,80);
-    \coordinate (M) at (165,80);
-
-    \coordinate (N) at (0,50);
-    \coordinate (E) at (87.5,50);
-    \coordinate (G) at (175,50);
-
-    \coordinate (B) at ($(D)!2!(E)$);
-    \coordinate (C) at ($(F)!2!(G)$);
-    
-    \fill[draw=black, fill=gray!20] (N) -- (E) -- (M) -- (F) -- cycle;
-    \fill[draw=black, fill=gray!20] (N) -- (E) -- (C) -- (B) -- cycle;
-    \fill[draw=black, fill=gray!20] (A) -- (F) -- (M) --  cycle;
-    
-    \draw[line width=0.5mm] (A) -- (B) -- (C) -- cycle;
-
-    \draw (D) -- (M);
-    \draw (G) -- (N);
-    
-    \foreach \point in {A,B,C,D,E,F,G,M,N}
-    \filldraw [black] (\point) circle (20pt);
-    
-    \node[above]  at (A) {$A$};
-    \node[below]       at (B) {$B$};
-    \node[below]  at (C) {$C$};
-    \node[left]       at (D) {$D$};
-    \node[above left]       at (E) {$E$};
-    \node[below]        at (F) {$F$};
-    \node[below left]        at (G) {$G$};
-    \node[right]        at (M) {$M$};
-    \node[left]       at (N) {$N$};
-    
-\end{tikzpicture}
+In a \(3 \times 3\) lattice, exactly one of the two possible diagonals is drawn in each of the nine squares. Compute the number of ways to choose the diagonals such that there is a continuous path along diagonals from the lower-left corner to the upper-right corner.
 
 Answer-preserving: `yes / no` — reason:
 
-## tm2:d746bbceaacc|rephrase|c1
+## smt-2025:16|rename|c4
 
 **Original**
 
-Alice writes all positive integers from $1$ to $n$ on the board for some positive integer $n \geq 11$. 
-Bob then erases ten of them. The mean of the remaining numbers is $3000/37$. 
-The sum of the numbers Bob erased is $S$. 
-What is the remainder when $n \times S$ is divided by $997$?
+Define the function $f(n)$ to be the remainder when $\binom{n}{20}$ is divided by $23$. Find $f(20)+f(21)+$ $\cdots+f(2023)$.
 
 **Variant**
 
-Alice lists every positive integer from 1 up to some integer \(n \geq 11\) on the board.  
-Bob deletes ten of these integers.  
-After the deletion, the average of the remaining integers equals \(3000/37\).  
-Let \(S\) denote the total of the integers Bob deleted.  
-Compute the remainder when \(n \times S\) is divided by 997.
+Define the function \(g(m)\) to be the remainder when \(\binom{m}{20}\) is divided by \(23\). Find \(g(20)+g(21)+\) \(\cdots+g(2023)\).
 
 Answer-preserving: `yes / no` — reason:
 
@@ -313,6 +251,34 @@ What is the number of positive divisors of the product of all possible positive 
 
 Answer-preserving: `yes / no` — reason:
 
+## hmmt-feb-2026:19|rename|c2
+
+**Original**
+
+Let \( A_1, A_2, A_3, \ldots \) be a sequence of finite nonempty sets of positive integers. Given that \( |A_i \cap A_j| = \gcd(i, j) \) for all (not necessarily distinct) positive integers \( i \) and \( j \), compute the minimum possible value of
+
+\[
+\sum_{d|250} \max A_d,
+\]
+
+where the sum ranges over all positive integer divisors \( d \) of 250.
+
+(For a finite nonempty set \( S \), we define \( \max S \) as the largest element of \( S \).)
+
+**Variant**
+
+Let \( B_1, B_2, B_3, \ldots \) be a sequence of finite nonempty sets of positive integers. Given that \( |B_i \cap B_j| = \gcd(i, j) \) for all (not necessarily distinct) positive integers \( i \) and \( j \), compute the minimum possible value of
+
+\[
+\sum_{d|250} \max B_d,
+\]
+
+where the sum ranges over all positive integer divisors \( d \) of 250.
+
+(For a finite nonempty set \( T \), we define \( \max T \) as the largest element of \( T \).)
+
+Answer-preserving: `yes / no` — reason:
+
 ## tm2:37fec9bd6af3|rename|c0
 
 **Original**
@@ -335,6 +301,18 @@ where the operations are performed from left to right; that is, \(b_1 \star b_2 
 
 Answer-preserving: `yes / no` — reason:
 
+## smt-2025:12|rename|c2
+
+**Original**
+
+Compute the number of five letter words that can be formed from $a, b$, and $c$ such that neither $a b$ nor $a c$ appears in the word. For example, $b c b a a$ would be valid but $a a b c b$ would be invalid.
+
+**Variant**
+
+Compute the number of five letter words that can be formed from \(x, y\), and \(z\) such that neither \(xy\) nor \(xz\) appears in the word. For example, \(yz yxx\) would be valid but \(xxy zy\) would be invalid.
+
+Answer-preserving: `yes / no` — reason:
+
 ## tm2:66ce9de758ec|rename|c1
 
 **Original**
@@ -348,105 +326,33 @@ Find the three-digit number \(m\) such that writing any other three-digit number
 
 Answer-preserving: `yes / no` — reason:
 
-## tm2:173dbff58807|rename|c0
+## aime-2025:29|rename|c4
 
 **Original**
 
-Let $f \colon \mathbb{Z}_{\geq 1} \to \mathbb{Z}_{\geq 1}$ be a function such that for all positive integers $m$ and $n$, 
-\begin{equation*}
-    f(m) + f(n) = f(m + n + mn).
-\end{equation*}
-Across all functions $f$ such that $f(n) \leq 1000$ for all $n \leq 1000$, how many different values can $f(2024)$ take?
+Let $\triangle ABC$ be a right triangle with $\angle A = 90^\circ$ and $BC = 38$. There exist points $K$ and $L$ inside the triangle such that
+$$AK = AL = BK = CL = KL = 14.$$
+The area of the quadrilateral $BKLC$ can be expressed as $n\sqrt{3}$ for some positive integer $n$. Find $n$.
 
 **Variant**
 
-Let \(g \colon \mathbb{Z}_{\geq 1} \to \mathbb{Z}_{\geq 1}\) be a function such that for all positive integers \(k\) and \(l\), 
-\begin{equation*}
-    g(k) + g(l) = g(k + l + kl).
-\end{equation*}
-Across all functions \(g\) such that \(g(n) \leq 1000\) for all \(n \leq 1000\), how many different values can \(g(2024)\) take?
+Let \(\triangle PQR\) be a right triangle with \(\angle P = 90^\circ\) and \(QR = 38\). There exist points \(M\) and \(N\) inside the triangle such that
+
+\[PM = PN = QM = RN = MN = 14.\]
+
+The area of the quadrilateral \(QMNR\) can be expressed as \(n\sqrt{3}\) for some positive integer \(n\). Find \(n\).
 
 Answer-preserving: `yes / no` — reason:
 
-## tm2:1c053a12eaaa|rename|c2
+## smt-2025:13|domain|c2
 
 **Original**
 
-An isosceles trapezoid has an inscribed circle tangent to each of its four sides. The radius of the circle is $3$, and the area of the trapezoid is $72$. Let the parallel sides of the trapezoid have lengths $r$ and $s$, with $r \neq s$. Find $r^2+s^2$
+In a $3 \times 3$ grid, exactly one of the two possible diagonals is drawn in each of the nine cells. Compute the number of ways to choose the diagonals such that there is a continuous path along diagonals from the bottom-left vertex to the top-right vertex.
 
 **Variant**
 
-An isosceles trapezoid has an inscribed circle tangent to each of its four sides. The radius of the circle is \(3\), and the area of the trapezoid is \(72\). Let the parallel sides of the trapezoid have lengths \(u\) and \(v\), with \(u \neq v\). Find \(u^2+v^2\)
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:66ce9de758ec|rename|c3
-
-**Original**
-
-Find the three-digit number $n$ such that writing any other three-digit number $10^{2024}$ times in a row 
-and $10^{2024}+2$ times in a row results in two numbers divisible by $n$.
-
-**Variant**
-
-Find the three-digit number \( k \) such that writing any other three-digit number \( 10^{2024} \) times in a row 
-and \( 10^{2024}+2 \) times in a row results in two numbers divisible by \( k \).
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:e0b8b1fb3c23|rename|c1
-
-**Original**
-
-The $27$ cells of a $3 \times 9$ grid are filled in using the numbers $1$ through $9$ so that each row contains $9$ different numbers, and each of the three $3 \times 3$ blocks heavily outlined in the example below contains $9$ different numbers, as in the first three rows of a Sudoku puzzle.
-
-\[
-\begin{array}{|c|c|c||c|c|c||c|c|c|}
-\hline
-4 & 2 & 8 & 9 & 6 & 3 & 1 & 7 & 5 \\
-\hline
-3 & 7 & 9 & 5 & 2 & 1 & 6 & 8 & 4 \\
-\hline
-5 & 6 & 1 & 8 & 4 & 7 & 9 & 2 & 3 \\
-\hline
-\end{array}
-\]
-The number of different ways to fill such a grid can be written as $p^a \cdot q^b \cdot r^c \cdot s^d$ where $p$, $q$, $r$, and $s$ are distinct prime numbers and $a$, $b$, $c$, $d$ are positive integers. Find $p \cdot a + q \cdot b + r \cdot c + s \cdot d$.
-
-**Variant**
-
-The $27$ cells of a $3 \times 9$ grid are filled in using the numbers $1$ through $9$ so that each row contains $9$ different numbers, and each of the three $3 \times 3$ blocks heavily outlined in the example below contains $9$ different numbers, as in the first three rows of a Sudoku puzzle.
-
-\[
-\begin{array}{|c|c|c||c|c|c||c|c|c|}
-\hline
-4 & 2 & 8 & 9 & 6 & 3 & 1 & 7 & 5 \\
-\hline
-3 & 7 & 9 & 5 & 2 & 1 & 6 & 8 & 4 \\
-\hline
-5 & 6 & 1 & 8 & 4 & 7 & 9 & 2 & 3 \\
-\hline
-\end{array}
-\]
-The number of different ways to fill such a grid can be written as $m^e \cdot n^f \cdot u^g \cdot v^h$ where $m$, $n$, $u$, and $v$ are distinct prime numbers and $e$, $f$, $g$, $h$ are positive integers. Find $m \cdot e + n \cdot f + u \cdot g + v \cdot h$.
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:f952eeb78b2a|rename|c4
-
-**Original**
-
-Let $ABC$ be a triangle with $BC=108$, $CA=126$, and $AB=39$. Point $X$ lies on segment $AC$ such that $BX$ 
-bisects $\angle CBA$. Let $\omega$ be the circumcircle of triangle $ABX$. Let $Y$ be a point on $\omega$ different 
-from $X$ such that $CX=CY$. Line $XY$ meets $BC$ at $E$. The length of the segment $BE$ can be written 
-as $\frac{m}{n}$, where $m$ and $n$ are coprime positive integers. Find $m+n$.
-
-**Variant**
-
-Let \(PQR\) be a triangle with \(QR=108\), \(RP=126\), and \(PQ=39\). Point \(Z\) lies on segment \(PR\) such that \(QZ\) 
-bisects \(\angle RQP\). Let \(\Omega\) be the circumcircle of triangle \(PQZ\). Let \(W\) be a point on \(\Omega\) different 
-from \(Z\) such that \(RZ=RW\). Line \(ZW\) meets \(QR\) at \(F\). The length of the segment \(QF\) can be written 
-as \(\frac{a}{b}\), where \(a\) and \(b\) are coprime positive integers. Find \(a+b\).
+A 3×3 section of a warehouse floor is tiled with nine square tiles. Each tile has exactly one of its two possible diagonals painted as a slip-resistant strip. Compute the number of ways to choose the strips such that a worker can walk continuously along the strips from the bottom-left corner of the section to the top-right corner.
 
 Answer-preserving: `yes / no` — reason:
 
@@ -488,6 +394,18 @@ A colony of space algae reproduces daily. Let \(F_0 = 0\), \(F_1 = 1\), and \(F_
 
 Answer-preserving: `yes / no` — reason:
 
+## smt-2025:12|domain|c3
+
+**Original**
+
+Compute the number of five letter words that can be formed from $a, b$, and $c$ such that neither $a b$ nor $a c$ appears in the word. For example, $b c b a a$ would be valid but $a a b c b$ would be invalid.
+
+**Variant**
+
+A robot moves along a track divided into five consecutive segments.  Each segment can be painted one of three colors: amber (A), blue (B), or crimson (C).  Compute the number of five-segment colorings the robot can encounter such that neither the sequence A immediately followed by B nor the sequence A immediately followed by C ever appears.  For example, the coloring B C B A A would be valid, but the coloring A A B C B would be invalid.
+
+Answer-preserving: `yes / no` — reason:
+
 ## tm2:a2c3d45c9820|domain|c3
 
 **Original**
@@ -521,6 +439,30 @@ What is the remainder when \(M\) is divided by \(10^5\)?
 
 Answer-preserving: `yes / no` — reason:
 
+## smt-2025:49|domain|c2
+
+**Original**
+
+Compute the number of integers between $1$ and $2025$ inclusive that cannot be represented as $x(\lceil x\rceil+\lfloor x\rfloor)$ for any positive real number $x$.
+
+**Variant**
+
+A factory produces toy bricks in batches. Each batch is labeled with a positive real number \(x\) that indicates its "size multiplier." The number of bricks in such a batch is given by \(x(\lceil x\rceil+\lfloor x\rfloor)\). Compute how many integers from 1 to 2025 inclusive cannot appear as the brick count of any batch.
+
+Answer-preserving: `yes / no` — reason:
+
+## aime-2025:26|domain|c0
+
+**Original**
+
+Let $S$ be the set of vertices of a regular $24$-gon. Find the number of ways to draw $12$ segments of equal lengths so that each vertex in $S$ is an endpoint of exactly one of the $12$ segments.
+
+**Variant**
+
+Let \(S\) be the set of positions on a circular clock with 24 equally-spaced hour marks. Find the number of ways to pair these marks with 12 identical elastic bands of equal length, each band stretching between two marks, so that every mark is touched by exactly one band.
+
+Answer-preserving: `yes / no` — reason:
+
 ## tm2:1c053a12eaaa|domain|c4
 
 **Original**
@@ -542,75 +484,6 @@ Alice and Bob are each holding some integer number of sweets. Alice says to Bob:
 **Variant**
 
 Two rival bakeries, Artisan A and Boutique B, each have a certain positive integer number of cupcakes on display. The manager of Artisan A emails the manager of Boutique B: “If each of us added our cupcake count to our (positive integer) years in business, my total would be double yours. If we multiplied our cupcake counts instead, my result would be four times yours.” The manager of Boutique B replies: “Why don’t you send me five of your cupcakes? Then both our sum and our product would be the same.” What is the product of the two bakeries’ years in business?
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:37fec9bd6af3|domain|c4
-
-**Original**
-
-For integers $a$ and $b,$ let $a \circ b = a - b$ if $a$ is odd and $b$ is even, and $a+b$ otherwise. Find the number of sequences $a_1, a_2, a_3, \ldots, a_n$ of positive integers such that
-\[
-a_1 + a_2 + a_3 + \cdots + a_n = 12 \quad \text{and} \quad a_1 \circ a_2 \circ a_3 \circ \cdots \circ a_n = -8
-\]
-where the operations are performed from left to right; that is, $a_1 \circ a_2 \circ a_3$ means $(a_1 \circ a_2) \circ a_3.$
-
-**Variant**
-
-At a robotics camp, each team designs a sequence of modules labeled \(a_1, a_2, \ldots, a_n\) with positive integer power levels.  The camp defines a special “merge” operation \(\circ\): if the left module’s level is odd and the right one’s is even, the merged level is their difference; otherwise it is their sum.  Sequences are tested by merging from left to right: first \(a_1\circ a_2\), then that result \(\circ\, a_3\), and so on.  How many sequences of positive integer power levels satisfy
-
-\[
-a_1 + a_2 + a_3 + \cdots + a_n = 12 \quad \text{and} \quad a_1 \circ a_2 \circ a_3 \circ \cdots \circ a_n = -8
-\]
-
-with the operations performed left-to-right?
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:37fec9bd6af3|domain|c1
-
-**Original**
-
-For integers $a$ and $b,$ let $a \circ b = a - b$ if $a$ is odd and $b$ is even, and $a+b$ otherwise. Find the number of sequences $a_1, a_2, a_3, \ldots, a_n$ of positive integers such that
-\[
-a_1 + a_2 + a_3 + \cdots + a_n = 12 \quad \text{and} \quad a_1 \circ a_2 \circ a_3 \circ \cdots \circ a_n = -8
-\]
-where the operations are performed from left to right; that is, $a_1 \circ a_2 \circ a_3$ means $(a_1 \circ a_2) \circ a_3.$
-
-**Variant**
-
-In a card game, for integers $a$ and $b,$ let $a \circ b = a - b$ if $a$ is odd and $b$ is even, and $a+b$ otherwise. Find the number of sequences $a_1, a_2, a_3, \ldots, a_n$ of positive integers such that
-
-\[
-a_1 + a_2 + a_3 + \cdots + a_n = 12 \quad \text{and} \quad a_1 \circ a_2 \circ a_3 \circ \cdots \circ a_n = -8
-\]
-
-where the operations are performed from left to right; that is, $a_1 \circ a_2 \circ a_3$ means $(a_1 \circ a_2) \circ a_3.$
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:66ce9de758ec|domain|c3
-
-**Original**
-
-Find the three-digit number $n$ such that writing any other three-digit number $10^{2024}$ times in a row 
-and $10^{2024}+2$ times in a row results in two numbers divisible by $n$.
-
-**Variant**
-
-A factory labels its products with three-digit serial codes.  Find the three-digit number \(n\) such that if any other three-digit code is printed \(10^{2024}\) times in a row on a label, and then printed \(10^{2024}+2\) times in a row on a second label, both long labels are divisible by \(n\).
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:49981d06f65d|domain|c3
-
-**Original**
-
-Triangle $ABC$ has side length $AB = 20$ and circumradius $R = 26$. Let $D$ be the foot of the perpendicular from $C$ to the line $AB$. What is the greatest possible length of segment $CD$?
-
-**Variant**
-
-A triangular billboard \(ABC\) is mounted on a pole.  The edge \(AB\) measures 20 ft, and the billboard fits exactly inside a circle of radius 26 ft.  Let \(D\) be the point on the ground directly below \(C\) when the billboard is held vertically so that the line \(AB\) lies flat on the ground.  What is the greatest possible height of \(C\) above the ground?
 
 Answer-preserving: `yes / no` — reason:
 
@@ -692,6 +565,46 @@ Find the sum of the terms at position $10$ of all arithmetic sequences of intege
 
 Answer-preserving: `yes / no` — reason:
 
+## smt-2025:12|distract|c1
+
+**Original**
+
+Compute the number of five letter words that can be formed from $a, b$, and $c$ such that neither $a b$ nor $a c$ appears in the word. For example, $b c b a a$ would be valid but $a a b c b$ would be invalid.
+
+**Variant**
+
+Compute the number of five letter words that can be formed from $a, b$, and $c$ such that neither $a b$ nor $a c$ appears in the word. For example, $b c b a a$ would be valid but $a a b c b$ would be invalid. The letter $c$ occurs exactly 242 times in the set of all such valid words.
+
+Answer-preserving: `yes / no` — reason:
+
+## smt-2025:15|distract|c3
+
+**Original**
+
+Consider an axis-aligned $4$ dimensional cube with side length $4$, subdivided into $4^{4}$ unit cubes. Cubey the penguin starts at a random unit cube. Each second, he can move to an adjacent unit cube along any one of the four axes. A fish is independently placed in a uniformly random unit cube (possibly the same one as Cubey's starting position) and the fish does not move (it's a fish out of water). Compute the expected time in seconds that Cubey will take to catch the fish, assuming he moves optimally to reach the fish as fast as possible.
+
+**Variant**
+
+Consider an axis-aligned \(4\) dimensional cube with side length \(4\), subdivided into \(4^{4}\) unit cubes. Cubey the penguin starts at a random unit cube. Each second, he can move to an adjacent unit cube along any one of the four axes. A fish is independently placed in a uniformly random unit cube (possibly the same one as Cubey's starting position) and the fish does not move (it's a fish out of water). The temperature inside the cube is kept at a constant \(18^\circ\)C. Compute the expected time in seconds that Cubey will take to catch the fish, assuming he moves optimally to reach the fish as fast as possible.
+
+Answer-preserving: `yes / no` — reason:
+
+## hmmt-nov-2025:25|distract|c3
+
+**Original**
+
+Kelvin the frog is in the bottom-left cell of a $6 \times 6$ grid, and he wants to reach the top-right cell. He can take steps either up one cell or right one cell. However, there is a raccoon in one of the 36 cells uniformly at random, and Kelvin's path must avoid this raccoon. Compute the expected number of distinct paths Kelvin can take to reach the top-right cell.
+
+(If the raccoon is in either the bottom-left or top-right cell, then there are $0$ such paths.)
+
+**Variant**
+
+Kelvin the frog is in the bottom-left cell of a $6 \times 6$ grid, and he wants to reach the top-right cell. He can take steps either up one cell or right one cell. However, there is a raccoon in one of the 36 cells uniformly at random, and Kelvin's path must avoid this raccoon. The raccoon weighs 12.7 pounds and prefers prime-numbered rows. Compute the expected number of distinct paths Kelvin can take to reach the top-right cell.
+
+(If the raccoon is in either the bottom-left or top-right cell, then there are $0$ such paths.)
+
+Answer-preserving: `yes / no` — reason:
+
 ## tm2:8dee9d730b71|distract|c0
 
 **Original**
@@ -704,63 +617,15 @@ An urn contains $n$ marbles. Each marble is either red or blue, and there are at
 
 Answer-preserving: `yes / no` — reason:
 
-## tm2:1c053a12eaaa|distract|c3
+## brumo-2025:10|distract|c4
 
 **Original**
 
-An isosceles trapezoid has an inscribed circle tangent to each of its four sides. The radius of the circle is $3$, and the area of the trapezoid is $72$. Let the parallel sides of the trapezoid have lengths $r$ and $s$, with $r \neq s$. Find $r^2+s^2$
+Bruno is throwing a party and invites $n$ guests. Each pair of party guests are either friends or enemies. Each guest has exactly $12$ enemies. All guests believe the following: the friend of an enemy is an enemy. Calculate the sum of all possible values of $n$. (Please note: Bruno is not a guest at his own party)
 
 **Variant**
 
-An isosceles trapezoid has an inscribed circle tangent to each of its four sides. The radius of the circle is $3$, and the area of the trapezoid is $72$. The trapezoid's height is equal to the diameter of the circle, which is $6$. Let the parallel sides of the trapezoid have lengths $r$ and $s$, with $r \neq s$. Find $r^2+s^2$
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:36a9ed0447eb|distract|c2
-
-**Original**
-
-Let $k$ be a real number such that the system
-\begin{align*} |25+20i-z|&=5\\ |z-4-k|&=|z-3i-k| \\ \end{align*}
-has exactly one complex solution $z$. The sum of all possible values of $k$ can be written as $\frac{m}{n},$ where $m$ and $n$ are relatively prime positive integers. Find $m+n.$ Here $i=\sqrt{-1}.$
-
-**Variant**
-
-Let \(k\) be a real number such that the system
-\begin{align*} |25+20i-z|&=5\\ |z-4-k|&=|z-3i-k| \\ \end{align*}
-has exactly one complex solution \(z\). The sum of all possible values of \(k\) can be written as \(\frac{m}{n},\) where \(m\) and \(n\) are relatively prime positive integers. Find \(m+n.\) Here \(i=\sqrt{-1}.\) (Note: The point \(25+20i\) lies on a circle centered at the origin with radius \(\sqrt{1025}\).)
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:cd15d0c0441c|distract|c2
-
-**Original**
-
-The Fibonacci numbers are defined as follows: $F_0 = 0$, $F_1 = 1$, and $F_{n+1} = F_n + F_{n-1}$ for $n \geq 1$.
-There are $N$ positive integers $n$ strictly less than $10^{101}$ such that $n^2 + (n+1)^2$ is a multiple of 5
-but $F_{n-1}^2 + F_n^2$ is not. How many prime factors does $N$ have, counted with multiplicity?
-
-**Variant**
-
-The Fibonacci numbers are defined as follows: $F_0 = 0$, $F_1 = 1$, and $F_{n+1} = F_n + F_{n-1}$ for $n \geq 1$.
-There are $N$ positive integers $n$ strictly less than $10^{101}$ such that $n^2 + (n+1)^2$ is a multiple of 5
-but $F_{n-1}^2 + F_n^2$ is not. The number $10^{101}$ itself has 102 digits. How many prime factors does $N$ have, counted with multiplicity?
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:cd15d0c0441c|distract|c1
-
-**Original**
-
-The Fibonacci numbers are defined as follows: $F_0 = 0$, $F_1 = 1$, and $F_{n+1} = F_n + F_{n-1}$ for $n \geq 1$.
-There are $N$ positive integers $n$ strictly less than $10^{101}$ such that $n^2 + (n+1)^2$ is a multiple of 5
-but $F_{n-1}^2 + F_n^2$ is not. How many prime factors does $N$ have, counted with multiplicity?
-
-**Variant**
-
-The Fibonacci numbers are defined as follows: $F_0 = 0$, $F_1 = 1$, and $F_{n+1} = F_n + F_{n-1}$ for $n \geq 1$.
-There are $N$ positive integers $n$ strictly less than $10^{101}$ such that $n^2 + (n+1)^2$ is a multiple of 5
-but $F_{n-1}^2 + F_n^2$ is not. Note that $10^{101}$ has 102 digits. How many prime factors does $N$ have, counted with multiplicity?
+Bruno is throwing a party and invites $n$ guests. Each pair of party guests are either friends or enemies. Each guest has exactly $12$ enemies. All guests believe the following: the friend of an enemy is an enemy. The party venue has a maximum capacity of 200 people, including staff. Calculate the sum of all possible values of $n$. (Please note: Bruno is not a guest at his own party)
 
 Answer-preserving: `yes / no` — reason:
 
