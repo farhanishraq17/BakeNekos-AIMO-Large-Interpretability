@@ -16,7 +16,8 @@ The test, run by giants.py on every fp8 start before any request goes out:
 giants.py measures each model's reference once, on a fresh bf16 server with nothing else queued
 (Node.kv_reference), and stores it with that server's cache size and placement. A reference made by
 hand (`python kv_check.py ref --model <model_key> --url http://127.0.0.1:<port>`) has neither, so
-giants.py measures its own instead.
+giants.py measures its own instead. Where no bf16 cache exists to compare sizes with (GLM-5.1 on sm120
+cards, giants' rtxray role, 18 Oct), only the numerics test runs, against the h200 reference.
 """
 
 from __future__ import annotations
@@ -110,16 +111,18 @@ def ref(url: str, model: str, kv: int | None = None, placement: int | None = Non
     log(f"wrote {path}")
 
 
-def check(url: str, model: str, log_path: Path, log_offset: int) -> tuple[bool, dict]:
-    """Whether the model's fp8 server just started may serve the panel; the details go to DIR."""
+def check(url: str, model: str, log_path: Path, log_offset: int,
+          min_gain: float | None = MIN_GAIN) -> tuple[bool, dict]:
+    """Whether the model's fp8 server just started may serve the panel; the details go to DIR.
+    min_gain None skips the capacity test (no bf16 placement of this hardware to compare with)."""
     kv, path = kv_tokens(log_path, log_offset), ref_path(model)
     ref_data = json.loads(path.read_text()) if path.exists() else None
     base = (ref_data or {}).get("kv_tokens")
-    details = dict(utc=now_iso(), model=model, kv_tokens=kv, bf16_kv_tokens=base, min_gain=MIN_GAIN,
+    details = dict(utc=now_iso(), model=model, kv_tokens=kv, bf16_kv_tokens=base, min_gain=min_gain,
                    tol_abs=TOL_ABS, tol_rel=TOL_REL, records=[])
-    ok = kv is not None and base is not None and kv >= MIN_GAIN * base
+    ok = min_gain is None or (kv is not None and base is not None and kv >= min_gain * base)
     if not ok:
-        details["why"] = f"KV cache {kv} tokens against {MIN_GAIN} x {base} in bf16"
+        details["why"] = f"KV cache {kv} tokens against {min_gain} x {base} in bf16"
     if ref_data is None:
         ok = False
         details["why"] = f"no bf16 reference ({path.name})"
