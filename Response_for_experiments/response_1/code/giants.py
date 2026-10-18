@@ -83,8 +83,10 @@ FATAL = re.compile(rb"OutOfMemoryError|CUDA out of memory|WorkerProc hit an exce
 # same work differently and see neither each other's leases nor done markers for it, so no node
 # runs a recent check while a live node runs another version (versioned_out). Version 2 split
 # DeepSeek's recent checks between the nodes; version 3 splits the recent split into chunks of
-# problems (REC_CHUNKS). Every other step is the same in all three.
-STEPS_VERSION = 3
+# problems (REC_CHUNKS). Version 4 (18 Oct) moves two of chunk 4's part-h problems into a step
+# either node may take (pv-rec4-deepseek-h2) and lets grn030 take chunk 5's GLM checks before its
+# DeepSeek ones. Every other step is the same in all four.
+STEPS_VERSION = 4
 
 
 class Abandon(RuntimeError):
@@ -183,7 +185,17 @@ def cpu(step: str, fn, deps=(), roles=(H200, RTX)) -> dict:
 H_SHARE = 60
 
 
+# Two of chunk 4's part-h problems (144 DeepSeek requests) form a part of their own, "h2", whose step
+# both h200 and rtx prefer (STEPS_VERSION 4, 18 Oct; asked by the orchestrating session, whose
+# simulation has chunk 4 accepted before grn030's wall only if an rtx node that has finished its
+# part r can also take some of part h). Scheduling only: the requests are the same.
+H2_PROBLEMS = frozenset({"hmmt-nov-2025:27", "hmmt-nov-2025:5"})
+H2_CHUNK = 4
+
+
 def part_of(problem_id: str) -> str:
+    if problem_id in H2_PROBLEMS:
+        return "h2"
     return "h" if int(hashlib.sha1(problem_id.encode()).hexdigest(), 16) % 100 < H_SHARE else "r"
 
 
@@ -221,13 +233,19 @@ def rec_chunk(c: int) -> list[dict]:
     """Recent chunk c's checks, then its accept (after the previous one: two accepts at once would
     write the same derived files). Odd chunks end with GLM and even ones start with it (and the
     first starts with Qwen, which calibration ends with), so on one node the giant loaded last in a
-    chunk serves the first step of the next. DeepSeek's checks stay split by part_of: with a second
-    node alive each takes its part, alone a node runs both back to back on one load."""
+    chunk serves the first step of the next (until version 4's chunk 5, which puts GLM first). DeepSeek's
+    checks stay split by part_of: with a second node alive each takes its part, alone a node runs
+    them back to back on one load (chunk 4 has a third part, h2, that either node may take)."""
     glm = gpu(f"pv-rec{c}-glm", "panel-glm", [("panel_variants", 1)], PV, chunk=c)
     dsh = gpu(f"pv-rec{c}-deepseek-h", "panel-deepseek", [("panel_variants", 1)], PV, **TO_H200, part="h", chunk=c)
     dsr = gpu(f"pv-rec{c}-deepseek-r", "panel-deepseek", [("panel_variants", 1)], PV, **TO_RTX, part="r", chunk=c)
     qwen = gpu(f"pv-rec{c}-qwen", "panel-qwen", [("panel_variants", 1)], PV, **TO_QWEN, chunk=c)
     steps = [qwen, dsr, dsh, glm] if c % 2 else [glm, dsh, dsr, qwen]
+    if c == H2_CHUNK:      # right after part h on h200 (one load), right after part r on rtx (ORDER)
+        steps.insert(steps.index(dsh) + 1, gpu(f"pv-rec{c}-deepseek-h2", "panel-deepseek", [("panel_variants", 1)],
+                                               PV, roles=(H200, RTX), prefer=(H200, RTX), part="h2", chunk=c))
+    if c == 5:             # GLM has no other host: grn030's last hours go to it first (version 4);
+        steps = [qwen, glm, dsr, dsh]   # DeepSeek's two parts after it share one load, as before
     prev = "accept-cal" if c == 1 else f"accept-rec{c - 1}"
     return steps + [cpu(f"accept-rec{c}", accept_and_request(1, chunk=c), deps=[prev] + [s["name"] for s in steps])]
 
@@ -261,7 +279,8 @@ ORDER = {H200: [s["name"] for s in STEPS],
          RTX: ["pv-cal-qwen", "pv-cal-deepseek", "accept-cal",
                *[n for c in range(1, REC_CHUNKS + 1)
                  for n in ((f"pv-rec{c}-qwen", f"pv-rec{c}-deepseek-r") if c % 2 else
-                           (f"pv-rec{c}-deepseek-r", f"pv-rec{c}-qwen")) + (f"pv-rec{c}-deepseek-h", f"accept-rec{c}")],
+                           (f"pv-rec{c}-deepseek-r",) + ((f"pv-rec{c}-deepseek-h2",) if c == H2_CHUNK else ())
+                           + (f"pv-rec{c}-qwen",)) + (f"pv-rec{c}-deepseek-h", f"accept-rec{c}")],
                "pv-pool-qwen", "pv-pool-deepseek", "accept-final"],
          A100: ["pv-cal-qwen", *[f"pv-rec{c}-qwen" for c in range(1, REC_CHUNKS + 1)]]}
 assert all(s["name"] in ORDER[r] for s in STEPS for r in s["roles"])
@@ -279,6 +298,8 @@ DEFERRED = {"pv-pool-glm", "pv-pool-deepseek", "pv-pool-qwen"}
 def requests_for(model_key: str, parts, part: str | None = None,
                  chunk: int | None = None) -> list[tuple[str, list[dict]]]:
     out = []
+    # part_of says "h2" whatever the chunk, so an H2 problem outside H2_CHUNK would sit in no step
+    assert part != "h2" or all(chunk_of(p) == H2_CHUNK for p in H2_PROBLEMS), "an H2_PROBLEMS id is not in H2_CHUNK"
     for phase, split in parts:
         rows = [r for r in runner.read_jsonl(DATA / "requests" / FILES[phase])
                 if r["model_key"] == model_key and int(r["priority"]) <= MAX_SPLIT
