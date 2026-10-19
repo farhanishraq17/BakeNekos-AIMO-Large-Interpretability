@@ -613,8 +613,14 @@ def rtxray_placements(model_key: str) -> list[dict]:
     AIMO_RAY_LAYER_PARTITION, if set, is VLLM_PP_LAYER_PARTITION: for a mix of card sizes, in the
     order of the pipeline's stages, which ray_preflight logs (not the order of the jobs or slots).
     Keep 24 GB cards off the last stage: kv_check's prompt_logprobs builds ~3 GB of logits there.
-    Memory: grn030's GLM ran out of memory with ~7 GiB beside its cache and holds with ~11 (the
-    sparse indexer allocates outside it): 0.88 of a 96 GB card leaves ~11.5."""
+    Memory, as measured on 18 Oct (grn030; the orchestrating session's two-job test T4): a GLM MoE
+    layer is 9.29 GiB; beside weights and cache a stage needs ~3.0 GiB on an RTX PRO 6000 (95.6 GiB)
+    and ~1.75 GiB on an RTX PRO 4000 (23.9 GiB). The only set that holds GLM is 8 x 4000 + 8 x 6000,
+    split 4,2,2,2,1,1,1,1 | 8 x 8 (a 9-layer stage leaves a 6000 almost no cache below ~0.95): at 0.92 the
+    2-layer 4000 stages bind the cache at ~1.1M tokens. GLM's sparse indexer allocates outside the
+    cache (on grn030 it ran out of memory with 0.7 GiB free, 12 Oct, at 4,096-token prefill chunks),
+    and a 4000 has only ~1.9 GiB outside 0.92, so prefill chunks here are 1,024 tokens: the
+    indexer's scratch scales with them. The second placement gives that margin a little more."""
     if model_key != "panel-glm":
         return []
     ray = ["--distributed-executor-backend", "ray"]
@@ -627,9 +633,9 @@ def rtxray_placements(model_key: str) -> list[dict]:
             raise RuntimeError(f"AIMO_RAY_LAYER_PARTITION={split!r} is not AIMO_RAY_PP={ray_pp()} stages of at "
                                f"least one layer summing to GLM-5.1's {GLM_LAYERS}")
         env["VLLM_PP_LAYER_PARTITION"] = split
-    first = dict(gpus=[], tp=1, pp=ray_pp(), seqs=512, mem=0.88, kv="fp8", env=env,
-                 extra=["--max-num-batched-tokens", "2048", "--kv-cache-dtype", "fp8", *ray])
-    return [first, dict(first, mem=0.84)]
+    first = dict(gpus=[], tp=1, pp=ray_pp(), seqs=512, mem=0.92, kv="fp8", env=env,
+                 extra=["--max-num-batched-tokens", "1024", "--kv-cache-dtype", "fp8", *ray])
+    return [first, dict(first, mem=0.91)]
 
 
 class Spares:
