@@ -8,11 +8,11 @@ They entered data/records/variants four ways: (1) the typo variants started earl
 approved 12 Oct 19:36, early_typos.py, extended by --add-keyed on 13 Oct); (2) records of the
 speculative phase `variants_spec` (user decision 13 Oct 21:40, spec_variants.py), copied into the
 real phase by fleet.promote_spec each time an accept step (accept-cal on 15 Oct, accept-rec<c> for
-each recent chunk) had rewritten the final file; (3) the real phase run after accept-cal, and (4)
-after accept-rec1, on what was still missing. They were also made on many GPU types, some by group
+each recent chunk) had rewritten the final file; (3) the real phase run after each accept step
+(chunks.ACCEPTS), on what was still missing. They were also made on many GPU types, some by group
 workers (one vLLM server over 2-3 cards). The response must say, per cell and per labelled group
-(calibration, recent chunk 1: chunks.py), which records came from which route, on what hardware, at
-which max_tokens and engine, and when; this prints it.
+(calibration and each accepted recent chunk: chunks.py), which records came from which route, on what
+hardware, at which max_tokens and engine, and when; this prints it.
 
 What it reads (nothing is written):
 - data/requests/variant_phase.jsonl: the requests of the labelled groups (calibration, priority 0;
@@ -51,7 +51,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from chunks import CAL, LABELLED_GROUPS, group_of  # noqa: E402  (same directory)
+from chunks import ACCEPTS, CAL, LABELLED_GROUPS, group_of  # noqa: E402  (same directory)
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "Response_for_experiments" / "response_2" / "code"))
@@ -69,12 +69,12 @@ GIANTS_LOG = LOGS / "grn030-2063860-giants.log"
 GRADED = ROOT / "Response_for_experiments" / "response_4" / "graded_variant_phase.parquet"
 MAX_TOKENS_FILE = ROOT / "Response_for_experiments" / "response_1" / "max_tokens.json"
 CELLS = C.CELLS
-# The accept steps whose Step A rewrote the final file, in order (giants.py STEPS).
-ACCEPTS = ("accept-cal", "accept-rec1")
+# The accept steps whose Step A rewrote the final file, in order: chunks.ACCEPTS. A real-phase record
+# belongs to the last of them whose variant-requests started before the record's request was sent.
 SOURCES = ["early typos (12 Oct file)", "early typos (13 Oct --add-keyed)", "promoted from variants_spec",
-           "real phase after accept-cal", "real phase after accept-rec1"]
-SHORT = {SOURCES[0]: "early-12", SOURCES[1]: "early-keyed", SOURCES[2]: "promoted", SOURCES[3]: "after-accept-cal",
-         SOURCES[4]: "after-accept-rec1"}
+           *(f"real phase after {a}" for a in ACCEPTS)]
+SHORT = {SOURCES[0]: "early-12", SOURCES[1]: "early-keyed", SOURCES[2]: "promoted",
+         **{f"real phase after {a}": f"after-{a}" for a in ACCEPTS}}
 
 # Host -> GPU. Response 2's map (sinfo GRES of 13 Oct) extended with the hosts of the variant phase,
 # from `sinfo -M granite,notchpeak -N -o "%N %G"` read 15 Oct 2026: grn083/grn085/grn086 rtxpr4000bl,
@@ -277,7 +277,13 @@ def main() -> None:
     reqs = read_requests()
     max_tokens = json.loads(MAX_TOKENS_FILE.read_text())
     windows = {s: accept_window(s) for s in ACCEPTS}
-    a_cal, a_rec1 = windows["accept-cal"][0], windows["accept-rec1"][0]
+    starts = [windows[s][0] for s in ACCEPTS]      # None: that accept's variant-requests is not in the log
+    a_cal = starts[0]
+
+    def last_accept(t: datetime) -> int | None:
+        """Index in ACCEPTS of the last accept whose variant-requests started at or before t."""
+        hits = [i for i, s in enumerate(starts) if s is not None and s <= t]
+        return hits[-1] if hits else None
     early12 = read_jsonl(EARLY / "variant_phase_typos_early.jsonl")
     keyed = read_jsonl(EARLY / "variant_phase_typos_keyed.jsonl")
     prom = promoted_rows()
@@ -366,7 +372,8 @@ def main() -> None:
                     src = p[1][: -len(".jsonl")]
                     row["producer"] = src
                     row["promoted_at"] = C.utc(p[3])
-                    row["batch"] = "at accept-cal" if row["promoted_at"] < a_rec1 else "at accept-rec1"
+                    k = last_accept(row["promoted_at"])
+                    row["batch"] = f"at {ACCEPTS[k]}" if k is not None else "before accept-cal"
                     if p[0] != mk or p[2] != d["utc"]:
                         row["checks"].append("promoted.tsv cell/utc differs")
                     # promote_spec keeps the last error-free speculative line as it stood at the promotion
@@ -389,10 +396,8 @@ def main() -> None:
                     early_req = early12.get(rid) or keyed.get(rid)
                     row["early_request_identical"] = early_req is not None and \
                         {k: v for k, v in early_req.items()} == {k: v for k, v in req.items() if k != "_group"}
-                elif a_rec1 is None or sent < a_rec1:
-                    row["source"] = SOURCES[3]
                 else:
-                    row["source"] = SOURCES[4]
+                    row["source"] = SOURCES[3 + last_accept(sent)]
             row["host"] = C.host_of(row["producer"])
             row["gpu"] = GPU_OF_HOST.get(row["host"], "?")
             row["group_worker"] = bool(GROUP_WORKER.search(row["producer"]))
@@ -460,7 +465,7 @@ def main() -> None:
         tab.append(["**total**"] + tot)
         print(C.md_table(["model_key", "requests"] + SOURCES + ["missing"], tab))
         print()
-        for src, after in ((SOURCES[3], a_cal), (SOURCES[4], a_rec1)):
+        for src, after in zip(SOURCES[3:], starts):
             ar = [r for r in present(group) if r["source"] == src]
             if not ar:
                 continue

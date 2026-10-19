@@ -9,10 +9,10 @@ first draw cut while it was being generated was a long one (the short ones had f
 re-drawn requests kept lengths and truncation lean short. Response 2 §5.1 counted this for base
 (Response_for_experiments/response_2/code/interruptions.py). This does the same for Instruction 4's
 two fleet phases, `variants` (the real phase: the early typos from 12 Oct 19:38, then everything after
-accept-cal on 15 Oct 11:10 and after accept-rec1 on 17 Oct 00:59) and `variants_spec` (the speculative
-phase from 13 Oct 21:37, whose records were promoted into the real phase at 15 Oct 11:11 and 17 Oct
-00:59-01:00), and says, for each labelled group Step C labelled (calibration, and each accepted recent
-chunk: chunks.py), how many kept records replaced a first attempt that was interrupted.
+accept-cal on 15 Oct 11:10 and after each accept-rec<c>) and `variants_spec` (the speculative phase from
+13 Oct 21:37, whose records were promoted into the real phase at each accept), and says, for each
+labelled group Step C labelled (calibration, and each accepted recent chunk: chunks.py), how many kept
+records replaced a first attempt that was interrupted.
 
 **What can be known, and how.**
 - The logs never name the requests in flight; vLLM logs no request ids. The worker logs give, per
@@ -64,11 +64,13 @@ repository-relative paths only; times are MDT, UTC-6, unless marked UTC):
   error-free line in sorted part order: collect.py merges the parts in that order);
 - the request file as it stood at each run: data/fleet/early_typos/variant_phase_typos_early.jsonl
   (12 Oct 19:39), variant_phase_typos_keyed_1_oldgrader.jsonl (13 Oct 09:40; byte-identical to the
-  21:38 rebuild, checked below), accept-cal's file (15 Oct 11:10), and data/requests/variant_phase.jsonl
-  as accept-rec1 rewrote it (17 Oct 00:59), and data/fleet/spec/variant_spec.jsonl for the speculative
-  phase, less the real file's ids (fleet.units). Accept-cal's file is no longer on disk; it is the
-  current file less its recent LLM-family requests, checked here byte for byte against Step A's
-  sha256 of 15 Oct (Response 4 §3). The accept times are read from data/fleet/logs/grn030-2063860-giants.log;
+  21:38 rebuild, checked below), accept-cal's file (15 Oct 11:10), the file each accept-rec<c> wrote,
+  and data/fleet/spec/variant_spec.jsonl for the speculative phase, less the real file's ids
+  (fleet.units). Only the last accept's file is on disk (data/requests/variant_phase.jsonl). An earlier
+  accept's file is the current one less the LLM-family requests of the recent chunks accepted after it
+  (Step A adds a chunk's LLM-family requests and changes nothing else): accept-cal's is checked here
+  byte for byte against Step A's sha256 of 15 Oct (Response 4 §3), and each one's row count is printed
+  beside the count its accept logged. The accept times are read from data/fleet/logs/grn030-2063860-giants.log;
 - Response_1/code/fleet.py's BUCKETS line (unit = phase, cell, split, sha1(problem_id) mod buckets);
 - data/fleet/observations.md, matched to each event by job id and time for the cause;
 - Response_for_experiments/response_4/graded_variant_phase.parquet, to show the kept record found here
@@ -91,7 +93,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from chunks import CAL, LABELLED_GROUPS, group_of  # noqa: E402  (same directory)
+from chunks import ACCEPTED_CHUNKS, CAL, LABELLED_GROUPS, chunk_of, group_of  # noqa: E402  (same directory)
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "Response_for_experiments" / "response_2" / "code"))
@@ -438,12 +440,17 @@ def best_disjoint(runs: list[dict], group: str) -> int:
 
 def main() -> None:
     buckets = fleet_buckets()
-    t_keyed, t_cal, t_rec1 = file_mtime_utc(KEYED), accept_time("accept-cal"), accept_time("accept-rec1")
+    t_keyed, t_cal = file_mtime_utc(KEYED), accept_time("accept-cal")
     keyed_same = sha256(KEYED) == sha256(KEYED_REBUILT)
     final = read_requests(FINAL)
     cal_file, cal_file_same = accept_cal_file()
+    # each accept-rec<c>'s file: the final one less the LLM-family requests of chunks accepted after c
+    rec_files = [(c, accept_time(f"accept-rec{c}"),
+                  [r for r in final if not (int(r["priority"]) == 1 and r["family"] != "typos"
+                                            and chunk_of(r["problem_id"]) > c)])
+                 for c in ACCEPTED_CHUNKS]
     versions = [(datetime.min, read_requests(EARLY)), (t_keyed, read_requests(KEYED)), (t_cal, cal_file),
-                (t_rec1, final)]
+                *[(t, rows) for _, t, rows in rec_files]]
     spec = read_requests(SPEC)
     final_ids = {r["request_id"] for r in final}
     group_ids = {g: {r["request_id"] for r in final if group_of(r["priority"], r["problem_id"]) == g}
@@ -486,8 +493,9 @@ def main() -> None:
           f"({len(versions[0][1]):,} requests); --add-keyed from {C.mdt(t_keyed, '%d Oct %H:%M:%S')} "
           f"({len(versions[1][1]):,}; byte-identical to the 21:38 rebuild: {keyed_same}); accept-cal's file from "
           f"{C.mdt(t_cal, '%d Oct %H:%M:%S')} ({len(cal_file):,}; the current file less its recent LLM-family requests, "
-          f"byte-identical to Step A's file of 15 Oct: {cal_file_same}); accept-rec1's file from "
-          f"{C.mdt(t_rec1, '%d Oct %H:%M:%S')} ({len(final):,}); speculative file {len(spec):,} requests")
+          f"byte-identical to Step A's file of 15 Oct: {cal_file_same}); "
+          + "; ".join(f"accept-rec{c}'s file from {C.mdt(t, '%d Oct %H:%M:%S')} ({len(rows):,})" for c, t, rows in rec_files)
+          + f" (the last is data/requests/variant_phase.jsonl); speculative file {len(spec):,} requests")
     print(f"- fleet.py BUCKETS (cal, rec, pool): variants {buckets['variants']}, variants_spec {buckets['variants_spec']}")
     print(f"- record lines read: variants {sum(len(v) for v in lines['variants'].values()):,} "
           f"(of which promoted copies {sum(r['copy'] for v in lines['variants'].values() for r in v):,}), "

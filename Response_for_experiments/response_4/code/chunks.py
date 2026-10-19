@@ -23,9 +23,10 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[3]
 RUNNER_CODE = ROOT / "Response_for_experiments" / "response_1" / "code"
 
-# The recent chunks accepted when this response was updated: chunk 1 (accept-rec1 on grn030,
-# 17 Oct 00:58:53-00:59:44 in data/fleet/logs/grn030-2063860-giants.log).
-ACCEPTED_CHUNKS = (1,)
+# The recent chunks accepted when this response was updated (accept-rec<c> on grn030, in
+# data/fleet/logs/grn030-2063860-giants.log): chunk 1 17 Oct 00:58:53-00:59:44, chunk 2 17 Oct
+# 20:49:55-20:50:38, chunk 3 18 Oct 18:54:48-18:55:42.
+ACCEPTED_CHUNKS = (1, 2, 3)
 
 
 def _import_giants():
@@ -53,12 +54,14 @@ REC_CHUNKS: int = GIANTS.REC_CHUNKS
 chunk_of = GIANTS.chunk_of
 
 CAL = "calibration"
-REC_ACCEPTED = "recent chunk " + ", ".join(str(c) for c in ACCEPTED_CHUNKS)
+REC = {c: f"recent chunk {c}" for c in ACCEPTED_CHUNKS}     # each accepted chunk is a group of its own
 _rest = [c for c in range(1, REC_CHUNKS + 1) if c not in ACCEPTED_CHUNKS]
 REC_REST = f"recent chunks {_rest[0]}-{_rest[-1]}" if _rest else "recent, other chunks"
 POOL = "pool"
-GROUPS = (CAL, REC_ACCEPTED, REC_REST, POOL)
-LABELLED_GROUPS = (CAL, REC_ACCEPTED)      # the groups whose LLM-family requests exist
+GROUPS = (CAL, *REC.values(), REC_REST, POOL)
+LABELLED_GROUPS = (CAL, *REC.values())     # the groups whose LLM-family requests exist
+# The accept steps whose Step A rewrote data/requests/variant_phase.jsonl, in order (giants.py STEPS)
+ACCEPTS = ("accept-cal", *(f"accept-rec{c}" for c in ACCEPTED_CHUNKS))
 
 
 def group_of(priority: int, problem_id: str) -> str:
@@ -68,4 +71,4 @@ def group_of(priority: int, problem_id: str) -> str:
         return CAL
     if p == 2:
         return POOL
-    return REC_ACCEPTED if chunk_of(problem_id) in ACCEPTED_CHUNKS else REC_REST
+    return REC.get(chunk_of(problem_id), REC_REST)

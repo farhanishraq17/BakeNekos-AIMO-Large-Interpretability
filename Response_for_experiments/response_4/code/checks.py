@@ -1,5 +1,5 @@
 """Instruction 4's §4 checks 1-3, and the label tables, for the partial Response 4: calibration and each
-accepted recent chunk (recent chunk 1 since accept-rec1, 17 Oct 00:59).
+accepted recent chunk (chunks.ACCEPTED_CHUNKS: chunks 1-3 since accept-rec3, 18 Oct 18:55).
 
 Why this exists: Step C's own printouts cannot answer the checks group by group. pipeline.py's
 `summary` counts completions over every split, and its `labels` table counts as "labelled" every
@@ -69,7 +69,8 @@ STEP_A_CAL_SHA = "1ccfcea95181b216086fa3591e9485f2bda4add8b37e115269c97bb795923e
 # Each copy of a labelled record snapshot, and the commit whose response_4/sha256.md listed it
 # (None: the working tree's sha256.md, i.e. the snapshot this run checks).
 SNAPSHOTS = [(DATA / "records" / "variants_snapshot_20261015_1201", "94b4d6b"),
-             (DATA / "records" / "variants_snapshot_20261017_0105", None)]
+             (DATA / "records" / "variants_snapshot_20261017_0105", "6691fcb"),
+             (DATA / "records" / "variants_snapshot_20261018_1900", None)]
 
 CELLS = ["qwen35-4b", "skywork-7b", "olmo3-7b-think", "dsr1-qwen3-8b",
          "gptoss-120b-low", "gptoss-120b-medium", "gptoss-120b-high"]
