@@ -16,8 +16,9 @@ The test, run by giants.py on every fp8 start before any request goes out:
 giants.py measures each model's reference once, on a fresh bf16 server with nothing else queued
 (Node.kv_reference), and stores it with that server's cache size and placement. A reference made by
 hand (`python kv_check.py ref --model <model_key> --url http://127.0.0.1:<port>`) has neither, so
-giants.py measures its own instead. Where no bf16 cache exists to compare sizes with (GLM-5.1 on sm120
-cards, giants' rtxray role, 18 Oct), only the numerics test runs, against the h200 reference.
+giants.py measures its own instead. Where no bf16 cache of the same placement exists to compare sizes
+with (GLM-5.1 on sm120 cards, giants' rtxray role, 18 Oct; DeepSeek-R1 on the rtx role, 19 Oct), only
+the numerics test runs, against the h200 reference.
 """
 
 from __future__ import annotations

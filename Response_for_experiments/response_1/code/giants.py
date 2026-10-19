@@ -511,36 +511,50 @@ def placements(model_key: str, role: str = H200) -> list[dict]:
 # tokens, 2.5x its 12 Oct cache) and ran about twice as fast; DeepSeek-R1, the slowest giant after
 # that, got the same test-then-switch (user decision, 13 Oct 14:30). Its dense MLA moves to FlashMLA,
 # 576 B per token and layer in fp8 against 1,152 in bf16, and it has no indexer: one point below its
-# bf16 mem. h200 only: a reference holds for the placements it was measured on.
+# bf16 mem. A reference holds for the placements it was measured on: the capacity test is h200's. On rtx
+# (19 Oct, after the user's "complete with the existing resources asap"; DeepSeek is then the longest
+# pole) DeepSeek's TRITON_MLA decode buffer, not its cache, caps the batch: ~0.25 GiB per sequence
+# (rtx_placements). At 32 sequences it uses ~66% of its 734,848-token bf16 cache (grn074, 18 Oct); an
+# fp8 cache leaves room for 40 sequences (~0.98M tokens), ~1.25x the batch. It runs after the numerics
+# half of the check only, and a failure ends fp8 on rtx alone (its own marker), never on h200. GLM on
+# rtxray is fp8 by hardware (rtxray_placements).
 KV_FP8_MODELS = {"panel-glm": 0.02, "panel-deepseek": 0.01}     # model -> mem given up beside the cache
-_KV_DROPPED: set[str] = set()   # fp8 over in this process even if its marker could not be written
+_KV_DROPPED: set[tuple[str, str]] = set()   # (model, role): fp8 over in this process even without a marker
 
 
-def kv_failed_marker(model_key: str) -> Path:
-    return STATE / f"{model_key}.kv-fp8-failed"
+def kv_failed_marker(model_key: str, role: str = H200) -> Path:
+    """h200's marker keeps its name (it predates other roles' fp8); another role's names the role."""
+    return STATE / (f"{model_key}.kv-fp8-failed" if role == H200 else f"{model_key}.kv-fp8-failed-{role}")
+
+
+def kv_dropped(model_key: str, role: str = H200) -> bool:
+    return (model_key, role) in _KV_DROPPED or kv_failed_marker(model_key, role).exists()
 
 
 def kv_for(step: dict, role: str) -> str:
     """The KV cache a step's server should have: fp8 for the KV_FP8_MODELS' rewrite checks on h200,
-    until it has failed for that model; on rtxray always fp8 (its placements carry it; h200's
-    failure marker is about h200's placements)."""
+    until it has failed for that model there; DeepSeek's on rtx, until it has failed on rtx (its own
+    marker); on rtxray always fp8 for GLM (its placements carry it). One role's failure marker is
+    about that role's placements only."""
     rewrite = step["model_key"] in KV_FP8_MODELS and all(phase == "panel_variants" for phase, _ in step["parts"])
     if role == RTXRAY:      # GLM only runs there
         return "fp8" if rewrite and step["model_key"] == "panel-glm" else "auto"
-    if role == H200 and rewrite \
-            and step["model_key"] not in _KV_DROPPED and not kv_failed_marker(step["model_key"]).exists():
+    if role == RTX:         # DeepSeek only (rtx_placements): until it fails on rtx
+        return "fp8" if rewrite and step["model_key"] == "panel-deepseek" and not kv_dropped("panel-deepseek", RTX) \
+            else "auto"
+    if role == H200 and rewrite and not kv_dropped(step["model_key"]):
         return "fp8"
     return "auto"
 
 
-def kv_failed(model_key: str, why: str) -> None:
-    """fp8 is over for this giant: every later start uses its bf16 placements."""
-    log(f"{model_key}: fp8 KV cache dropped: {why}")
-    _KV_DROPPED.add(model_key)
+def kv_failed(model_key: str, why: str, role: str = H200) -> None:
+    """fp8 is over for this giant on this role: every later start there uses its bf16 placements."""
+    log(f"{model_key}: fp8 KV cache dropped on {role}: {why}")
+    _KV_DROPPED.add((model_key, role))
     try:
-        kv_failed_marker(model_key).write_text(f"{now_iso()} {NAME}: {why}\n")
+        kv_failed_marker(model_key, role).write_text(f"{now_iso()} {NAME}: {why}\n")
     except OSError as exc:      # without it the next start tries fp8 again, and fails again
-        log(f"writing {kv_failed_marker(model_key).name} failed: {exc!r}")
+        log(f"writing {kv_failed_marker(model_key, role).name} failed: {exc!r}")
 
 
 def kv_fp8_placement(model_key: str, role: str, index: int = 0) -> dict:
@@ -561,15 +575,18 @@ def rtx_placements(model_key: str) -> list[dict]:
     only, which splits it evenly; decode context parallelism shards MLA's KV cache, which every
     tensor-parallel rank would otherwise hold whole. Its TRITON_MLA decode reserves max_num_seqs x
     heads x KV splits x 513 fp32 for logits: 32 GiB at 128 sequences ran out of memory, ~8 GiB at 32
-    fits, with 780,672 tokens of KV cache and ~270 tok/s at 32 running (measured 12 Oct). GLM-5.1 and
-    Kimi-K2 have none."""
+    fits, with 780,672 tokens of KV cache and ~270 tok/s at 32 running (measured 12 Oct). With an fp8
+    cache (kv_for; checked by Node.load) the first placement runs 40 sequences: ~2 GiB more buffer,
+    ~0.98M tokens of cache where 32 used ~0.49M on average (18 Oct). GLM-5.1 and Kimi-K2 have none."""
     good, _ = node_gpus()
     if model_key == "panel-qwen":
         return [dict(gpus=good, tp=1, pp=len(good), seqs=512, mem=0.90, extra=["--max-num-batched-tokens", "4096"]),
                 dict(gpus=good, tp=1, pp=len(good), seqs=256, mem=0.85, extra=["--max-num-batched-tokens", "2048"])]
     if model_key == "panel-deepseek":
-        return [dict(gpus=good, tp=len(good), pp=1, seqs=32, mem=0.94,
-                     extra=["--decode-context-parallel-size", str(len(good)), "--max-num-batched-tokens", "2048"])]
+        bf16 = dict(gpus=good, tp=len(good), pp=1, seqs=32, mem=0.94,
+                    extra=["--decode-context-parallel-size", str(len(good)), "--max-num-batched-tokens", "2048"])
+        fp8 = dict(bf16, seqs=40, kv="fp8", extra=[*bf16["extra"], "--kv-cache-dtype", "fp8"])
+        return ([] if kv_dropped(model_key, RTX) else [fp8]) + [bf16]
     return []
 
 
@@ -834,9 +851,10 @@ def start_server(model_key: str, spares: Spares, role: str = H200, mind=lambda: 
     In Ray mode the cards are the Ray cluster's: none here to free, wait for or leave to spares.
     `mind`, called once a minute of a long start, raises Abandon when the step is no longer this
     node's to run. `skip` placements are passed over: their server died mid-step on this node.
-    `kv` "fp8" tries kv_fp8_placement (on placement `kv_index`) first; if it does not start on free
-    cards, fp8 is over (kv_failed).
-    The started server carries its placement's index as `placement` (None for the fp8 one), its
+    `kv` "fp8" on h200 tries kv_fp8_placement (on placement `kv_index`) first; on rtx, the fp8
+    placement rtx_placements lists first (kept only when fp8 is asked for); if it does not start on
+    free cards, fp8 is over on that role (kv_failed).
+    The started server carries its placement's index as `placement` (None for h200's fp8 one), its
     cache as `kv`, and where its log began as `log_offset`."""
     m = MODELS[model_key]
     marker = Path(runner.HF_HOME) / "done" / DOWNLOAD_KEY[model_key]
@@ -851,8 +869,10 @@ def start_server(model_key: str, spares: Spares, role: str = H200, mind=lambda: 
     log_path = FLEET / "logs" / f"{NAME}-{model_key}.server.log"
     base = placements(model_key, role)
     options = [(i, pl) for i, pl in enumerate(base) if i >= min(skip, len(base) - 1)]
-    if kv == "fp8" and base:
+    if kv == "fp8" and base and role == H200:
         options.insert(0, (None, kv_fp8_placement(model_key, role, kv_index)))
+    if role == RTX and kv != "fp8":     # rtx's fp8 placement only when asked for, and so checked (Node.load)
+        options = [(i, pl) for i, pl in options if pl.get("kv") != "fp8"]
     for n, (i, pl) in enumerate(options):
         mind()
         if not ray:
@@ -881,9 +901,10 @@ def start_server(model_key: str, spares: Spares, role: str = H200, mind=lambda: 
         except runner.ServerDied as exc:
             log(f"{model_key} server failed to start with {pl}: {exc}")
             server.stop()
-            if i is None:       # h200's tested fp8 placement (rtxray's own carry fp8 under an index)
+            # h200's tested fp8 placement (index None), or rtx's fp8 first placement (rtxray has no other)
+            if i is None or (role == RTX and pl.get("kv") == "fp8"):
                 if free:
-                    kv_failed(model_key, f"the server did not start: {exc}")
+                    kv_failed(model_key, f"the server did not start: {exc}", H200 if i is None else RTX)
                 else:           # a process left on the cards (12 Oct 18:51): fp8 is not to blame
                     log(f"{model_key}: fp8 start failed on cards still in use; tried again at the next start")
             mind()
@@ -1326,6 +1347,19 @@ class Node:
             self.watch = LogWatch(self.server.log_path)
             self.gen = self.moved = None
             return
+        if self.role == RTX and kv == "fp8":
+            # rtx_placements puts the fp8 placement first while it has not failed there; the numerics
+            # half of kv_check against the bf16 reference (h200's), and on failure (its marker now
+            # written) the bf16 placement, the only one left
+            self.server = start_server(model_key, self.spares, self.role, self.mind, self.skip.get(model_key, 0), "fp8")
+            self.server_key = model_key
+            if self.server.kv == "fp8" and not self.kv_passes(model_key, capacity=False):
+                self.stop_server()
+                self.server = start_server(model_key, self.spares, self.role, self.mind, self.skip.get(model_key, 0))
+                self.server_key = model_key
+            self.watch = LogWatch(self.server.log_path)
+            self.gen = self.moved = None
+            return
         kv_index = self.kv_reference(model_key) if kv == "fp8" else 0
         self.server = start_server(model_key, self.spares, self.role, self.mind, self.skip.get(model_key, 0), kv,
                                    kv_index)
@@ -1370,7 +1404,8 @@ class Node:
 
     def kv_passes(self, model_key: str, capacity: bool = True) -> bool:
         """kv_check on the fp8 server just started, before it serves a request; a failure ends fp8
-        on h200. capacity False: the log-likelihood test only (rtxray: no bf16 cache to compare)."""
+        on h200 or rtx (each its own marker). capacity False: the log-likelihood test only (rtx's
+        DeepSeek and rtxray's GLM: no bf16 cache of that placement to compare)."""
         import kv_check
         log(f"{model_key}: checking the fp8 KV cache against the bf16 reference")
         try:
@@ -1380,8 +1415,8 @@ class Node:
             ok, details = False, {"why": f"the check failed to run: {exc!r}"[:500]}
         log(f"{model_key}: fp8 KV check {'passed' if ok else 'FAILED'}: {json.dumps(details)}")
         self.kv_details = details
-        if not ok and self.role == H200:
-            kv_failed(model_key, details.get("why", "check failed"))
+        if not ok and self.role in (H200, RTX):     # rtxray: Node.load decides (no bf16 to fall back to)
+            kv_failed(model_key, details.get("why", "check failed"), self.role)
         return ok
 
     def mind(self) -> None:
@@ -1512,8 +1547,8 @@ class Node:
     def run_gpu(self, step: dict) -> None:
         name, model_key = step["name"], step["model_key"]
         batches = requests_for(model_key, step["parts"], step["part"], step["chunk"])
-        # an fp8 death on h200 costs bf16 none of its 3 tries (rtxray has no bf16 to fall back to)
-        for attempt in range(3 + (self.role == H200 and kv_for(step, self.role) == "fp8")):
+        # an fp8 death on h200 or rtx costs bf16 none of its 3 tries (rtxray has no bf16 to fall back to)
+        for attempt in range(3 + (self.role in (H200, RTX) and kv_for(step, self.role) == "fp8")):
             self.mind()
             left = sum(len({r["request_id"] for r in rows} - runner.done_ids(phase, model_key)) for phase, rows in batches)
             if not left:        # finished by an earlier holder or attempt: no giant to load for nothing
@@ -1539,10 +1574,10 @@ class Node:
             except runner.ServerDied as exc:
                 self.mind()     # stopped by tick for a lost lease or another step list: no retry
                 log(f"SERVER DIED in {name} (attempt {attempt + 1}): {exc}")
-                if self.server is not None and getattr(self.server, "kv", "auto") == "fp8" and self.role == H200:
+                if self.server is not None and getattr(self.server, "kv", "auto") == "fp8" and self.role in (H200, RTX):
                     # its larger batch outgrew the memory left beside the cache: back to bf16, at the
                     # placement that held before
-                    kv_failed(model_key, f"the server died mid-step in {name}: {exc}")
+                    kv_failed(model_key, f"the server died mid-step in {name}: {exc}", self.role)
                 elif self.server is not None and model_key == "panel-glm":
                     # the next start begins one placement on: this one's memory did not hold. GLM
                     # only: DeepSeek's next placement is the 8-stage one over the throttled GPU 2
