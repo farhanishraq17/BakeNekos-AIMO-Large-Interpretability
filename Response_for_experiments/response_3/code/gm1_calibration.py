@@ -1,26 +1,38 @@
-"""Response 3: gate G-M1 on calibration (accept-cal) and on calibration + recent chunk 1 (accept-rec1),
+"""Response 3: gate G-M1 on calibration (accept-cal) and on each accepted recent chunk (accept-rec<c>),
 and why rewrites were not confirmed.
 
 Why this script exists. Each accept of `giants.py` runs Step D on a view of the panel records: accept-cal
-(grn030, 15 Oct 11:10) on calibration alone, accept-rec1 (grn030, 17 Oct 00:59) on calibration plus
-recent chunk 1. So in the g_m1.csv an accept prints, `verified`, `confirmed`, `selected` and `survival`
-cover the records of its view, while `candidates` and `passed_checks` count every row of
-candidates.parquet (recent included) and the typos row counts all 672 problems. The committed files are
-accept-rec1's since collect.py 3 copied them on 17 Oct 01:03; accept-cal's are in git at ACCEPT_CAL.
-This script prints the tables as the accepts printed them, then the same columns per split, the survival
-verdict against the pre-registered bar, and the facts behind the verdict:
+(grn030, 15 Oct 11:10) on calibration alone, accept-rec<c> on calibration plus recent chunks 1..c
+(accept-rec1 17 Oct 00:59, accept-rec2 17 Oct 20:50, accept-rec3 18 Oct 18:55). So in the g_m1.csv an
+accept prints, `verified`, `confirmed`, `selected` and `survival` cover the records of its view, while
+`candidates` and `passed_checks` count every row of candidates.parquet (recent included) and the typos
+row counts all 672 problems. Every accept rewrites the same derived files, and collect.py 3 copies the
+latest into the response: the committed files are the last accept's (section `gm1` names which, by
+matching the committed g_m1.csv to the accepts' printouts). Earlier accepts' files survive in git where a
+commit took them (EARLIER: accept-cal's at 0225c41, accept-rec1's at 6691fcb; accept-rec2's were never
+committed) and as printouts in the giants logs. This script prints the tables as the accepts printed them,
+checks each printout against what can be compared with it, then gives the same columns per split, the
+survival verdict against the pre-registered bar (a verdict only on the committed g_m1.csv's view; any
+split or chunk alone is compared with 0.90 descriptively), and the facts behind the verdict:
 
+  * each accept's printout against cmd_accept's aggregation of the committed variants.parquet restricted
+    to that accept's view (later chunks' rewrite flags cleared: a rewrite's verified, confirmed and
+    selected flags depend only on its own problem's panel records), and against its own committed
+    g_m1.csv where one exists (`gm1`);
   * why each verified candidate was or was not confirmed, under the grader accept used
     (pipeline.extract_answer on pipeline.reply_content, pipeline.modal, pipeline.panel_confirms):
     which panel model's strict modal answer missed the key, and whether it missed with no answer,
-    a tie or another integer; on calibration (section `reasons`) and on recent chunk 1 (`rec1`);
+    a tie or another integer; on calibration (section `reasons`) and on each recent chunk (`rec<c>`);
   * each panel model's answered / truncated / finished-without-answer rates on the rewrites and
-    originals, and the reply format of every finished reply without an answer (`formats`, `rec1`);
-  * how many variants each problem ends up with, per family (`problems`, `rec1`);
+    originals, and the reply format of every finished reply without an answer (`formats`, `rec<c>`);
+  * how many variants each problem ends up with, per family (`problems`, `rec<c>`);
   * the record summary on one split alone: pipeline.cmd_summary's table, which the committed
     panel_summary.csv cannot give, because collect.py writes it from merged record files that also
-    hold later chunks' records (`summary`, `rec1`);
-  * human_check.md, which every accept samples afresh from all selected variants (`rec1`).
+    hold later chunks' records (`summary`, `rec<c>`, `recent`);
+  * the columns by split and the verdict on calibration, on each accepted chunk and on all of them
+    together, which is the committed g_m1.csv's view (`recent`);
+  * human_check.md, which every accept samples afresh from all selected variants, against the
+    earlier committed versions (`recent`).
 
 It regrades nothing and computes no survival under any other grader: every answer is the one the
 graded files already hold (the formats code re-derives them from the reply texts only to prove it is
@@ -30,9 +42,10 @@ Inputs, all read-only:
   Response_for_experiments/response_3/   g_m1.csv, variants.parquet, candidates.parquet, keys.json,
                                          graded_panel_variants.parquet, graded_panel_originals.parquet,
                                          human_check.md, panel_summary.csv (for comparison only)
-  the same files at commit ACCEPT_CAL    accept-cal's versions (`git show`, read into memory)
+  the same files at the EARLIER commits  earlier accepts' versions (`git show`, read into memory)
   data/derived/                          the same files as the last accept wrote them (compared by sha256)
-  data/fleet/logs/grn030-2063860-giants.log   every accept's printout, compared with the g_m1.csv files
+  data/fleet/logs/*-giants.log           every accept's printout, on whichever node ran it, compared with
+                                         the g_m1.csv files
   data/records/panel_variants/<model>.jsonl, data/records/panel_originals/<model>.jsonl
                                          reply texts (formats code only); only the request ids of the
                                          graded file are read, so the numbers of a split do not move
@@ -41,7 +54,7 @@ Inputs, all read-only:
   data/inputs/problems.jsonl             through giants.chunk_of, which reads it to cut the recent split
   Instructions_for_experiments/instruction_3.md, PLAN.md, protocols/   the G-M1 bar, quoted
   scripts/pipeline.py                    imported for its grading functions
-  Response_for_experiments/response_1/code/giants.py   imported for chunk_of (see giants_module)
+  Response_for_experiments/response_1/code/giants.py   imported for chunk_of (steps.giants_module)
 No bytecode is written by any of these imports.
 
 Keys are the problems' published answers plus Step B's consensus keys, as the graded files carry
@@ -49,20 +62,20 @@ them. No official robustness label is read (nothing under data/hf/ or data/offic
 
     .venv/bin/python Response_for_experiments/response_3/code/gm1_calibration.py [section ...]
 
-Sections: gm1, calibration, reasons, formats, problems, summary, rec1 (default: all). Times are MDT (UTC-6).
+Sections: gm1, calibration, reasons, formats, problems, summary, rec1 .. rec6 (one per recent chunk; a
+chunk without graded rows says so), recent (default: all of them but the rec<c> of chunks not yet
+accepted). Times are MDT (UTC-6).
 """
 
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import io
 import json
 import re
 import statistics
 import subprocess
 import sys
-import types
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -73,14 +86,20 @@ import pandas as pd  # noqa: E402
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts"))
 import pipeline  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import steps as S  # noqa: E402  (Response 3's readers: chunk_map, and the one giants.py loader)
 
 RESP = ROOT / "Response_for_experiments" / "response_3"
 RESP_REL = "Response_for_experiments/response_3"
 DERIVED = ROOT / "data" / "derived"
 RECORDS = ROOT / "data" / "records"
-GIANTS_LOG = ROOT / "data" / "fleet" / "logs" / "grn030-2063860-giants.log"
+LOGS = ROOT / "data" / "fleet" / "logs"   # every node's <node>-<job>-giants.log: an accept may run on any of them
 GIANTS_PY = ROOT / "Response_for_experiments" / "response_1" / "code" / "giants.py"
 ACCEPT_CAL = "0225c41"  # the commit that holds accept-cal's g_m1.csv, variants.parquet, graded file, human_check.md
+ACCEPT_REC1 = "6691fcb"  # the commit that holds accept-rec1's (17 Oct update)
+# Earlier accepts whose Step D files a commit took, in order. accept-rec2's never were: accept-rec3 rewrote
+# data/derived/ before collect.py 3 ran again. The latest accept's files are the working tree's.
+EARLIER = {"accept-cal": ACCEPT_CAL, "accept-rec1": ACCEPT_REC1}
 MDT = timezone(timedelta(hours=-6))  # October 2026, before the change to MST on 1 Nov
 BAR = 0.90  # G-M1, quoted from its pre-registration by section `gm1`
 SPLIT = {0: "cal", 1: "rec", 2: "pool"}
@@ -120,45 +139,10 @@ def git_bytes(commit: str, rel: str) -> bytes:
 # inputs
 # ---------------------------------------------------------------------------------------------
 
-_GIANTS: list = []
-
-
 def giants_module():
     """giants.py, imported read-only, for its own chunk_of (the function that cut the recent split).
-
-    giants.py imports runner and fleet, and runner's module level reads vLLM's package metadata
-    (`ENGINE = f"vllm=={importlib.metadata.version('vllm')}"`), which this .venv does not have. So for
-    this one import, `runner` and `fleet` are stand-in modules holding only what giants.py's module
-    level and chunk_of use: runner.read_jsonl (copied from runner.py), DATA, FLEET, MODELS, log,
-    now_iso. giants.py's module level only defines constants, functions and the STEPS table; nothing
-    of it runs beyond that, and sys.modules and sys.path are restored afterwards.
-    """
-    if _GIANTS:
-        return _GIANTS[0]
-
-    def read_jsonl(path: Path) -> list[dict]:          # runner.read_jsonl, verbatim
-        with open(path, encoding="utf-8") as handle:
-            return [json.loads(line) for line in handle if line.strip()]
-
-    runner = types.ModuleType("runner")
-    runner.DATA, runner.FLEET, runner.MODELS = ROOT / "data", ROOT / "data" / "fleet", pipeline.MODELS
-    runner.read_jsonl, runner.log, runner.now_iso = read_jsonl, (lambda *a, **k: None), (lambda: "")
-    saved = {k: sys.modules.get(k) for k in ("runner", "fleet", "giants")}
-    path = list(sys.path)
-    sys.modules.update(runner=runner, fleet=types.ModuleType("fleet"))
-    try:
-        spec = importlib.util.spec_from_file_location("giants", GIANTS_PY)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-    finally:
-        for k, m in saved.items():
-            if m is None:
-                sys.modules.pop(k, None)
-            else:
-                sys.modules[k] = m
-        sys.path[:] = path
-    _GIANTS.append(mod)
-    return mod
+    steps.giants_module is the one loader (stand-in runner and fleet modules; see its docstring)."""
+    return S.giants_module()
 
 
 _D: dict = {}
@@ -169,8 +153,8 @@ def data() -> dict:
 
     graded_panel_originals.parquet holds panel-qwen's records for all 672 problems, so it gives every
     problem its priority without reading data/inputs; giants.chunk_of gives a recent problem its chunk.
-    `gv` is the calibration part of the graded file (what accept-cal graded), `gv_rec1` its recent
-    chunk-1 part; `gv_all` the whole file (what accept-rec1 graded).
+    `scope` is "cal", "rec<c>" or "pool". `gv` is the calibration part of the graded file (what
+    accept-cal graded); `gv_all` the whole file (what the committed, latest accept graded).
     """
     if _D:
         return _D
@@ -190,9 +174,49 @@ def data() -> dict:
     gv_all["scope"] = gv_all.problem_id.map(scope)
     _D.update(go=go, prio=prio, scope=scope, variants=variants,
               candidates=pd.read_parquet(RESP / "candidates.parquet"), gv_all=gv_all,
-              gv=gv_all[gv_all.priority == 0].drop(columns="scope").reset_index(drop=True),
-              gv_rec1=gv_all[gv_all.scope == "rec1"].drop(columns="scope").reset_index(drop=True))
+              gv=gv_all[gv_all.priority == 0].drop(columns="scope").reset_index(drop=True))
     return _D
+
+
+def graded(scopes: set[str]) -> pd.DataFrame:
+    """The committed graded file's rows of these scopes, as accept saved them (no `scope` column)."""
+    g = data()["gv_all"]
+    return g[g.scope.isin(scopes)].drop(columns="scope").reset_index(drop=True)
+
+
+def accepted_chunks() -> list[int]:
+    """Recent chunks with rows in the committed graded file: those the committed accept judged."""
+    return sorted(int(s[3:]) for s in set(data()["gv_all"].scope) if s.startswith("rec"))
+
+
+def view_scopes(upto: int) -> set[str]:
+    """giants.panel_records_through's view of an accept: calibration, and recent chunks <= upto."""
+    return {"cal"} | {f"rec{c}" for c in range(1, upto + 1)}
+
+
+def chunks_text(upto: int) -> str:
+    return "" if upto == 0 else " + chunk 1" if upto == 1 else f" + chunks 1-{upto}"
+
+
+def accept_upto(step: str) -> int:
+    """accept-cal judged calibration alone (0); accept-rec<c> calibration and chunks 1..c."""
+    return 0 if step == "accept-cal" else int(step.rsplit("rec", 1)[1])
+
+
+def view_variants(variants: pd.DataFrame, upto: int) -> pd.DataFrame:
+    """variants.parquet as an accept of view `upto` wrote it, rebuilt from a later accept's file.
+
+    cmd_accept marks a candidate verified when its panel records are in the view, confirmed when the
+    panel's strict modal answers equal the key, and selected among its own problem and family's
+    confirmed ones (KEEP_PER_FAMILY by candidate order): each flag depends on the candidate's own
+    problem only. So clearing the flags of the rewrites outside the view gives the earlier accept's
+    file; typos stay, confirmed and selected by construction for every problem.
+    """
+    v = variants.copy()
+    out = (v.family != "typos") & ~v.scope.isin(view_scopes(upto))
+    for col in ("verified", "confirmed", "selected"):
+        v.loc[out, col] = False
+    return v.drop(columns=[c for c in ("priority", "scope", "group") if c in v.columns])
 
 
 def gm1_table(variants: pd.DataFrame) -> pd.DataFrame:
@@ -208,22 +232,33 @@ def gm1_table(variants: pd.DataFrame) -> pd.DataFrame:
 
 
 def accept_printouts() -> list[dict]:
-    """Every accept printout in grn030's giants log: its step, stamp, view and table lines."""
-    lines = GIANTS_LOG.read_text(encoding="utf-8", errors="replace").splitlines()
-    out, step = [], None
-    for i, line in enumerate(lines):
-        m = re.match(r"^\[\d\d-\d\d \d\d:\d\d:\d\d\] === step (\S+)$", line)
-        if m:
-            step = m.group(1)
-        if " cpu: accept --panel-records " in line and i + 1 < len(lines) and lines[i + 1].startswith("| family | candidates"):
-            block = []
-            for x in lines[i + 1:]:
-                if not x.startswith("|"):
-                    break
-                block.append(x)
-            view = re.search(r"/(\.accept-view-[^/]+)/", line)
-            out.append(dict(step=step, stamp=line[1:15], view=view.group(1) if view else "(none)", block=block))
-    return out
+    """Every accept printout in every giants log (accept-rec<c> may run on grn030 or on an rtx node):
+    its step, node, stamp, view and table lines, in time order."""
+    out = []
+    for log in sorted(LOGS.glob("*-giants.log")):
+        lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
+        step = None
+        for i, line in enumerate(lines):
+            m = re.match(r"^\[\d\d-\d\d \d\d:\d\d:\d\d\] === step (\S+)$", line)
+            if m:
+                step = m.group(1)
+            if " cpu: accept --panel-records " in line and i + 1 < len(lines) and lines[i + 1].startswith("| family | candidates"):
+                block = []
+                for x in lines[i + 1:]:
+                    if not x.startswith("|"):
+                        break
+                    block.append(x)
+                view = re.search(r"/(\.accept-view-[^/]+)/", line)
+                out.append(dict(step=step, node=log.name.split("-giants")[0], stamp=line[1:15],
+                                view=view.group(1) if view else "(none)", block=block))
+    return sorted(out, key=lambda a: a["stamp"])   # "MM-DD HH:MM:SS", one year
+
+
+def committed_accept() -> str | None:
+    """The accept whose printout equals the committed g_m1.csv (the last such, if several do)."""
+    printed = pipeline.markdown(pd.read_csv(RESP / "g_m1.csv")).splitlines()
+    hits = [a["step"] for a in accept_printouts() if a["block"] == printed]
+    return hits[-1] if hits else None
 
 
 # ---------------------------------------------------------------------------------------------
@@ -273,36 +308,65 @@ def section_gm1() -> None:
     rows = []
     for name in names:
         ours, theirs = RESP / name, DERIVED / name
-        old = hashlib.sha256(git_bytes(ACCEPT_CAL, f"{RESP_REL}/{name}")).hexdigest()
         rows.append([f"`{name}`", ours.stat().st_size, f"`{sha256(ours)}`",
-                     "yes" if theirs.exists() and sha256(theirs) == sha256(ours) else "no",
-                     "yes" if old == sha256(ours) else "no"])
-    print(f"Files read (Response_for_experiments/response_3/), whether each is byte-identical to data/derived/'s, "
-          f"and to its version at {ACCEPT_CAL} (accept-cal's):\n")
-    print(table(["file", "bytes", "sha256", "= data/derived", f"= {ACCEPT_CAL}"], rows))
+                     "yes" if theirs.exists() and sha256(theirs) == sha256(ours) else "no"]
+                    + ["yes" if hashlib.sha256(git_bytes(c, f"{RESP_REL}/{name}")).hexdigest() == sha256(ours) else "no"
+                       for c in EARLIER.values()])
+    print("Files read (Response_for_experiments/response_3/), whether each is byte-identical to data/derived/'s, "
+          "and to the earlier accepts' committed versions:\n")
+    print(table(["file", "bytes", "sha256", "= data/derived"] + [f"= {c} ({a}'s)" for a, c in EARLIER.items()], rows))
 
     g = pd.read_csv(RESP / "g_m1.csv")
-    g_cal = pd.read_csv(io.BytesIO(git_bytes(ACCEPT_CAL, f"{RESP_REL}/g_m1.csv")))
-    printed, printed_cal = pipeline.markdown(g), pipeline.markdown(g_cal)
+    printed = pipeline.markdown(g)
+    latest = committed_accept()
     print("\n`pipeline.markdown(g_m1.csv)`, the call cmd_accept prints with, on the committed file:\n")
     print(printed)
-    print(f"\nThe accept printouts in {GIANTS_LOG.relative_to(ROOT)} (`cpu: accept` line, then the table):\n")
+    print(f"\n**The committed files are {latest or 'NO accept'}'s**: the accept whose printout equals the committed "
+          f"g_m1.csv.\n")
+
+    # Each printout against what can be compared with it, like with like: (a) cmd_accept's aggregation of the
+    # committed variants.parquet restricted to that accept's view (view_variants); (b) that accept's own
+    # g_m1.csv where a commit took it (EARLIER), or the committed file for the latest accept.
+    v = data()["variants"]
+    print(f"The accept printouts in every giants log ({LOGS.relative_to(ROOT)}/*-giants.log; `cpu: accept` line, then "
+          f"the table):\n")
     rows = []
     for a in accept_printouts():
-        rows.append([a["step"], f"[{a['stamp']}]", f"`{a['view']}`", len(a["block"]),
-                     "yes" if a["block"] == printed.splitlines() else "no",
-                     "yes" if a["block"] == printed_cal.splitlines() else "no"])
-    print(table(["step", "cpu: accept line", "view", "table lines", "= g_m1.csv (committed)",
-                 f"= g_m1.csv at {ACCEPT_CAL}"], rows))
+        upto = accept_upto(a["step"])
+        rebuilt = pipeline.markdown(gm1_table(view_variants(v, upto))).splitlines()
+        if a["step"] in EARLIER:
+            own_name = f"g_m1.csv at {EARLIER[a['step']]}"
+            own = pipeline.markdown(pd.read_csv(io.BytesIO(git_bytes(EARLIER[a["step"]], f"{RESP_REL}/g_m1.csv")))).splitlines()
+        elif a["step"] == latest:
+            own_name, own = "the committed g_m1.csv", printed.splitlines()
+        else:
+            own_name, own = "never committed", None
+        rows.append([a["step"], a["node"], f"[{a['stamp']}]", f"`{a['view']}`", "calibration" + chunks_text(upto),
+                     len(a["block"]), "yes" if a["block"] == rebuilt else "NO",
+                     own_name + (": " + ("yes" if a["block"] == own else "NO") if own is not None else "")])
+    print(table(["step", "node (giants log)", "cpu: accept line", "view", "records judged", "table lines",
+                 "= cmd_accept's aggregation of the committed variants.parquet on that view",
+                 "= that accept's own g_m1.csv"], rows))
+    print("\n(The view's rebuild clears the verified, confirmed and selected flags of every rewrite outside the "
+          "view; view_variants says why that gives the earlier accept's variants.parquet.)\n")
 
-    v = data()["variants"]
     again = gm1_table(v.drop(columns=["priority", "scope"]))
     same = again.round(12).equals(g.round(12)) if list(again.columns) == list(g.columns) else False
-    v_cal = pd.read_parquet(io.BytesIO(git_bytes(ACCEPT_CAL, f"{RESP_REL}/variants.parquet")))
-    again_cal = gm1_table(v_cal)
-    same_cal = again_cal.round(12).equals(g_cal.round(12)) if list(again_cal.columns) == list(g_cal.columns) else False
-    print(f"\ncmd_accept's aggregation re-run on variants.parquet gives g_m1.csv again: {'yes' if same else 'NO'}; "
-          f"on {ACCEPT_CAL}'s variants.parquet it gives {ACCEPT_CAL}'s g_m1.csv: {'yes' if same_cal else 'NO'}\n")
+    print(f"cmd_accept's aggregation re-run on the committed variants.parquet gives the committed g_m1.csv again: "
+          f"{'yes' if same else 'NO'}")
+    for step, c in EARLIER.items():
+        g_c = pd.read_csv(io.BytesIO(git_bytes(c, f"{RESP_REL}/g_m1.csv")))
+        v_c = pd.read_parquet(io.BytesIO(git_bytes(c, f"{RESP_REL}/variants.parquet")))
+        again_c = gm1_table(v_c)
+        same_c = again_c.round(12).equals(g_c.round(12)) if list(again_c.columns) == list(g_c.columns) else False
+        rebuilt_v = view_variants(v, accept_upto(step)).set_index("variant_id")
+        flags = ["verified", "confirmed", "selected"]
+        vc = v_c.set_index("variant_id")
+        same_flags = set(vc.index) == set(rebuilt_v.index) and (vc[flags] == rebuilt_v.loc[vc.index, flags]).all().all()
+        print(f"- {step} ({c}): its aggregation on its own variants.parquet gives its g_m1.csv: "
+              f"{'yes' if same_c else 'NO'}; its variants.parquet's flags equal the committed file's rebuilt on its "
+              f"view: {'yes' if same_flags else 'NO'}")
+    print()
     bar_quotes()
 
 
@@ -345,13 +409,13 @@ def section_calibration() -> None:
             continue
         s = t.confirmed / t.verified
         rows.append([t.family, int(t.verified), int(t.confirmed), f"{s:.3f}", f"{g.loc[t.family, 'survival']:.3f}",
-                     f">= {BAR:.2f}", "meets the bar" if s >= BAR else "below the bar"])
+                     f">= {BAR:.2f}", verdict(s, committed_accept() == "accept-cal")])
     tot_v, tot_c = int(cal[cal.family != "typos"].verified.sum()), int(cal[cal.family != "typos"].confirmed.sum())
     rows.append(["all four", tot_v, tot_c, f"{tot_c / tot_v:.3f}", "-", "-", "(not a gate quantity)"])
     print(table(["family", "verified", "confirmed", "survival (calibration)",
                  f"survival in accept-cal's g_m1.csv ({ACCEPT_CAL})", "bar", "verdict"], rows))
     print("\n`typos` has verified = 0 by construction (cmd_accept sets verified=False, confirmed=True), "
-          "so it has no survival. human_check.md: section `rec1`.\n")
+          "so it has no survival. human_check.md: section `recent`.\n")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -768,7 +832,7 @@ def section_summary() -> None:
 
 
 # ---------------------------------------------------------------------------------------------
-# rec1: accept-rec1, on calibration + recent chunk 1
+# rec<c>: one recent chunk, as the accept that took it in judged it; recent: all of them together
 # ---------------------------------------------------------------------------------------------
 
 def sample_rule(variants: pd.DataFrame) -> list[str]:
@@ -777,11 +841,16 @@ def sample_rule(variants: pd.DataFrame) -> list[str]:
     return [vid for f in pipeline.FAMILIES for vid in s[s.family == f].sort_values("h").head(10).variant_id]
 
 
-def human_check_report(v_now: pd.DataFrame, v_cal: pd.DataFrame) -> None:
+def human_check_report(latest: str | None) -> None:
+    """The committed human_check.md against every earlier committed version (EARLIER)."""
     scope = data()["scope"]
-    texts = {"accept-rec1 (committed)": (RESP / "human_check.md").read_text(encoding="utf-8"),
-             f"accept-cal ({ACCEPT_CAL})": git_bytes(ACCEPT_CAL, f"{RESP_REL}/human_check.md").decode("utf-8")}
-    rules = {"accept-rec1 (committed)": sample_rule(v_now), f"accept-cal ({ACCEPT_CAL})": sample_rule(v_cal)}
+    v_now = data()["variants"]
+    now_name = f"{latest or '?'} (committed)"
+    texts = {now_name: (RESP / "human_check.md").read_text(encoding="utf-8")}
+    rules = {now_name: sample_rule(v_now)}
+    for step, c in EARLIER.items():
+        texts[f"{step} ({c})"] = git_bytes(c, f"{RESP_REL}/human_check.md").decode("utf-8")
+        rules[f"{step} ({c})"] = sample_rule(pd.read_parquet(io.BytesIO(git_bytes(c, f"{RESP_REL}/variants.parquet"))))
     ids = {}
     vi = v_now.set_index("variant_id")
     rows = []
@@ -795,32 +864,120 @@ def human_check_report(v_now: pd.DataFrame, v_cal: pd.DataFrame) -> None:
                      "yes" if all(bool(vi.at[i, "selected"]) for i in found if i in vi.index) else "NO",
                      "yes" if found == rules[name] else "NO", ", ".join(f"{k} {n}" for k, n in sorted(by.items()))])
     print(table(["version", "sha256", "variants", "found in variants.parquet (committed)", "answer lines left blank",
-                 "all selected", "= cmd_accept's sample rule re-applied to that accept's variants.parquet", "by split"],
-                rows))
-    now, old = ids["accept-rec1 (committed)"], ids[f"accept-cal ({ACCEPT_CAL})"]
-    print("\nPer family: the committed file against accept-cal's (same 10-per-family rule; a newly selected variant "
-          "with a smaller hash displaces one):\n")
-    rows = []
-    for f in pipeline.FAMILIES:
-        a = [i for i in now if vi.at[i, "family"] == f]
-        b = [i for i in old if vi.at[i, "family"] == f]
-        new = [i for i in a if i not in b]
-        rows.append([f, len(a), len(set(a) & set(b)),
-                     ", ".join(f"{k} {n}" for k, n in sorted(Counter(scope[vi.at[i, "problem_id"]] for i in new).items())) or "-",
-                     ", ".join(f"{k} {n}" for k, n in sorted(Counter(scope[vi.at[i, "problem_id"]] for i in b if i not in a).items())) or "-"])
-    print(table(["family", "variants now", "also in accept-cal's file", "new: by split", "dropped: by split"], rows))
-    print(f"\nIn both files: {len(set(now) & set(old))} of {len(now)} variants.\n")
+                 "selected in the committed variants.parquet",
+                 "= cmd_accept's sample rule re-applied to that accept's own variants.parquet", "by split"], rows))
+    now = ids[now_name]
+    for step, c in EARLIER.items():
+        old = ids[f"{step} ({c})"]
+        print(f"\nPer family: the committed file against {step}'s ({c}; the same 10-per-family rule, a newly selected "
+              f"variant with a smaller hash displaces one):\n")
+        rows = []
+        for f in pipeline.FAMILIES:
+            a = [i for i in now if vi.at[i, "family"] == f]
+            b = [i for i in old if vi.at[i, "family"] == f]
+            new = [i for i in a if i not in b]
+            rows.append([f, len(a), len(set(a) & set(b)),
+                         ", ".join(f"{k} {n}" for k, n in sorted(Counter(scope[vi.at[i, "problem_id"]] for i in new).items())) or "-",
+                         ", ".join(f"{k} {n}" for k, n in sorted(Counter(scope[vi.at[i, "problem_id"]] for i in b if i not in a).items())) or "-"])
+        print(table(["family", "variants now", f"also in {step}'s file", "new: by split", "dropped: by split"], rows))
+        print(f"\nIn both files: {len(set(now) & set(old))} of {len(now)} variants.")
+    print()
 
 
-def section_rec1() -> None:
+DESCRIPTIVE = ("≥ 0.90 (descriptive, not the gate)", "< 0.90 (descriptive, not the gate)")
+
+
+def verdict(sv: float, gate: bool) -> str:
+    """The pre-registered verdict is on g_m1.csv's survival, the committed accept's whole view; any
+    other column (a split or chunk alone) is compared with the same number only descriptively."""
+    if gate:
+        return "meets the bar" if sv >= BAR else "below the bar"
+    return DESCRIPTIVE[0] if sv >= BAR else DESCRIPTIVE[1]
+
+
+def verdict_rows(columns: list[tuple[str, pd.DataFrame]], g: pd.DataFrame | None = None,
+                 gate: str | None = None) -> list[list]:
+    """Survival per LLM family on each (label, gm1_table) column, against the bar (a verdict only in the
+    `gate` column, the committed g_m1.csv's view; descriptive elsewhere); the all-four total."""
+    rows, tots = [], {k: [0, 0] for k, _ in columns}
+    for f in LLM:
+        row = [f]
+        for k, t in columns:
+            x = t.set_index("family").loc[f]
+            sv = x.confirmed / x.verified if x.verified else float("nan")
+            tots[k][0] += int(x.verified)
+            tots[k][1] += int(x.confirmed)
+            row += [f"{int(x.confirmed)} / {int(x.verified)}", f"{sv:.3f}", verdict(sv, k == gate)]
+        if g is not None:
+            row.append(f"{g.set_index('family').at[f, 'survival']:.3f}")
+        rows.append(row)
+    rows.append(["all four (not a gate quantity)"]
+                + [x for k, _ in columns for x in (f"{tots[k][1]} / {tots[k][0]}",
+                                                    f"{tots[k][1] / tots[k][0]:.3f}" if tots[k][0] else "nan", "-")]
+                + (["-"] if g is not None else []))
+    return rows
+
+
+def section_rec(c: int) -> None:
+    """Recent chunk c: what accept-rec<c> added to the committed files, judged on its own."""
     d = data()
-    v, gv_all, gv1, go, scope = d["variants"], d["gv_all"], d["gv_rec1"], d["go"], d["scope"]
+    v, go, scope = d["variants"], d["go"], d["scope"]
+    s = f"rec{c}"
+    gvc = graded({s})
+    print(f"## 7.{c} Recent chunk {c} (accept-rec{c})\n")
+    if gvc.empty:
+        print(f"The committed graded_panel_variants.parquet has no chunk-{c} rows: accept-rec{c} has not run, or its "
+              f"files are not the committed ones (section `gm1` names the committed accept).\n")
+        return
+    print(f"- graded_panel_variants.parquet, chunk-{c} rows: {len(gvc)} rows, {gvc.item_id.nunique()} candidates, "
+          f"errors {int(gvc.error.notna().sum())}")
+    per_item = gvc.groupby(["item_id", "model_key"]).size().unstack(fill_value=0)
+    full = bool((per_item.reindex(columns=PANEL, fill_value=0) == pipeline.PANEL_K).all().all())
+    print(f"- every graded chunk-{c} candidate has {pipeline.PANEL_K} completions from each of the {len(PANEL)} panel "
+          f"models: {'yes' if full else 'NO'}; kv_cache_dtype by model: "
+          + "; ".join(f"{m} " + ", ".join(f"{k} {n}" for k, n in Counter(gvc[gvc.model_key == m].kv_cache_dtype.fillna("(no field)")).items())
+                      for m in PANEL))
+    for step, commit in EARLIER.items():
+        if accept_upto(step) < c:
+            continue
+        old = pd.read_parquet(io.BytesIO(git_bytes(commit, f"{RESP_REL}/graded_panel_variants.parquet")))
+        old = old[old.problem_id.map(scope) == s]
+        a = gvc.sort_values("request_id").reset_index(drop=True)
+        b = old.sort_values("request_id").reset_index(drop=True)
+        print(f"- these rows equal the chunk-{c} rows of {step}'s graded file ({commit}, {len(old)} rows), column for "
+              f"column: {'yes' if a.equals(b) else 'NO'}")
+    vc = v[(v.scope == s) & (v.family != "typos")]
+    print(f"- chunk {c}: verified = passed_checks for every family: "
+          f"{'yes' if (vc.verified == vc.check.eq('ok')).all() else 'NO'}\n")
+
+    t = gm1_table(v[v.scope == s].drop(columns=["priority", "scope"]))
+    print(f"### 7.{c}.1 g_m1 columns, recent chunk {c} only (`pipeline.markdown`)\n")
+    print(pipeline.markdown(t))
+    print(f"\n### 7.{c}.2 Survival per family on chunk {c} alone, against the bar\n")
+    print(table(["family", f"chunk {c}: confirmed / verified", "survival", f"against {BAR:.2f}"],
+                verdict_rows([(s, t)])))
+    print("\n(The pre-registered verdict is on g_m1.csv's survival, the committed accept's whole view: section "
+          "`recent`.)\n")
+
+    reasons_report(gvc, f"recent chunk-{c}", f"### 7.{c}.3")
+    formats_report(gvc, go[go.scope == s].drop(columns="scope"), f"recent chunk {c}", f"### 7.{c}.4")
+    problems_report(sorted(pid for pid, x in scope.items() if x == s), f"recent chunk-{c}", f"### 7.{c}.5")
+    print(f"### 7.{c}.6 Record summary, recent chunk {c} alone (pipeline.cmd_summary's table, copied verbatim; "
+          f"section `summary` explains)\n")
+    print(pipeline.markdown(summary_table(gvc)))
+    print()
+
+
+def section_recent() -> None:
+    """Calibration and every accepted recent chunk together: the committed g_m1.csv's view."""
+    d = data()
+    v, gv_all, scope = d["variants"], d["gv_all"], d["scope"]
     gm = giants_module()
-    print("## 7. accept-rec1: G-M1 on calibration + recent chunk 1\n")
+    latest = committed_accept()
+    upto = accept_upto(latest) if latest else max(accepted_chunks(), default=0)
+    print(f"## 8. Calibration{chunks_text(upto)} together: the committed files ({latest or '?'}'s)\n")
 
     # the chunks: giants.py's own chunk_of against Response 3's copy of it (steps.chunk_map)
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import steps as S
     probs = [json.loads(x) for x in open(ROOT / "data" / "inputs" / "problems.jsonl", encoding="utf-8") if x.strip()]
     rec = [p["problem_id"] for p in probs if int(p["priority"]) == 1]
     copy = S.chunk_map(probs)
@@ -828,120 +985,98 @@ def section_rec1() -> None:
           f"REC_CHUNKS = {gm.REC_CHUNKS}): agrees with steps.chunk_map for {sum(gm.chunk_of(p) == copy[p] for p in rec)} "
           f"of {len(rec)} recent problems; problems per chunk: "
           + ", ".join(f"{c}: {n}" for c, n in sorted(Counter(gm.chunk_of(p) for p in rec).items())))
-
-    # what accept-rec1 graded, and that calibration did not move
-    print(f"- graded_panel_variants.parquet (accept-rec1's): {len(gv_all)} rows; by split: "
+    print(f"- graded_panel_variants.parquet ({latest or '?'}'s): {len(gv_all)} rows; by split: "
           + ", ".join(f"{s} {n} rows, {gv_all[gv_all.scope == s].item_id.nunique()} candidates"
                       for s, n in sorted(Counter(gv_all.scope).items()))
-          + f"; errors {int(gv_all.error.notna().sum())}")
-    per_item = gv1.groupby(["item_id", "model_key"]).size().unstack(fill_value=0)
-    full = bool((per_item[PANEL] == pipeline.PANEL_K).all().all()) and len(per_item.columns) == len(PANEL)
-    print(f"- every graded chunk-1 candidate has {pipeline.PANEL_K} completions from each of the {len(PANEL)} panel models: "
-          f"{'yes' if full else 'NO'}; chunk-1 kv_cache_dtype by model: "
-          + "; ".join(f"{m} " + ", ".join(f"{k} {n}" for k, n in Counter(gv1[gv1.model_key == m].kv_cache_dtype.fillna("(no field)")).items())
-                      for m in PANEL))
-    old = pd.read_parquet(io.BytesIO(git_bytes(ACCEPT_CAL, f"{RESP_REL}/graded_panel_variants.parquet")))
-    a = d["gv"].sort_values("request_id").reset_index(drop=True)
-    b = old.sort_values("request_id").reset_index(drop=True)
-    print(f"- its calibration rows equal accept-cal's whole graded file ({ACCEPT_CAL}, {len(old)} rows), column for "
-          f"column: {'yes' if a.equals(b) else 'NO'}")
-    v_cal = pd.read_parquet(io.BytesIO(git_bytes(ACCEPT_CAL, f"{RESP_REL}/variants.parquet")))
-    m = v.merge(v_cal, on="variant_id", suffixes=("", "_cal"))
-    changed = m[(m.verified != m.verified_cal) | (m.confirmed != m.confirmed_cal) | (m.selected != m.selected_cal)
-                | (m.text.fillna("") != m.text_cal.fillna("")) | (m.check != m.check_cal)]
-    print(f"- variants.parquet against {ACCEPT_CAL}'s: {len(m)} of {len(v)} variant ids in both; rows whose text, check "
-          f"or flags differ, by split: " + (", ".join(f"{k} {n}" for k, n in sorted(Counter(changed.scope).items())) or "none")
-          + f" (verified {int((changed.verified != changed.verified_cal).sum())}, confirmed "
-          f"{int((changed.confirmed != changed.confirmed_cal).sum())}, selected {int((changed.selected != changed.selected_cal).sum())})\n")
+          + f"; errors {int(gv_all.error.notna().sum())}; accepted chunks: {accepted_chunks()}")
+    for step, commit in EARLIER.items():
+        old = pd.read_parquet(io.BytesIO(git_bytes(commit, f"{RESP_REL}/graded_panel_variants.parquet")))
+        a = graded(view_scopes(accept_upto(step))).sort_values("request_id").reset_index(drop=True)
+        b = old.sort_values("request_id").reset_index(drop=True)
+        print(f"- its rows of {step}'s view equal {step}'s whole graded file ({commit}, {len(old)} rows), column for "
+              f"column: {'yes' if a.equals(b) else 'NO'}")
+        v_c = pd.read_parquet(io.BytesIO(git_bytes(commit, f"{RESP_REL}/variants.parquet")))
+        m = v.merge(v_c, on="variant_id", suffixes=("", "_old"))
+        changed = m[(m.verified != m.verified_old) | (m.confirmed != m.confirmed_old) | (m.selected != m.selected_old)
+                    | (m.text.fillna("") != m.text_old.fillna("")) | (m.check != m.check_old)]
+        print(f"- variants.parquet against {step}'s ({commit}): {len(m)} of {len(v)} variant ids in both; rows whose "
+              f"text, check or flags differ, by split: "
+              + (", ".join(f"{k} {n}" for k, n in sorted(Counter(changed.scope).items())) or "none")
+              + f" (verified {int((changed.verified != changed.verified_old).sum())}, confirmed "
+              f"{int((changed.confirmed != changed.confirmed_old).sum())}, selected "
+              f"{int((changed.selected != changed.selected_old).sum())})")
 
     g = pd.read_csv(RESP / "g_m1.csv")
-    print("### 7.1 g_m1.csv as accept-rec1 printed it (cumulative: calibration + recent chunk 1)\n")
+    print(f"\n### 8.1 g_m1.csv, as {latest or '?'} printed it (cumulative: calibration{chunks_text(upto)})\n")
     print(pipeline.markdown(g))
-    print("\n(Identical to the giants log's accept-rec1 printout: section `gm1`.)\n")
+    print("\n(Identical to the giants log's printout: section `gm1`.)\n")
 
-    def scope_group(s: str) -> str:
-        return s if s in ("cal", "rec1", "pool") else "rec2-6"
-
-    print("### 7.2 By split: cmd_accept's columns per split (g_m1.csv sums the rows of each family)\n")
-    v2 = v.assign(group=v.scope.map(scope_group))
+    print("### 8.2 By split: cmd_accept's columns per split (g_m1.csv sums the rows of each family)\n")
     rows = []
-    for grp in ("cal", "rec1", "rec2-6", "pool"):
-        part = v2[v2.group == grp]
-        for t in gm1_table(part.drop(columns=["priority", "scope", "group"])).itertuples():
+    for grp in ["cal"] + [f"rec{c}" for c in range(1, gm.REC_CHUNKS + 1)] + ["pool"]:
+        part = v[v.scope == grp]
+        for t in gm1_table(part.drop(columns=["priority", "scope"])).itertuples():
             rows.append([grp, t.family, part[part.family == t.family].problem_id.nunique(), int(t.candidates),
                          int(t.passed_checks), int(t.verified), int(t.confirmed), int(t.selected),
                          f"{t.survival:.3f}" if pd.notna(t.survival) else "nan", int(t.problems_with_4)])
     print(table(["split", "family", "problems", "candidates", "passed_checks", "verified", "confirmed", "selected",
                  "survival", "problems_with_4"], rows))
 
-    cal = gm1_table(v[v.scope == "cal"].drop(columns=["priority", "scope"]))
-    r1 = gm1_table(v[v.scope == "rec1"].drop(columns=["priority", "scope"]))
-    both = gm1_table(v[v.scope.isin(["cal", "rec1"])].drop(columns=["priority", "scope"]))
-    print("\n### 7.3 g_m1 columns, calibration only (`pipeline.markdown`)\n")
-    print(pipeline.markdown(cal))
-    print("\n### 7.4 g_m1 columns, recent chunk 1 only (`pipeline.markdown`)\n")
-    print(pipeline.markdown(r1))
-    print("\n### 7.5 g_m1 columns, calibration + recent chunk 1 (the records accept-rec1 saw; `pipeline.markdown`)\n")
+    view = v[v.scope.isin(view_scopes(upto))]
+    both = gm1_table(view.drop(columns=["priority", "scope"]))
+    print(f"\n### 8.3 g_m1 columns on calibration{chunks_text(upto)} (the records {latest or '?'} saw; "
+          f"`pipeline.markdown`)\n")
     print(pipeline.markdown(both))
     gi = g.set_index("family")
-    # the four LLM families only: typos rows (and every family's candidates, passed_checks) count all splits
     same = all(int(both.set_index("family").at[f, c]) == int(gi.at[f, c]) for f in LLM
                for c in ("verified", "confirmed", "selected", "problems_with_4"))
-    print(f"\nFor the four LLM families its verified, confirmed, selected and problems_with_4 equal g_m1.csv's: "
-          f"{'yes' if same else 'NO'} (g_m1.csv's candidates and passed_checks, and its typos row, count every split).\n")
+    print(f"\nFor the four LLM families its verified, confirmed, selected and problems_with_4 equal the committed "
+          f"g_m1.csv's: {'yes' if same else 'NO'} (g_m1.csv's candidates and passed_checks, and its typos row, count "
+          f"every split).\n")
 
-    print("### 7.6 Survival per family per split against the bar\n")
-    rows = []
-    tots = {k: [0, 0] for k in ("cal", "rec1", "both")}
-    for f in LLM:
-        row = [f]
-        for k, t in (("cal", cal), ("rec1", r1), ("both", both)):
-            x = t.set_index("family").loc[f]
-            s = x.confirmed / x.verified
-            tots[k][0] += int(x.verified)
-            tots[k][1] += int(x.confirmed)
-            row += [f"{int(x.confirmed)} / {int(x.verified)}", f"{s:.3f}", "meets the bar" if s >= BAR else "below the bar"]
-        row.insert(len(row), f"{gi.at[f, 'survival']:.3f}")
-        rows.append(row)
-    rows.append(["all four (not a gate quantity)"] + [x for k in ("cal", "rec1", "both")
-                                                      for x in (f"{tots[k][1]} / {tots[k][0]}", f"{tots[k][1] / tots[k][0]:.3f}", "-")]
-                + ["-"])
-    print(table(["family", "calibration: confirmed / verified", "survival", f"verdict (>= {BAR:.2f})",
-                 "recent chunk 1: confirmed / verified", "survival", "verdict",
-                 "calibration + chunk 1: confirmed / verified", "survival", "verdict", "survival in g_m1.csv"], rows))
+    print("### 8.4 Survival per family per split against the bar\n")
+    cols = [("cal", gm1_table(v[v.scope == "cal"].drop(columns=["priority", "scope"])))]
+    cols += [(f"rec{c}", gm1_table(v[v.scope == f"rec{c}"].drop(columns=["priority", "scope"]))) for c in range(1, upto + 1)]
+    cols += [(f"cal+rec1-{upto}", both)]
+    head = ["family"]
+    for k, _ in cols:
+        head += [f"{k}: confirmed / verified", "survival",
+                 f"verdict (>= {BAR:.2f}, the gate: g_m1.csv's view)" if k == cols[-1][0] else f"against {BAR:.2f}"]
+    print(table(head + ["survival in g_m1.csv"], verdict_rows(cols, g, gate=cols[-1][0])))
+    if upto >= 2:
+        later = gm1_table(v[v.scope.isin({f"rec{c}" for c in range(2, upto + 1)})].drop(columns=["priority", "scope"]))
+        print(f"\nChunks 2-{upto} together (descriptive):\n")
+        print(table(["family", f"rec2-{upto}: confirmed / verified", "survival", f"against {BAR:.2f}"],
+                    verdict_rows([(f"rec2-{upto}", later)])))
     print()
 
-    reasons_report(gv1, "recent chunk-1", "### 7.7")
-    formats_report(gv1, go[go.scope == "rec1"].drop(columns="scope"), "recent chunk 1", "### 7.8")
-    problems_report(sorted(pid for pid, s in scope.items() if s == "rec1"), "recent chunk-1", "### 7.9")
-
-    print("### 7.10 problems_with_4 per split and family (cmd_accept's column)\n")
+    print("### 8.5 problems_with_4 per split and family (cmd_accept's column)\n")
     rows = []
-    for grp in ("cal", "rec1", "cal+rec1", "rec2-6", "pool", "all (g_m1.csv)"):
-        part = (v2 if grp == "all (g_m1.csv)" else v2[v2.group.isin(["cal", "rec1"])] if grp == "cal+rec1"
-                else v2[v2.group == grp])
-        t = gm1_table(part.drop(columns=["priority", "scope", "group"])).set_index("family")
-        rows.append([grp, part.problem_id.nunique()] + [int(t.at[f, "problems_with_4"]) if f in t.index else 0
-                                                         for f in pipeline.FAMILIES])
+    groups = [("cal", {"cal"})] + [(f"rec{c}", {f"rec{c}"}) for c in range(1, gm.REC_CHUNKS + 1)]
+    groups += [(f"cal+rec1-{upto}", view_scopes(upto)), ("pool", {"pool"}), ("all (g_m1.csv)", set(v.scope))]
+    for name, scopes in groups:
+        part = v[v.scope.isin(scopes)]
+        t = gm1_table(part.drop(columns=["priority", "scope"])).set_index("family")
+        rows.append([name, part.problem_id.nunique()] + [int(t.at[f, "problems_with_4"]) if f in t.index else 0
+                                                          for f in pipeline.FAMILIES])
     print(table(["split", "problems"] + list(pipeline.FAMILIES), rows))
 
-    print("\n### 7.11 Record summary (pipeline.cmd_summary's table, copied verbatim; section `summary` explains)\n")
-    print("Recent chunk 1 alone:\n")
-    print(pipeline.markdown(summary_table(gv1)))
-    print("\nThe whole accept-rec1 graded file (calibration + recent chunk 1):\n")
+    print(f"\n### 8.6 Record summary of the whole committed graded file (calibration{chunks_text(upto)}; "
+          f"pipeline.cmd_summary's table, copied verbatim)\n")
     print(pipeline.markdown(summary_table(gv_all.drop(columns="scope"))))
 
-    print("\n### 7.12 human_check.md: sampled afresh by every accept\n")
-    human_check_report(v, v_cal)
+    print("\n### 8.7 human_check.md: sampled afresh by every accept\n")
+    human_check_report(latest)
 
 
 SECTIONS = {"gm1": section_gm1, "calibration": section_calibration, "reasons": section_reasons,
             "formats": section_formats, "problems": section_problems, "summary": section_summary,
-            "rec1": section_rec1}
+            **{f"rec{c}": (lambda c=c: section_rec(c)) for c in range(1, 7)}, "recent": section_recent}
 
 
 def main() -> None:
-    wanted = sys.argv[1:] or list(SECTIONS)
+    fixed = ["gm1", "calibration", "reasons", "formats", "problems", "summary"]
+    wanted = sys.argv[1:] or fixed + [f"rec{c}" for c in accepted_chunks()] + ["recent"]
     unknown = [s for s in wanted if s not in SECTIONS]
     if unknown:
         raise SystemExit(f"unknown section(s) {unknown}; choose from {list(SECTIONS)}")

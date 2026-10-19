@@ -8,7 +8,10 @@ machine:
   data/fleet/parts/<phase>/<model_key>/*.jsonl   every record line a worker wrote, errors included
                                                  (records are written with `text` last, so every
                                                  section but `answers` cuts it before parsing)
+  data/fleet/ids/<phase>/<model_key>/*.tsv       the runner's id sidecars (max_tokens per request)
   data/requests/<phase>.jsonl                    the request files: expected counts
+  data/inputs/problems.jsonl                     the problems (stepb: splits, chunks and parts)
+  data/fleet/giants/*.done                       the step markers (errors)
   data/fleet/logs/grn030-2063860-giants.log      the giants' steps, sends and results (MDT)
   data/fleet/logs/grn030-2063860-giants-<model_key>.server.log
                                                  every vLLM launch; header lines in UTC, vLLM's own
@@ -16,6 +19,13 @@ machine:
   data/fleet/giants/kvtest/*.json                the fp8 KV cache references and checks
   data/derived/, data/records/                   Step B's outputs and the merged records
   data/fleet/invalid/glm_oom_10121934/           the files set aside after the 12 Oct incident
+  Response_for_experiments/response_1/code/giants.py
+                                                 imported read-only (giants_module) for part_of:
+                                                 DeepSeek's recent parts h, h2 and r as the installed
+                                                 programme cuts them (STEPS_VERSION 4 added h2)
+  scripts/pipeline.py                            imported read-only (giants_module; stepb: its solve
+                                                 rule, and Step B's command re-run; answers: its
+                                                 reply readers)
 
     .venv/bin/python Response_for_experiments/response_3/code/steps.py [section ...]
 
@@ -196,11 +206,15 @@ def section_errors() -> None:
         for minute, rs in sorted(by_min.items()):
             later = sum(1 for r in rs if any(t > utc(r["utc"]) for t in good.get(r["request_id"], [])))
             msgs = Counter(str(r["error"])[:90] for r in rs).most_common(2)
+            # every kind, by the exception's class name (the text before its first parenthesis)
+            kinds = Counter(str(r["error"]).split("(", 1)[0] for r in rs).most_common()
             rows.append([phase, model, minute, len(rs), len({r["request_id"] for r in rs}), later,
                          Counter(SPLIT[int(r["priority"])] for r in rs).most_common(),
-                         sum(1 for r in rs if r.get("completion_tokens")), "; ".join(f"{m} (x{c})" for m, c in msgs)])
+                         sum(1 for r in rs if r.get("completion_tokens")), ", ".join(f"{k} {n}" for k, n in kinds),
+                         "; ".join(f"{m} (x{c})" for m, c in msgs)])
     print(table(["phase", "model_key", "minute", "error lines", "distinct ids", "with a later error-free line",
-                 "split", "with completion_tokens > 0", "error (first 90 chars)"], rows))
+                 "split", "with completion_tokens > 0", "error kinds (exception class: lines)",
+                 "the two commonest errors (first 90 chars)"], rows))
     print("\n## Set aside after the 12 Oct 18:40 incident (data/fleet/invalid/glm_oom_10121934)\n")
     rows = []
     for f in sorted(p for p in INVALID.rglob("*") if p.is_file()):
@@ -527,19 +541,73 @@ def section_kv() -> None:
 # Step B
 # ---------------------------------------------------------------------------------------------
 
-REC_CHUNKS, H_SHARE = 6, 60      # giants.py's (steps version 3)
+REC_CHUNKS = 6      # giants.py's (steps versions 3 and 4)
+GIANTS_PY = ROOT / "Response_for_experiments" / "response_1" / "code" / "giants.py"
+_GIANTS: list = []
+
+
+def giants_module():
+    """giants.py as installed, imported read-only, for the functions that cut the work: chunk_of and,
+    since STEPS_VERSION 4 (18 Oct), part_of with its third part "h2" (H2_PROBLEMS, H2_CHUNK). Importing
+    it keeps this response's step counts in step with the programme that ran them, instead of a copy
+    of its hash rule that a new version silently outdates (the v3 copy that lived here counted chunk
+    4's h2 problems as part h).
+
+    giants.py imports runner and fleet, and runner's module level reads vLLM's package metadata
+    (`ENGINE = f"vllm=={importlib.metadata.version('vllm')}"`), which this .venv does not have. So for
+    this one import, `runner` and `fleet` are stand-in modules holding only what giants.py's module
+    level, chunk_of and part_of use: runner.read_jsonl (copied from runner.py), DATA, FLEET, MODELS,
+    log, now_iso. giants.py's module level only defines constants, functions and the STEPS table;
+    nothing of it runs beyond that, and sys.modules and sys.path are restored afterwards.
+    gm1_calibration.py and stepc_status.py use this same loader.
+    """
+    if _GIANTS:
+        return _GIANTS[0]
+    import importlib.util
+    import types
+
+    def read_jsonl(path: Path) -> list[dict]:          # runner.read_jsonl, verbatim
+        with open(path, encoding="utf-8") as handle:
+            return [json.loads(line) for line in handle if line.strip()]
+
+    path = list(sys.path)
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import pipeline
+    runner = types.ModuleType("runner")
+    runner.DATA, runner.FLEET, runner.MODELS = ROOT / "data", ROOT / "data" / "fleet", pipeline.MODELS
+    runner.read_jsonl, runner.log, runner.now_iso = read_jsonl, (lambda *a, **k: None), (lambda: "")
+    saved = {k: sys.modules.get(k) for k in ("runner", "fleet", "giants")}
+    sys.modules.update(runner=runner, fleet=types.ModuleType("fleet"))
+    try:
+        spec = importlib.util.spec_from_file_location("giants", GIANTS_PY)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    finally:
+        for k, m in saved.items():
+            if m is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = m
+        sys.path[:] = path
+    _GIANTS.append(mod)
+    return mod
 
 
 def chunk_map(problems: list[dict]) -> dict[str, int]:
-    """giants.chunk_of: recent problems in order of sha1(problem_id), cut into REC_CHUNKS equal shares."""
+    """giants.chunk_of: recent problems in order of sha1(problem_id), cut into REC_CHUNKS equal shares.
+    Response 3's own copy; gm1_calibration.py checks it against the installed giants.chunk_of."""
     rec = sorted((p["problem_id"] for p in problems if int(p["priority"]) == 1),
                  key=lambda pid: hashlib.sha1(pid.encode()).hexdigest())
     return {pid: i * REC_CHUNKS // len(rec) + 1 for i, pid in enumerate(rec)}
 
 
 def part_of(pid: str) -> str:
-    """giants.part_of: DeepSeek's recent checks, h (grn030) or r (the RTX PRO 6000 node)."""
-    return "h" if int(hashlib.sha1(pid.encode()).hexdigest(), 16) % 100 < H_SHARE else "r"
+    """DeepSeek's recent checks by problem: h (grn030), r (an rtx node) or, for H2_PROBLEMS, h2 (either
+    node). The installed giants.part_of itself, not a copy (see giants_module)."""
+    return giants_module().part_of(pid)
+
+
+DS_PARTS = ("h", "h2", "r")      # giants.part_of's values since STEPS_VERSION 4
 
 
 def section_stepb() -> None:
@@ -600,12 +668,18 @@ def section_stepb() -> None:
     c = Counter((q["model_key"], SPLIT[q["priority"]]) for q in pv.values())
     print("\npanel_variants.jsonl: " + ", ".join(f"{m} {s} {n}" for (m, s), n in sorted(c.items())))
     cc = Counter((chunks.get(q["problem_id"], 0), q["model_key"]) for q in pv.values() if q["priority"] == 1)
-    rows = [[ch, cc[(ch, "panel-glm")], cc[(ch, "panel-deepseek")], cc[(ch, "panel-qwen")],
-             sum(1 for q in pv.values() if q["priority"] == 1 and chunks.get(q["problem_id"]) == ch
-                 and q["model_key"] == "panel-deepseek" and part_of(q["problem_id"]) == "h"),
-             sum(1 for p, k in chunks.items() if k == ch)] for ch in range(1, REC_CHUNKS + 1)]
-    print("\nrecent split by chunk (giants.chunk_of) and DeepSeek's part h (giants.part_of):\n")
-    print(table(["chunk", "glm", "deepseek", "qwen", "deepseek part h", "problems"], rows))
+    ds = Counter((chunks.get(q["problem_id"], 0), part_of(q["problem_id"])) for q in pv.values()
+                 if q["priority"] == 1 and q["model_key"] == "panel-deepseek")
+    rows = [[ch, cc[(ch, "panel-glm")], cc[(ch, "panel-deepseek")], cc[(ch, "panel-qwen")]]
+            + [ds[(ch, p)] for p in DS_PARTS] + [sum(1 for p, k in chunks.items() if k == ch)]
+            for ch in range(1, REC_CHUNKS + 1)]
+    gm = giants_module()
+    print(f"\nrecent split by chunk (giants.chunk_of) and DeepSeek's parts (the installed giants.part_of: "
+          f"STEPS_VERSION {gm.STEPS_VERSION}, H2_PROBLEMS {sorted(gm.H2_PROBLEMS)} in chunk {gm.H2_CHUNK}; "
+          f"{GIANTS_PY.relative_to(ROOT)} sha256 {hashlib.sha256(GIANTS_PY.read_bytes()).hexdigest()[:16]}…):\n")
+    print(table(["chunk", "glm", "deepseek", "qwen"] + [f"deepseek part {p}" for p in DS_PARTS] + ["problems"], rows))
+    print(f"\nDeepSeek part-h2 requests outside chunk {gm.H2_CHUNK} (giants.requests_for asserts there are none): "
+          f"{sum(n for (ch, p), n in ds.items() if p == 'h2' and ch != gm.H2_CHUNK)}")
 
     # Step B again, in a temporary directory, with the pipeline.py of this checkout
     print("\n## Step B re-run with the current scripts/pipeline.py (temporary directory; compared, then removed)\n")
