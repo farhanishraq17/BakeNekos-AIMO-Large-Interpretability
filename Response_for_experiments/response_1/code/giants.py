@@ -60,7 +60,9 @@ from runner import DATA, FLEET, MODELS, log, now_iso  # noqa: E402
 STATE = FLEET / "giants"
 DOWNLOAD_KEY = {"panel-qwen": "panel-qwen", "panel-deepseek": "panel-deepseek", "panel-glm": "panel-glm",
                 "generator": "generator"}
-HOST = os.uname().nodename.split(".")[0]
+# os.uname/os.getuid exist only on POSIX: the response scripts import this module (chunk_of, part_of) on
+# the team's Windows machine too, where only the constants matter
+HOST = (os.uname().nodename if hasattr(os, "uname") else __import__("platform").node()).split(".")[0]
 JOB = os.environ.get("SLURM_JOB_ID", "nojob")
 NAME = f"{HOST}-{JOB}-giants"
 
@@ -400,7 +402,7 @@ def ray_mode(role: str) -> bool:
 # own /tmp works. vLLM's Ray executor fills a worker's environment from the driver's only where the
 # Ray node has not set a variable; the Ray nodes (aimo_logs/ray_rtx_node.sh, ray_node.sh) set these
 # caches to the same paths, so the driver and every worker agree either way.
-RAY_LOCAL_CACHE = f"/tmp/aimo_cache_{os.getuid()}"
+RAY_LOCAL_CACHE = f"/tmp/aimo_cache_{os.getuid() if hasattr(os, 'getuid') else 0}"
 
 
 def ray_env() -> dict:
