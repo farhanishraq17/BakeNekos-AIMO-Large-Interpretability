@@ -3,9 +3,9 @@
 One line per experiment, then the detail for each finished one. Numbers come from `RESULTS.md`
 (regenerate with `scripts/write_results.py`); interpretation lives in `PROGRESS.md`.
 
-Last updated: 17 October 2026. **Instructions 3 and 4 are running** on the friend's GPUs
-(§2); Responses 1, 2, 5 and 6 are in, 3 and 4 partial (calibration done). **G-M1 and G-M3 both
-fail on calibration** (M1, M3 rows). **On the Main-Track board at 0.71 (15/21)**. GPU work runs from `Instructions_for_experiments/` and
+Last updated: 21 October 2026. **Instructions 3 and 4 are finishing** on the friend's GPUs: recent
+chunk 4 is the last (§2). Responses 1, 2, 5 and 6 are final, and 3 and 4 partial through recent
+chunk 3. **G-M1 and G-M3 both fail** (LF-28, LF-29). **On the Main-Track board at 0.71 (15/21)**. GPU work runs from `Instructions_for_experiments/` and
 comes back in `Response_for_experiments/`; Kaggle is retired.
 
 ---
@@ -37,9 +37,9 @@ comes back in `Response_for_experiments/`; Kaggle is retired.
 | --- | --- | --- | --- | --- | --- |
 | M0 | Do the models answer usably at the chosen settings? | Instruction 1 | 520 completions | **Done** (Response 1, final) | **G-M0 passed**: gpt-oss at 65,536; the four small models at their ceilings (LF-19) |
 | M2 base | Base accuracy: 672 problems × 7 cells × 8 samples | Instruction 2 | 37,632 completions | **Done** (Response 2) | 37,632 / 37,632, 0 errors; accuracy 0.70 (gpt-oss low) to 0.90 (gpt-oss high) (LF-20) |
-| M1 | Rewrites in the five official families, panel-verified | Instruction 3 | 21,504 + ≤ 161,280 completions | **Running**; Response 3 partial (15 Oct): calibration through Step D (`accept-cal` 15 Oct 11:10 MDT); recent checked in 6 chunks, chunk 1 under way; pool deferred | **G-M1 machine part: all four LLM families below the 0.90 bar** on calibration: rephrase 0.870, rename 0.815, distract 0.779, domain 0.658. 44 of the 112 unconfirmed candidates fail only because panel-qwen ends without `\boxed{}` (grader fact, not regraded). Nothing dropped yet; the pre-registered consequence (drop the family) is the team's call. Human part: `response_3/human_check.md`, 50 blank. `RESULTS.md`, "Response 3" |
-| M2 variants | Variant-phase sampling and labels | Instruction 4 | calibration + recent only | **Running**; Response 4 partial (15 Oct): calibration complete, 13,024 / 13,024 records, 0 errors; recent typos only; pool skipped (13 Oct) | **148 calibration labels** (97 robust, 51 spurious, 36 in between) on 28 problems with ≥ 3 families, all four LLM families kept. `RESULTS.md`, "Response 4" |
-| M3 | **Do our labels agree with the official ones?** | team, on response 4 | CPU | **Run 17 Oct** on `response_4/labels.parquet` (`data/derived/m3_gate.json`) | **G-M3: FAIL** on all three conditions: LOTO kappa 0.200 (bar 0.4), CI [0.000, 1.000]; Spearman 0.224, CI [−0.128, 0.619]. 24 gated rows, 10 templates. All 16 of our robust labels are officially robust, but 6 of our 8 spurious labels are officially robust: our labels lean spurious. `RESULTS.md`, "Gate G-M3" |
+| M1 | Rewrites in the five official families, panel-verified | Instruction 3 | 21,504 + ≤ 161,280 completions | **Finishing**; Response 3 partial (18 Oct): calibration and recent chunks 1–3 through Step D; chunk 4 is the last (chunks 5–6 and `accept-final` deferred 19 Oct); pool deferred | **G-M1 machine part fails** (LF-28): survival over the accepted groups rephrase 0.880, rename 0.807, distract 0.804, domain 0.739, all below 0.90. On calibration, 44 of 112 unconfirmed candidates fail only because panel-qwen ends without `\boxed{}`. Nothing dropped. Human part: `response_3/human_check.md`, unread. `RESULTS.md`, "Response 3" |
+| M2 variants | Variant-phase sampling and labels | Instruction 4 | calibration + recent only | **Finishing**; Response 4 partial (18 Oct): calibration and recent chunks 1–3 labelled; pool skipped (13 Oct) | **446 labels** (322 robust, 124 spurious, 106 in between): calibration 148, chunk 1 104, chunk 2 105, chunk 3 89, with all five families kept. `RESULTS.md`, "Response 4" |
+| M3 | **Do our labels agree with the official ones?** | team, on response 4 | CPU | **Run 17 Oct**, again 21 Oct on the updated labels (same result: G-M3 reads calibration only) | **G-M3: FAIL** (LF-29): LOTO kappa 0.200 (bar 0.4), CI [0.000, 1.000]; Spearman 0.224, CI [−0.128, 0.619]; 24 gated rows, 10 templates. All 16 of our robust labels are officially robust; 6 of our 8 spurious are officially robust. Consequence undecided. `RESULTS.md`, "Gate G-M3" |
 | M4, M5 | Problem-level predictor; is effort worth conditioning on? | team, on responses 4, 5 | CPU | After 4 | G-M4 |
 | M6, M7 | gpt-oss internals and router; drift under typos | Instruction 5 + team | forward passes | **Features done** (Response 5); analysis after 4 | G-M6, G-M7 |
 | M10 | Test-time budget on one evaluation card | Instruction 6 | small | **Done** (Response 6) | **G-M10: small models pass** (worst 68.62 s of 1,800); **gpt-oss undecided**: it does not load on one card in the pinned image (LF-21) |
@@ -57,33 +57,20 @@ comes back in `Response_for_experiments/`; Kaggle is retired.
 
 ## 2. Running now
 
-As of Responses 3 and 4 (partial, snapshots of 15 Oct 12:02–17:01 MDT; the friend's last commit is
-16 Oct), on CHPC:
+As of the friend's last commit (`a11aad7`, 19 Oct 22:50 MDT), on CHPC:
 
-- **Instruction 3 (rewrite checks).** Calibration is done (`accept-cal`, 15 Oct 11:10). The recent
-  split is checked in 6 chunks, each ending in its own `accept-rec<c>`: chunk 1's Qwen checks are
-  done, `pv-rec1-deepseek-r` was running on grn030 (258 of 648) and `pv-rec2-qwen` on notch366;
-  `pv-rec1-deepseek-h` and `pv-rec1-glm` follow on grn030 before `accept-rec1`. **The pool's
-  checks are deferred** (13 Oct). Allocations end: notch366's Ray head 17 Oct 09:25 MDT, grn030
-  19 Oct 13:23 MDT.
-- **Instruction 4 (variant phase).** Calibration is complete and labelled
-  (`response_4/labels.parquet`). Recent has its typo records (12,576 of 12,576); its LLM-family
-  records are run speculatively and promoted at each `accept-rec<c>`. **Pool variants are
-  skipped** (13 Oct), so labels cover at most **177 problems** (36 calibration + 141 recent).
-- **The grading change of 14 Oct** (M3 Amendment 2) added 0 variant requests (Response 4 §3).
-- **Decisions waiting on the team:** G-M1 says drop every family below the bar, and all four LLM
-  families are below it, which would leave typos only and no label at all. G-M3 fails on the
-  labels as returned. Read `human_check.md` (G-M1's human part).
+- **The last GPU work is recent chunk 4.** User decision of 19 Oct: "Please complete chunk 4. No
+  need to do 5,6. Then end the experiments". `giants.py` runs `pv-rec4-deepseek-h2`, then
+  `accept-rec4`, then stops. Chunks 5–6, `accept-final` and the pool are deferred; records already
+  made are kept. When Responses 3 and 4 return with chunk 4, regenerate `RESULTS.md` and re-run
+  G-M1's numbers. G-M3 reads calibration only, so chunk 4 does not move it.
+- **Labels now:** calibration and recent chunks 1–3, 446 in all (`response_4/labels.parquet`).
+- **The grading change of 14 Oct** (M3 Amendment 2) still adds and removes 0 variant requests.
+- **Decisions waiting on the team** (`PLAN.md` §7): G-M1 and G-M3 both fail (LF-28, LF-29);
+  `human_check.md` is unread; K14–K18 are built and not uploaded.
 
-**On the Main-Track board: 0.71 = 15/21** (K6, K7; 14 Oct), up from M11a's 0.67; #1 is 0.90.
-K1 failed on Codabench and is to be re-uploaded alone; K2 was still running. Every score goes into
-`submission/board.csv`.
-
-**From `main` (14 Oct):** the friend's fleet now runs a *speculative* variant phase (`f9f7307`):
-the variant requests of every calibration and recent rewrite that passed the mechanical checks,
-before the panel confirms it, so idle GPUs work ahead of the panel. After each accept, records
-whose request equals the real one are promoted unchanged; rejected rewrites never reach a label.
-Labels should therefore arrive soon after each accept rather than a day later.
+**On the Main-Track board: 0.71 = 15/21** (K1, K6, K7), up from M11a's 0.67; #1 was 0.90 on
+14 Oct. `submission/board.csv` has no upload after 15 Oct; K2 and K11 never recorded a score there.
 
 ---
 

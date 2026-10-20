@@ -12,7 +12,7 @@ and a gate that fails is a publishable result rather than a setback.
 
 | File | Gate | Status |
 | --- | --- | --- |
-| `M3_PROTOCOL.md` | **G-M3** — do our own labels reproduce the organizers' 71? | Frozen 27 Sep 2026, amended 11 Oct (before any sample), runs as Instructions 1–4 |
+| `M3_PROTOCOL.md` | **G-M3** — do our own labels reproduce the organizers' 71? | Frozen 27 Sep 2026, amended 11 Oct (before any sample) and 14 Oct (before any label); **run 17 Oct: FAIL** (`scripts/m3_gate.py`, `PROGRESS.md` LF-29) |
 
 Each protocol ends with a table of fields to record before the first sample (hardware, engine
 version, checkpoint revisions, seeds). Fill it in then; leaving it blank afterwards is the same as

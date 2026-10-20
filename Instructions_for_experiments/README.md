@@ -8,14 +8,17 @@ Interpretability Challenge. A teammate runs them on their own hardware with thei
 Start with `instruction_1.md`: it sets up the repository, the inputs and the runner contract that
 every later instruction reuses.
 
-| # | What | Depends on | GPU volume | Status |
+| # | What | Depends on | GPU volume | Status (21 Oct) |
 | --- | --- | --- | --- | --- |
-| 1 | Setup, pinned inputs, runner, smoke test (gate G-M0) | — | 520 completions | **ready** |
-| 2 | Base phase: 8 samples × 7 cells × 672 problems | 1 | 37,632 completions | ready |
-| 3 | Rewrites: generate, panel-verify, accept (M1, gate G-M1) | 1 | 21,504 + up to 161,280 completions | ready |
-| 4 | Variant phase and labels (M2) | 2, 3 | up to 376,320 completions | ready |
-| 5 | Forward-pass features, five models (M4, M6, M7) | 1 | forward passes only | ready |
-| 6 | Budget audit in the evaluation container (M10, gate G-M10) | 1 | small | ready |
+| 1 | Setup, pinned inputs, runner, smoke test (gate G-M0) | — | 520 completions | done (Response 1) |
+| 2 | Base phase: 8 samples × 7 cells × 672 problems | 1 | 37,632 completions | done (Response 2) |
+| 3 | Rewrites: generate, panel-verify, accept (M1, gate G-M1) | 1 | 21,504 + up to 161,280 completions | partial: calibration, recent chunks 1–3; chunk 4 last; pool, chunks 5–6 deferred |
+| 4 | Variant phase and labels (M2) | 2, 3 | up to 376,320 completions | partial: labels for calibration, recent chunks 1–3; pool skipped |
+| 5 | Forward-pass features, five models (M4, M6, M7) | 1 | forward passes only | done (Response 5) |
+| 6 | Budget audit in the evaluation container (M10, gate G-M10) | 1 | small | done (Response 6) |
+
+`runner_prompt.md` is the prompt the friend's runner session was started with (14 Oct), kept as
+a record; the instructions above supersede it.
 
 ```text
 1 ──┬── 2 ──┐
@@ -27,8 +30,8 @@ every later instruction reuses.
 2, 3, 5 and 6 need only Instruction 1. 4 needs 2 and 3, and can start once both have finished the
 calibration problems (every request file is ordered calibration → recent → pool, and the pipeline
 is incremental). When and how each one runs, and on which GPUs, is the runner's decision.
-Instruction 7, testing the team's final ZIP in the evaluation container, will be written once the
-team has built it from the responses to 4 and 5.
+Instruction 7 (the final ZIP in the evaluation container) was dropped on 15 Oct: every Codabench
+upload already runs in the real container.
 
 **Deadline.** Competition submissions close **1 Nov 2026, 12:55 UTC**. The team needs the
 calibration labels of Instruction 4 by **22 Oct** and everything else by **25 Oct** to build,

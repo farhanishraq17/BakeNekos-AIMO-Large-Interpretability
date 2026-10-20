@@ -31,8 +31,10 @@ the small track's board has our `e27k` at 0.86 (12/14), now #2 among several 0.8
 | 13 Oct 2026 | Responses 1, 2, 5, 6 in (batch 1 closed: G-M0 passed). **Pool rewrite checks and pool variants dropped** (user decision): labels cover at most the 177 calibration + recent problems (LF-23) |
 | 14 Oct 2026 | Grader reads gpt-oss's equation boxes (M3 Amendment 2); familiarity checked against the official labels (LF-22); `scripts/m3_gate.py` written |
 | **13–14 Oct 2026** | **First Main-Track uploads** (13 Oct 22:36–23:04 UTC): M11a 0.67 = 14/21, and 8 constant probes that measure the board (LF-24). K-series built from them (`dist/k/`) |
-| 19 Oct 2026, 13:23 MDT | The friend's H200 allocation ends (it runs the panel's rewrite checks) |
-| 22 Oct 2026 | Calibration labels due back (Instruction 4, partial) → G-M3 decided |
+| 15 Oct 2026 | Calibration accepted and labelled (Responses 3, 4 partial): **G-M1's machine part fails** in all four LLM families (LF-28) |
+| **17 Oct 2026** | **G-M3 run: FAIL** on 24 gated rows (LF-29); the pre-registered consequence is the team's decision |
+| 17–18 Oct 2026 | Recent chunks 1–3 accepted and labelled: 446 labels in all |
+| 19 Oct 2026, 22:50 | User decision: finish recent chunk 4, defer chunks 5–6 and `accept-final`, then end the experiments (`a11aad7`) |
 | 25 Oct 2026 | All responses due back |
 | **27 Oct 2026** | **Freeze**: final method chosen (the Codabench uploads are its container test; Instruction 7 dropped) |
 | 1 Nov 2026, 12:55 UTC | Codabench submissions close |
@@ -62,13 +64,15 @@ Ten lines of state, for whoever picks this up.
 4. **Robustness is a property of the problem, not the model** (LF-12: 11 of 11 shared problems
    agree; a per-problem oracle scores 0.986 against 0.732 for always-robust).
 5. **Effort barely matters** (LF-13: 2 flips in 22 comparisons, both at `low`).
-6. **The bottleneck is labels: 33 labelled problems.** The programme makes up to **177** more
-   problems' worth (36 calibration + 141 recent; the pool was dropped on 13 Oct, LF-23), by the
-   organizers' own procedure, on the friend's GPUs (Instructions 3–4, running). The base phase is
-   done (LF-20).
-7. **Only 16 of the 36 official problems have a published answer** (LF-17), so the gate that can
-   kill the programme, **G-M3**, is scored on those 16; the other 20 get a model-consensus key and
-   are reported, not gated (M3 protocol, Amendment 1).
+6. **Our labels exist, and both gates on them fail.** Instructions 3–4 have labelled calibration
+   and recent chunks 1–3: 446 labels (322 robust, 124 spurious). Chunk 4 is the last; chunks 5–6
+   and the pool are deferred (user decisions, 13 and 19 Oct). **G-M1 fails** (LF-28): all four
+   LLM-written families are below 0.90 survival, partly because panel-qwen answers without
+   `\boxed{}`. **G-M3 fails** (LF-29): LOTO kappa 0.200 on 24 gated rows, and our labels lean
+   spurious.
+7. **G-M3's pre-registered consequence is "stop using our labels; ship M11a"** (§5), and G-M1's
+   ("drop the family") would leave no labels at all. Both are the team's call. They must not be
+   settled by trying families or cut points against the official labels (leakage guard).
 8. **The test budget has not moved:** one GPU, 3600 s, all five models, every problem. The four
    small models run every candidate shape in at most 69 s (Response 6). **gpt-oss-120b does not
    load on one card in the pinned image** (no `kernels`, bf16, 217.6 GiB; LF-21), so nothing that
@@ -78,10 +82,11 @@ Ten lines of state, for whoever picks this up.
    and experiment; `scripts/pipeline.py` makes the inputs, every prompt, seed, grade, acceptance
    and label; the friend executes the request files and decides only GPU usage. Re-running the
    pipeline on the returned records regenerates every table.
-10. **Next for the team:** upload K1–K7 (§6) and log every score in `submission/board.csv`; ask
-    the organizers the §7 questions; read `human_check.md` when Response 3 lands; run
-    `scripts/m3_gate.py` the day the calibration labels land. Familiarity in `e27k`'s direction
-    fails on the official rows (LF-22) but works on the board (LF-24): choose by both.
+10. **Next for the team** (freeze 27 Oct, uploads close 1 Nov): decide what G-M1 and G-M3 mean
+    for M11b (LF-28, LF-29); read the 50 variants in `response_3/human_check.md`; upload K14–K18
+    (built 15 Oct, `dist/k/`; `submission/board.csv` has no upload after 15 Oct) and log every
+    score; ask the organizers the §7 questions. Familiarity in `e27k`'s direction fails on the
+    official rows (LF-22) but works on the board (LF-24): choose by both.
 
 ---
 
@@ -106,11 +111,11 @@ When a batch closes, `PLAN.md` and `PROGRESS.md` are updated and the GitHub repo
 are saved locally by the friend in `model_weights/`, with no GitHub upload (`CLAUDE.md`, "Saving
 results").
 
-| Batch | Instructions | Closes when | What it decides | Status (14 Oct) |
+| Batch | Instructions | Closes when | What it decides | Status (21 Oct) |
 | --- | --- | --- | --- | --- |
 | 1 | 1 | `response_1` lands | G-M0; `max_tokens.json` for every later run | **Closed 13 Oct**: G-M0 passed (LF-19) |
-| 2 | 2, 3, 5, 6, in parallel | all four responses are final and the team has read `human_check.md` | G-M1, G-M10; keys for the 20 unkeyed problems | 2, 5, 6 in; 3 partial (14 Oct: Steps A, B; Step C running) |
-| 3 | 4 | twice: the partial response (calibration) decides G-M3, the final one completes the labels | G-M3, then M4–M7 | Running (typos started early) |
+| 2 | 2, 3, 5, 6, in parallel | all four responses are final and the team has read `human_check.md` | G-M1, G-M10; keys for the 20 unkeyed problems | 2, 5, 6 final; 3 partial through recent chunk 3; **G-M1 machine part fails** (LF-28); `human_check.md` unread |
+| 3 | 4 | twice: the partial response (calibration) decides G-M3, the final one completes the labels | G-M3, then M4–M7 | Partial through recent chunk 3 (446 labels); **G-M3 fails** (LF-29); chunk 4 is the last |
 | 4 | ~~7~~ dropped 15 Oct: every Codabench upload runs in the real container | — | — | — |
 
 ### The problem set (`scripts/pipeline.py inputs`, LF-17)
@@ -206,9 +211,9 @@ The test-time shapes, cheapest first, as Instruction 6 measured them (LF-21):
 | ID | Question | Instruction | Gate | Status |
 | --- | --- | --- | --- | --- |
 | **M0** | Do the models give usable answers at the chosen settings? | 1 | G-M0 | **done, passed** (LF-19) |
-| **M1** | Rewrites in the five official families, answer-preserving | 3 | G-M1 | running; pool dropped |
-| **M2** | Labels for up to 177 problems × 7 cells, official procedure | 2 + 4 | — | base done (LF-20); variants running |
-| **M3** | **Do our labels agree with the official ones?** | team, on 4 | **G-M3** | protocol amended twice; `scripts/m3_gate.py` ready, waiting for labels |
+| **M1** | Rewrites in the five official families, answer-preserving | 3 | G-M1 | calibration and recent chunks 1–3 accepted; chunk 4 last; **machine part fails** (LF-28) |
+| **M2** | Labels for up to 177 problems × 7 cells, official procedure | 2 + 4 | — | base done (LF-20); 446 labels through recent chunk 3 |
+| **M3** | **Do our labels agree with the official ones?** | team, on 4 | **G-M3** | **run 17 Oct: FAIL** (LF-29); consequence undecided |
 | **M4** | Problem-level predictor at n ≤ 177; does the invariance hold? | team, on 4 + 5 | G-M4 | after 4 |
 | **M5** | Is conditioning on effort worth anything? | team, on 4 | — | after 4 |
 | **M6** | gpt-oss-120b internals: layer probes, MoE router statistics | team, on 5 | G-M6 | features in; report-only while gpt-oss cannot load at test time (LF-21) |
@@ -286,7 +291,7 @@ the organizers say the evaluation image keeps MXFP4.
 
 ### 4.7 M11
 
-**M11a (built 27 Sep, not yet uploaded):** `dist/solution-m11a-constant-gptoss-main.zip`, the
+**M11a (built 27 Sep, uploaded 13 Oct: 0.67):** `dist/solution-m11a-constant-gptoss-main.zip`, the
 small track's `e27k` for the four small models and `True` for gpt-oss-120b without loading it.
 No `small.txt`. **M11b, after G-M3 and G-M4:** the problem-level predictor with M11a as the
 fallback path inside the same `solution.py`. **G-L3:** coverage 1.0, 0 invalid predictions, native
@@ -316,10 +321,10 @@ Fixed before the runs they judge. A gate that fails is a result, not a setback.
 | Window | GPU side | Team |
 | --- | --- | --- |
 | 10–13 Oct | **Done:** Instructions 1, 2, 5, 6 (all ran at once from 10 Oct) | **Done 13–14 Oct:** responses read, grading amended, M3 gate script, familiarity check; **M11a uploaded (0.67) and 8 board probes read** (LF-24) |
-| 13–19 Oct | Instruction 3's rewrite checks (calibration, then recent in 6 chunks); Instruction 4's typos | Read `human_check.md` (G-M1); predictor scripts on Response 5's features |
-| 17–22 Oct | Instruction 4, calibration first | **G-M3 decided** on the partial response (`scripts/m3_gate.py`) |
-| 22–25 Oct | Instruction 4, recent (the pool is dropped) | M4–M7 on the labels that exist; build M11b |
-| **25–27 Oct** | Instruction 4's last recent chunks | **Freeze 27 Oct** |
+| 13–19 Oct | **Done:** Instruction 3's checks on calibration and recent chunks 1–3; Instruction 4 labelled them | **Done:** G-M1's machine part (fails, LF-28). **Open:** read `human_check.md` |
+| 17–22 Oct | — | **Done 17 Oct:** G-M3 run, fails (LF-29). **Open:** decide its consequence |
+| 22–25 Oct | Recent chunk 4, the last (chunks 5–6 deferred 19 Oct) | M4–M7 on the labels that exist, if the gate decision keeps them; build M11b |
+| **25–27 Oct** | — | **Freeze 27 Oct** |
 | 28–31 Oct | — | Final uploads by 31 Oct (the last upload is the final pick) |
 | 1–15 Nov | — | Report (Small track; Main Track only if the team lifts the rule) |
 
@@ -374,13 +379,15 @@ the board is that test.
 
 ## 7. Needs a human
 
-1. **Re-upload K1 on its own** (`dist/k/k1-…`; it failed on 14 Oct) and send K2's score when it
-   finishes, so both go into `submission/board.csv`. Upload one ZIP at a time from now on. Check
-   on Codabench when the daily count resets, whether small-track uploads share it, and, for any
+1. **Upload K14–K18** (`dist/k/`), one ZIP at a time, and log every score in
+   `submission/board.csv`, with K2's and K11's (still `Running` / `Submitting` there). Check on
+   Codabench when the daily count resets, whether small-track uploads share it, and, for any
    failed run, the error behind its "?" icon.
-2. **Read the 50 variants** in `Response_for_experiments/response_3/human_check.md` (G-M1) when
-   Response 3 lands. Half an hour; the only human-verified link in the label chain.
-3. **Ask the organizers** (Discord or aimo.interp@gmail.com) two questions, ready to paste:
+2. **Read the 50 variants** in `Response_for_experiments/response_3/human_check.md` (G-M1's human
+   part). Half an hour; the only human-verified link in the label chain.
+3. **Decide G-M1 and G-M3** (LF-28, LF-29): whether the pre-registered consequences stand, and
+   with them whether M11b uses our labels at all.
+4. **Ask the organizers** (Discord or aimo.interp@gmail.com) two questions, ready to paste:
    - "In the evaluation image, does `openai/gpt-oss-120b` load in MXFP4 on the one RTX PRO 6000? With
      getting-started's `Dockerfile.competition` (transformers 5.13.0, no `kernels` package),
      transformers dequantizes it to bf16 (about 218 GiB) and runs out of memory. Is `kernels`
@@ -429,4 +436,6 @@ the board is that test.
       `experiments.md`. When a batch (§1) closes, update this file and `PROGRESS.md`, then push to
       GitHub (`CLAUDE.md`, "The experiment loop").
 - [ ] Re-read the leaderboard (Objective) and update the bar if it moved.
-- [ ] Upload M11a if nobody has.
+- [ ] `IQ-BRANCH` holds the team's notes and the board work (`board_probes.py`, `make_probes.py`,
+      `make_k.py`, `board.csv`), which `main` lacks; merge `origin/main` into it after every
+      `git pull`, since the friend pushes responses to `main`.

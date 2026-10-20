@@ -14,8 +14,14 @@ Workspace for the **AIMO Interpretability Challenge (NeurIPS 2026)**, entered in
   after M11a's 0.67. Every Main-Track upload's score is logged in `submission/board.csv` and read
   by `scripts/board_probes.py` (LF-24, LF-25); the public board shows each team's best upload.
   What may ship next is decided by the generalisation rule in `PLAN.md` §6.
+- **Our labels (21 Oct):** 446 labels on calibration and recent chunks 1–3, and **both gates on
+  them fail**: G-M1 (rewrite survival < 0.90 in every LLM family, LF-28) and G-M3 (LOTO kappa 0.200
+  against official labels, LF-29). The consequence is the team's open decision (`PLAN.md` §7).
 - **Branch:** the team's notes and builds go to `IQ-BRANCH` (pushed to GitHub); the friend pulls
-  `main`, so a change the friend must see (pipeline, instructions) also goes to `main`.
+  `main`, so a change the friend must see (pipeline, instructions) also goes to `main`. The friend
+  pushes responses to `main`: after `git fetch`, merge `origin/main` into `IQ-BRANCH`. On a
+  `scripts/write_results.py` conflict, keep both sides' sections (`board_probes` and the G-M1
+  verdict exist only on `IQ-BRANCH`), then regenerate `RESULTS.md`.
 - **Read `PLAN.md` §0 first** — ten lines of state — then `PLAN.md` §1, how the work is split.
 - **We propose; a friend on the team runs.** Our task is to choose the math models that need to
   run (every checkpoint, revision, precision and sampling setting) and every experiment, encode
@@ -190,7 +196,7 @@ python scripts/download_data.py ; python scripts/build_items.py ; python scripts
 
 ```
 COMPETITION.md PLAN.md PROGRESS.md RESULTS.md CLAUDE.md experiments.md README.md requirements.txt
-Instructions_for_experiments/   instruction_<n>.md, forwarded to the friend; README.md index
+Instructions_for_experiments/   instruction_<n>.md, forwarded to the friend; README.md index; runner_prompt.md (a record)
 Response_for_experiments/       response_<n>.md + response_<n>/ small files from the friend (no raw records)
 model_weights/                  fine-tuned weights, one folder per set + meta.json (local only, git-ignored)
 protocols/                      pre-registrations, frozen before the run they judge
