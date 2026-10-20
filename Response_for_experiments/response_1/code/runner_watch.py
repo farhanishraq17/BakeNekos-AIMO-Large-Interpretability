@@ -130,7 +130,7 @@ def done_set() -> set[str] | None:
 
 def markers() -> set[str] | None:
     try:
-        m = {p.name for p in GI.iterdir() if ".unrunnable-" in p.name or p.name.endswith(".kv-fp8-failed")}
+        m = {p.name for p in GI.iterdir() if ".unrunnable-" in p.name or ".kv-fp8-failed" in p.name}
         m |= {f"failed/{p.name}" for p in (FLEET / "failed").iterdir() if p.name.startswith("giants")}
         return m
     except OSError:
@@ -144,8 +144,9 @@ def ray_missing() -> list[str] | None:
         return []
     if not jobs:
         return []
-    r = subprocess.run(["squeue", "-h", "-M", "notchpeak", "-u", os.environ.get("USER", ""), "-t", "R", "-o", "%i"],
-                       capture_output=True, text=True, timeout=120)
+    # Ray sets have been on notchpeak (notch366) and on granite (grn085 + grn074, 19 Oct): ask both
+    r = subprocess.run(["squeue", "-h", "-M", "granite,notchpeak", "-u", os.environ.get("USER", ""), "-t", "R",
+                        "-o", "%i"], capture_output=True, text=True, timeout=120)
     if r.returncode != 0:
         return None             # squeue failed: no judgement this time
     running = {line.strip() for line in r.stdout.splitlines()}

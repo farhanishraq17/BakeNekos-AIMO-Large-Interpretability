@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import sys
+sys.dont_write_bytecode = True   # before importing chunks/pipeline: a module's own flag comes too late
 from collections import Counter
 from pathlib import Path
 

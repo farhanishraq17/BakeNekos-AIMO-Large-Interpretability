@@ -11,6 +11,11 @@ evaluated cells (Instructions 2 and 4) once the giants are done. One to three no
         neither DeepSeek-R1 (~690 GB) nor GLM-5.1 (~750 GB). The cards are seven Slurm jobs of
         one or two cards, so Qwen runs as one pipeline over a Ray cluster with a node in each job
         (Ray mode: AIMO_RAY_ADDRESS and AIMO_RAY_PP); giants.py runs in the job of the Ray head.
+  rtxray  a Ray cluster of sm120 Blackwell cards (RTX PRO 6000, 96 GB; RTX PRO 4000, 24 GB) over
+        several Slurm jobs and nodes (18 Oct): GLM-5.1's recent rewrite checks, beside grn030 and
+        after its job ends, and the accept steps; with AIMO_RAY_LAYER_PARTITION_DEEPSEEK also DeepSeek's
+        recent checks while no h200 or rtx node can (19 Oct, after the rtx node was preempted). No single job of these cards holds GLM. Ray mode
+        as a100's; the role is given (AIMO_GIANTS_ROLE=rtxray), never read from the cards.
 
 The four giants (0.4-1 TB each) take a whole node, one at a time. Calibration comes before recent
 on every node, as Instructions 3 and 4 ask:
@@ -55,11 +60,13 @@ from runner import DATA, FLEET, MODELS, log, now_iso  # noqa: E402
 STATE = FLEET / "giants"
 DOWNLOAD_KEY = {"panel-qwen": "panel-qwen", "panel-deepseek": "panel-deepseek", "panel-glm": "panel-glm",
                 "generator": "generator"}
-HOST = os.uname().nodename.split(".")[0]
+# os.uname/os.getuid exist only on POSIX: the response scripts import this module (chunk_of, part_of) on
+# the team's Windows machine too, where only the constants matter
+HOST = (os.uname().nodename if hasattr(os, "uname") else __import__("platform").node()).split(".")[0]
 JOB = os.environ.get("SLURM_JOB_ID", "nojob")
 NAME = f"{HOST}-{JOB}-giants"
 
-H200, RTX, A100 = "h200", "rtx", "a100"
+H200, RTX, A100, RTXRAY = "h200", "rtx", "a100", "rtxray"
 # a whole word of nvidia-smi's card name -> role ("NVIDIA A100 80GB PCIe" is a100, "NVIDIA RTX A1000" is not)
 GPU_ROLES = {"H200": H200, "RTX PRO 6000": RTX, "A100": A100}
 POLL_S = 60               # how often a node with nothing to run looks again
@@ -83,8 +90,12 @@ FATAL = re.compile(rb"OutOfMemoryError|CUDA out of memory|WorkerProc hit an exce
 # same work differently and see neither each other's leases nor done markers for it, so no node
 # runs a recent check while a live node runs another version (versioned_out). Version 2 split
 # DeepSeek's recent checks between the nodes; version 3 splits the recent split into chunks of
-# problems (REC_CHUNKS). Every other step is the same in all three.
-STEPS_VERSION = 3
+# problems (REC_CHUNKS). Version 4 (18 Oct) moves two of chunk 4's part-h problems into a step
+# either node may take (pv-rec4-deepseek-h2) and lets grn030 take chunk 5's GLM checks before its
+# DeepSeek ones. Every other step is the same in all four. The rtxray role (18 Oct) only lets one
+# more role run GLM's recent checks and the recent accepts: no step's name or requests change, so
+# nodes with and without it run the same step list, version 4.
+STEPS_VERSION = 4
 
 
 class Abandon(RuntimeError):
@@ -183,7 +194,17 @@ def cpu(step: str, fn, deps=(), roles=(H200, RTX)) -> dict:
 H_SHARE = 60
 
 
+# Two of chunk 4's part-h problems (144 DeepSeek requests) form a part of their own, "h2", whose step
+# both h200 and rtx prefer (STEPS_VERSION 4, 18 Oct; asked by the orchestrating session, whose
+# simulation has chunk 4 accepted before grn030's wall only if an rtx node that has finished its
+# part r can also take some of part h). Scheduling only: the requests are the same.
+H2_PROBLEMS = frozenset({"hmmt-nov-2025:27", "hmmt-nov-2025:5"})
+H2_CHUNK = 4
+
+
 def part_of(problem_id: str) -> str:
+    if problem_id in H2_PROBLEMS:
+        return "h2"
     return "h" if int(hashlib.sha1(problem_id.encode()).hexdigest(), 16) % 100 < H_SHARE else "r"
 
 
@@ -221,15 +242,27 @@ def rec_chunk(c: int) -> list[dict]:
     """Recent chunk c's checks, then its accept (after the previous one: two accepts at once would
     write the same derived files). Odd chunks end with GLM and even ones start with it (and the
     first starts with Qwen, which calibration ends with), so on one node the giant loaded last in a
-    chunk serves the first step of the next. DeepSeek's checks stay split by part_of: with a second
-    node alive each takes its part, alone a node runs both back to back on one load."""
-    glm = gpu(f"pv-rec{c}-glm", "panel-glm", [("panel_variants", 1)], PV, chunk=c)
-    dsh = gpu(f"pv-rec{c}-deepseek-h", "panel-deepseek", [("panel_variants", 1)], PV, **TO_H200, part="h", chunk=c)
-    dsr = gpu(f"pv-rec{c}-deepseek-r", "panel-deepseek", [("panel_variants", 1)], PV, **TO_RTX, part="r", chunk=c)
+    chunk serves the first step of the next (until version 4's chunk 5, which puts GLM first). DeepSeek's
+    checks stay split by part_of: with a second node alive each takes its part, alone a node runs
+    them back to back on one load (chunk 4 has a third part, h2, that either node may take)."""
+    glm = gpu(f"pv-rec{c}-glm", "panel-glm", [("panel_variants", 1)], PV, roles=(H200, RTXRAY), prefer=(H200, RTXRAY),
+              chunk=c)
+    # rtxray may run DeepSeek's recent checks too (19 Oct, after the rtx node was preempted), only while
+    # no live h200 or rtx node can: it prefers none of them
+    dsh = gpu(f"pv-rec{c}-deepseek-h", "panel-deepseek", [("panel_variants", 1)], PV, roles=(H200, RTX, RTXRAY),
+              prefer=(H200,), part="h", chunk=c)
+    dsr = gpu(f"pv-rec{c}-deepseek-r", "panel-deepseek", [("panel_variants", 1)], PV, roles=(H200, RTX, RTXRAY),
+              prefer=(RTX,), part="r", chunk=c)
     qwen = gpu(f"pv-rec{c}-qwen", "panel-qwen", [("panel_variants", 1)], PV, **TO_QWEN, chunk=c)
     steps = [qwen, dsr, dsh, glm] if c % 2 else [glm, dsh, dsr, qwen]
+    if c == H2_CHUNK:      # right after part h on h200 (one load), right after part r on rtx (ORDER)
+        steps.insert(steps.index(dsh) + 1, gpu(f"pv-rec{c}-deepseek-h2", "panel-deepseek", [("panel_variants", 1)],
+                                               PV, roles=(H200, RTX, RTXRAY), prefer=(H200, RTX), part="h2", chunk=c))
+    if c == 5:             # GLM has no other host: grn030's last hours go to it first (version 4);
+        steps = [qwen, glm, dsr, dsh]   # DeepSeek's two parts after it share one load, as before
     prev = "accept-cal" if c == 1 else f"accept-rec{c - 1}"
-    return steps + [cpu(f"accept-rec{c}", accept_and_request(1, chunk=c), deps=[prev] + [s["name"] for s in steps])]
+    return steps + [cpu(f"accept-rec{c}", accept_and_request(1, chunk=c), deps=[prev] + [s["name"] for s in steps],
+                        roles=(H200, RTX, RTXRAY))]
 
 
 # In order of preference on h200. DeepSeek's calibration checks stay whole and go to h200 (~12 h
@@ -261,9 +294,15 @@ ORDER = {H200: [s["name"] for s in STEPS],
          RTX: ["pv-cal-qwen", "pv-cal-deepseek", "accept-cal",
                *[n for c in range(1, REC_CHUNKS + 1)
                  for n in ((f"pv-rec{c}-qwen", f"pv-rec{c}-deepseek-r") if c % 2 else
-                           (f"pv-rec{c}-deepseek-r", f"pv-rec{c}-qwen")) + (f"pv-rec{c}-deepseek-h", f"accept-rec{c}")],
+                           (f"pv-rec{c}-deepseek-r",) + ((f"pv-rec{c}-deepseek-h2",) if c == H2_CHUNK else ())
+                           + (f"pv-rec{c}-qwen",)) + (f"pv-rec{c}-deepseek-h", f"accept-rec{c}")],
                "pv-pool-qwen", "pv-pool-deepseek", "accept-final"],
-         A100: ["pv-cal-qwen", *[f"pv-rec{c}-qwen" for c in range(1, REC_CHUNKS + 1)]]}
+         A100: ["pv-cal-qwen", *[f"pv-rec{c}-qwen" for c in range(1, REC_CHUNKS + 1)]],
+         RTXRAY: [n for c in range(1, REC_CHUNKS + 1)
+                  for n in ((f"pv-rec{c}-deepseek-r", f"pv-rec{c}-deepseek-h", f"pv-rec{c}-glm") if c % 2 else
+                            (f"pv-rec{c}-glm", f"pv-rec{c}-deepseek-r")
+                            + ((f"pv-rec{c}-deepseek-h2",) if c == H2_CHUNK else ()) + (f"pv-rec{c}-deepseek-h",))
+                  + (f"accept-rec{c}",)]}
 assert all(s["name"] in ORDER[r] for s in STEPS for r in s["roles"])
 assert all(r in s["roles"] for r, names in ORDER.items() for s in STEPS if s["name"] in names)  # and no other
 FILES = {"smoke": "smoke.jsonl", "panel_originals": "panel_originals.jsonl", "generation": "generation.jsonl",
@@ -274,11 +313,19 @@ FILES = {"smoke": "smoke.jsonl", "panel_originals": "panel_originals.jsonl", "ge
 # steps before pool). The pool steps stay listed and are skipped; a later run drops MAX_SPLIT to 2.
 MAX_SPLIT = 1
 DEFERRED = {"pv-pool-glm", "pv-pool-deepseek", "pv-pool-qwen"}
+# User decision, 19 Oct 22:50 (relayed by the GPU watching orchestration session): "Please complete chunk 4.
+# No need to do 5,6. Then end the experiments". Recent chunks 5 and 6 are deferred like the pool, records
+# already made kept as they are (pv-rec5-glm 171 of 1,116; pv-rec5/6-qwen complete); accept-final too,
+# whose deps would otherwise all be settled and which would accept over unfinished splits.
+DEFERRED |= {n for c in (5, 6) for n in (f"pv-rec{c}-glm", f"pv-rec{c}-deepseek-r", f"pv-rec{c}-deepseek-h",
+                                         f"pv-rec{c}-qwen", f"accept-rec{c}")} | {"accept-final"}
 
 
 def requests_for(model_key: str, parts, part: str | None = None,
                  chunk: int | None = None) -> list[tuple[str, list[dict]]]:
     out = []
+    # part_of says "h2" whatever the chunk, so an H2 problem outside H2_CHUNK would sit in no step
+    assert part != "h2" or all(chunk_of(p) == H2_CHUNK for p in H2_PROBLEMS), "an H2_PROBLEMS id is not in H2_CHUNK"
     for phase, split in parts:
         rows = [r for r in runner.read_jsonl(DATA / "requests" / FILES[phase])
                 if r["model_key"] == model_key and int(r["priority"]) <= MAX_SPLIT
@@ -316,8 +363,9 @@ def node_role() -> str | None:
     on the wrong hardware or leave a node idle without a word. In Ray mode the name is that of the
     head job's own one or two cards."""
     if os.environ.get("AIMO_GIANTS_ROLE"):
-        if os.environ["AIMO_GIANTS_ROLE"] not in (H200, RTX, A100):
-            raise RuntimeError(f"AIMO_GIANTS_ROLE={os.environ['AIMO_GIANTS_ROLE']!r} is none of {H200}, {RTX}, {A100}")
+        if os.environ["AIMO_GIANTS_ROLE"] not in (H200, RTX, A100, RTXRAY):
+            raise RuntimeError(f"AIMO_GIANTS_ROLE={os.environ['AIMO_GIANTS_ROLE']!r} is none of "
+                               f"{H200}, {RTX}, {A100}, {RTXRAY}")
         return os.environ["AIMO_GIANTS_ROLE"]
     out = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"], capture_output=True, text=True)
     names = [line.strip() for line in out.stdout.splitlines() if line.strip()]
@@ -349,8 +397,46 @@ def ray_mode(role: str) -> bool:
     """An a100 node whose Qwen runs over a Ray cluster. notch366's eight A100s are seven Slurm jobs,
     and each job's device cgroup hides the others' cards, so no one process sees eight; a Ray node in
     each job pools them. This node's own one or two cards are then Ray workers' like every other
-    job's: nothing here counts them, waits for them or gives them to a fleet worker."""
-    return role == A100 and ray_address() is not None
+    job's: nothing here counts them, waits for them or gives them to a fleet worker. rtxray is
+    always in Ray mode (main refuses it without AIMO_RAY_ADDRESS)."""
+    return role in (A100, RTXRAY) and ray_address() is not None
+
+
+# A Ray pipeline's nodes JIT-compile the same kernels at once; into one cache directory on the shared
+# scratch (runner.Server's) they failed in kernel warmup with "OSError [Errno 116] Stale file handle"
+# (the orchestrating session's GLM test over two granite jobs, 18 Oct 13:13). A path on each node's
+# own /tmp works. vLLM's Ray executor fills a worker's environment from the driver's only where the
+# Ray node has not set a variable; the Ray nodes (aimo_logs/ray_rtx_node.sh, ray_node.sh) set these
+# caches to the same paths, so the driver and every worker agree either way.
+RAY_LOCAL_CACHE = f"/tmp/aimo_cache_{os.getuid() if hasattr(os, 'getuid') else 0}"
+
+
+def ray_env() -> dict:
+    """The env of a Ray-mode server: the cluster, and node-local compile caches."""
+    return {"RAY_ADDRESS": ray_address(), "VLLM_CACHE_ROOT": f"{RAY_LOCAL_CACHE}/vllm",
+            "TRITON_CACHE_DIR": f"{RAY_LOCAL_CACHE}/triton", "TORCHINDUCTOR_CACHE_DIR": f"{RAY_LOCAL_CACHE}/inductor"}
+
+
+def ray_preflight() -> None:
+    """Before any lease: the Ray cluster holds exactly AIMO_RAY_PP cards (a placement group that asks
+    for more waits 1800 s per placement and then marks the giant unrunnable on this role), and the
+    log shows the pipeline's stage order. vLLM 0.30 puts the cards of the driver's Ray node first,
+    then the other nodes' sorted by Ray node id (ray_utils' bundle sort), not by address or slot:
+    a layer partition for a mix of card sizes must follow this order."""
+    import ray
+    ray.init(address=ray_address(), logging_level="ERROR", log_to_driver=False)
+    try:
+        here = ray.get_runtime_context().get_node_id()
+        nodes = sorted((n for n in ray.nodes() if n["Alive"] and n["Resources"].get("GPU")),
+                       key=lambda n: (n["NodeID"] != here, n["NodeID"]))
+    finally:
+        ray.shutdown()
+    total = sum(int(n["Resources"]["GPU"]) for n in nodes)
+    log("giants: Ray cluster in pipeline stage order: "
+        + ", ".join(f"{n['NodeManagerAddress']} ({int(n['Resources']['GPU'])} cards{', this node' if n['NodeID'] == here else ''})"
+                    for n in nodes))
+    if total != ray_pp():
+        raise RuntimeError(f"the Ray cluster at {ray_address()} has {total} cards, AIMO_RAY_PP says {ray_pp()}")
 
 
 def ray_pp() -> int:
@@ -389,6 +475,8 @@ def placements(model_key: str, role: str = H200) -> list[dict]:
         return rtx_placements(model_key)
     if role == A100:
         return a100_placements(model_key)
+    if role == RTXRAY:
+        return rtxray_placements(model_key)
     good, bad = node_gpus()
     every = dict(gpus=sorted(good + bad), tp=len(good + bad), pp=1)
     if model_key == "generator" or not bad:
@@ -440,33 +528,63 @@ def placements(model_key: str, role: str = H200) -> list[dict]:
 # tokens, 2.5x its 12 Oct cache) and ran about twice as fast; DeepSeek-R1, the slowest giant after
 # that, got the same test-then-switch (user decision, 13 Oct 14:30). Its dense MLA moves to FlashMLA,
 # 576 B per token and layer in fp8 against 1,152 in bf16, and it has no indexer: one point below its
-# bf16 mem. h200 only: a reference holds for the placements it was measured on.
+# bf16 mem. A reference holds for the placements it was measured on: the capacity test is h200's. On rtx
+# (19 Oct, after the user's "complete with the existing resources asap"; DeepSeek is then the longest
+# pole) DeepSeek's TRITON_MLA decode buffer, not its cache, caps the batch: ~0.25 GiB per sequence
+# (rtx_placements). At 32 sequences it uses ~66% of its 734,848-token bf16 cache (grn074, 18 Oct); an
+# fp8 cache leaves room for 40 sequences (~0.98M tokens), ~1.25x the batch. It runs after the numerics
+# half of the check only, and a failure ends fp8 on rtx alone (its own marker), never on h200. GLM on
+# rtxray is fp8 by hardware (rtxray_placements).
 KV_FP8_MODELS = {"panel-glm": 0.02, "panel-deepseek": 0.01}     # model -> mem given up beside the cache
-_KV_DROPPED: set[str] = set()   # fp8 over in this process even if its marker could not be written
+_KV_DROPPED: set[tuple[str, str]] = set()   # (model, role): fp8 over in this process even without a marker
 
 
-def kv_failed_marker(model_key: str) -> Path:
-    return STATE / f"{model_key}.kv-fp8-failed"
+def kv_failed_marker(model_key: str, role: str = H200) -> Path:
+    """h200's marker keeps its name (it predates other roles' fp8); another role's names the role."""
+    return STATE / (f"{model_key}.kv-fp8-failed" if role == H200 else f"{model_key}.kv-fp8-failed-{role}")
+
+
+def kv_dropped(model_key: str, role: str = H200) -> bool:
+    return (model_key, role) in _KV_DROPPED or kv_failed_marker(model_key, role).exists()
+
+
+def fp8_falls_back(role: str, model_key: str) -> bool:
+    """Whether an fp8 failure on this role ends fp8 there and leaves a bf16 placement to use: h200, rtx,
+    and DeepSeek on rtxray. GLM on rtxray has no bf16 (its failure is Node.load's Unrunnable)."""
+    return role in (H200, RTX) or (role == RTXRAY and model_key == "panel-deepseek")
 
 
 def kv_for(step: dict, role: str) -> str:
     """The KV cache a step's server should have: fp8 for the KV_FP8_MODELS' rewrite checks on h200,
-    until it has failed for that model."""
-    if role == H200 and step["model_key"] in KV_FP8_MODELS \
-            and all(phase == "panel_variants" for phase, _ in step["parts"]) \
-            and step["model_key"] not in _KV_DROPPED and not kv_failed_marker(step["model_key"]).exists():
+    until it has failed for that model there; DeepSeek's on rtx, until it has failed on rtx (its own
+    marker); on rtxray always fp8 for GLM (its placements carry it). One role's failure marker is
+    about that role's placements only."""
+    rewrite = step["model_key"] in KV_FP8_MODELS and all(phase == "panel_variants" for phase, _ in step["parts"])
+    if role == RTXRAY:      # GLM always fp8; DeepSeek until it has failed on rtxray
+        if rewrite and step["model_key"] == "panel-glm":
+            return "fp8"
+        return "fp8" if rewrite and step["model_key"] == "panel-deepseek" and not kv_dropped("panel-deepseek", RTXRAY) \
+            else "auto"
+    if role == RTX:         # DeepSeek only (rtx_placements): until it fails on rtx
+        return "fp8" if rewrite and step["model_key"] == "panel-deepseek" and not kv_dropped("panel-deepseek", RTX) \
+            else "auto"
+    if role == H200 and rewrite and not kv_dropped(step["model_key"]):
         return "fp8"
     return "auto"
 
 
-def kv_failed(model_key: str, why: str) -> None:
-    """fp8 is over for this giant: every later start uses its bf16 placements."""
-    log(f"{model_key}: fp8 KV cache dropped: {why}")
-    _KV_DROPPED.add(model_key)
+def kv_failed(model_key: str, why: str, role: str = H200, persist: bool = True) -> None:
+    """fp8 is over for this giant on this role: every later start there uses its bf16 placements.
+    persist False: in this process only (a Ray set's failed start or death may be a lost member job or
+    a placement timeout rather than fp8; only a failed check is fp8's for certain)."""
+    log(f"{model_key}: fp8 KV cache dropped on {role}{'' if persist else ' (this process only)'}: {why}")
+    _KV_DROPPED.add((model_key, role))
+    if not persist:
+        return
     try:
-        kv_failed_marker(model_key).write_text(f"{now_iso()} {NAME}: {why}\n")
+        kv_failed_marker(model_key, role).write_text(f"{now_iso()} {NAME}: {why}\n")
     except OSError as exc:      # without it the next start tries fp8 again, and fails again
-        log(f"writing {kv_failed_marker(model_key).name} failed: {exc!r}")
+        log(f"writing {kv_failed_marker(model_key, role).name} failed: {exc!r}")
 
 
 def kv_fp8_placement(model_key: str, role: str, index: int = 0) -> dict:
@@ -487,15 +605,18 @@ def rtx_placements(model_key: str) -> list[dict]:
     only, which splits it evenly; decode context parallelism shards MLA's KV cache, which every
     tensor-parallel rank would otherwise hold whole. Its TRITON_MLA decode reserves max_num_seqs x
     heads x KV splits x 513 fp32 for logits: 32 GiB at 128 sequences ran out of memory, ~8 GiB at 32
-    fits, with 780,672 tokens of KV cache and ~270 tok/s at 32 running (measured 12 Oct). GLM-5.1 and
-    Kimi-K2 have none."""
+    fits, with 780,672 tokens of KV cache and ~270 tok/s at 32 running (measured 12 Oct). With an fp8
+    cache (kv_for; checked by Node.load) the first placement runs 40 sequences: ~2 GiB more buffer,
+    ~0.98M tokens of cache where 32 used ~0.49M on average (18 Oct). GLM-5.1 and Kimi-K2 have none."""
     good, _ = node_gpus()
     if model_key == "panel-qwen":
         return [dict(gpus=good, tp=1, pp=len(good), seqs=512, mem=0.90, extra=["--max-num-batched-tokens", "4096"]),
                 dict(gpus=good, tp=1, pp=len(good), seqs=256, mem=0.85, extra=["--max-num-batched-tokens", "2048"])]
     if model_key == "panel-deepseek":
-        return [dict(gpus=good, tp=len(good), pp=1, seqs=32, mem=0.94,
-                     extra=["--decode-context-parallel-size", str(len(good)), "--max-num-batched-tokens", "2048"])]
+        bf16 = dict(gpus=good, tp=len(good), pp=1, seqs=32, mem=0.94,
+                    extra=["--decode-context-parallel-size", str(len(good)), "--max-num-batched-tokens", "2048"])
+        fp8 = dict(bf16, seqs=40, kv="fp8", extra=[*bf16["extra"], "--kv-cache-dtype", "fp8"])
+        return ([] if kv_dropped(model_key, RTX) else [fp8]) + [bf16]
     return []
 
 
@@ -515,13 +636,96 @@ def a100_placements(model_key: str) -> list[dict]:
     if ray_address():
         ray = ["--distributed-executor-backend", "ray"]
         first = dict(gpus=[], tp=1, pp=ray_pp(), seqs=512, mem=0.90, extra=["--max-num-batched-tokens", "4096", *ray],
-                     env={"RAY_ADDRESS": ray_address()})
+                     env=ray_env())
         return [first, dict(first, mem=0.85, extra=["--max-num-batched-tokens", "2048", *ray])]
     good, _ = node_gpus()
     first = dict(gpus=good, tp=1, pp=len(good), seqs=512, mem=0.90, extra=["--max-num-batched-tokens", "4096"])
     small = dict(first, mem=0.85, extra=["--max-num-batched-tokens", "2048"])
     pairs = len(good) // 2
     return [first, small] + ([dict(small, gpus=good[:2 * pairs], tp=2, pp=pairs)] if pairs else [])
+
+
+GLM_LAYERS = 78     # num_hidden_layers of the pinned GLM-5.1-FP8 config (grn030's split: 13+5x11+10)
+DEEPSEEK_LAYERS = 61    # DeepSeek-R1-0528: 3 dense + 58 MoE
+
+
+def ray_split(var: str, layers: int, name: str) -> str:
+    """A VLLM_PP_LAYER_PARTITION from env `var`: AIMO_RAY_PP stages of at least one layer summing to
+    `layers`, or "" (unset: vLLM's even split)."""
+    split = os.environ.get(var, "").strip()
+    if split:
+        parts = split.split(",")
+        if len(parts) != ray_pp() or not all(x.strip().isdigit() and int(x) >= 1 for x in parts) \
+                or sum(map(int, parts)) != layers:
+            raise RuntimeError(f"{var}={split!r} is not AIMO_RAY_PP={ray_pp()} stages of at least one layer "
+                               f"summing to {name}'s {layers}")
+    return split
+
+
+def rtxray_placements(model_key: str) -> list[dict]:
+    """GLM-5.1-FP8 (701.7 GiB loaded) pipelined over a Ray cluster of sm120 cards, one stage per card,
+    AIMO_RAY_PP of them: at least ~10 RTX PRO 6000. On sm120 vLLM serves its sparse MLA with
+    FLASHINFER_MLA_SPARSE_SM120, whose cache is fp8 (fp8_ds_mla) even when asked for "auto"; so the
+    placement asks for fp8 outright, the records say so, and Node.load checks the log-likelihood
+    against grn030's bf16 reference before any request (there is no bf16 cache here to measure
+    against). A truncated GLM on one and on two such cards matched sm90 within that check's tolerance
+    (32/32, the orchestrating session's tests, 18 Oct). The flags otherwise follow grn030's GLM
+    placement (2048-token prefill chunks for the sparse indexer, vLLM's CUDA-graph estimate off).
+    AIMO_RAY_LAYER_PARTITION, if set, is VLLM_PP_LAYER_PARTITION: for a mix of card sizes, in the
+    order of the pipeline's stages, which ray_preflight logs (not the order of the jobs or slots).
+    Keep 24 GB cards off the last stage: kv_check's prompt_logprobs builds ~3 GB of logits there.
+    Memory, as measured on 18 Oct (grn030; the orchestrating session's two-job test T4): a GLM MoE
+    layer is 9.29 GiB; beside weights and cache a stage needs ~3.0 GiB on an RTX PRO 6000 (95.6 GiB)
+    and ~1.75 GiB on an RTX PRO 4000 (23.9 GiB). The only set that holds GLM is 8 x 4000 + 8 x 6000,
+    split 4,2,2,2,1,1,1,1 | 8 x 8 (a 9-layer stage leaves a 6000 almost no cache below ~0.95): at 0.92 the
+    2-layer 4000 stages bind the cache at ~1.1M tokens. GLM's sparse indexer allocates outside the
+    cache (on grn030 it ran out of memory with 0.7 GiB free, 12 Oct, at 4,096-token prefill chunks),
+    and a 4000 has only ~1.9 GiB outside 0.92, so prefill chunks here are 1,024 tokens: the
+    indexer's scratch scales with them. The second placement gives that margin a little more."""
+    ray = ["--distributed-executor-backend", "ray"]
+    import shlex
+    more = shlex.split(os.environ.get("AIMO_RAY_EXTRA", ""))
+    if model_key == "panel-deepseek":
+        return rtxray_deepseek(ray, more)
+    if model_key != "panel-glm":
+        return []
+    env = {**ray_env(), "VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS": "0"}
+    split = ray_split("AIMO_RAY_LAYER_PARTITION", GLM_LAYERS, "GLM-5.1")
+    if split:
+        env["VLLM_PP_LAYER_PARTITION"] = split
+    # AIMO_RAY_KV_BLOCKS caps the cache (vLLM's --num-gpu-blocks-override): an 18-stage set whose cache
+    # came to 3,968,640 tokens (~3.1 GB per layer) died in warmup with an illegal memory access on 19 Oct
+    # 10:19; a per-layer cache above 2 GiB may overflow a 32-bit offset in an sm120 kernel (unconfirmed)
+    blocks = os.environ.get("AIMO_RAY_KV_BLOCKS", "").strip()
+    if blocks and not blocks.isdigit():
+        raise RuntimeError(f"AIMO_RAY_KV_BLOCKS={blocks!r} is not a block count")
+    cap = ["--num-gpu-blocks-override", blocks] if blocks else []
+    # AIMO_RAY_EXTRA (read above): more vLLM flags, shell-quoted, for a set that needs one. The 18-stage
+    # set (19 Oct) died in FlashInfer's sparse-MLA decode autotune warmup on its last stage, three times:
+    # '--kernel-config {"enable_flashinfer_autotune": false}' skipped that warmup (it then died later)
+    first = dict(gpus=[], tp=1, pp=ray_pp(), seqs=512, mem=0.92, kv="fp8", env=env,
+                 extra=["--max-num-batched-tokens", "1024", "--kv-cache-dtype", "fp8", *cap, *more, *ray])
+    return [first, dict(first, mem=0.91)]
+
+
+def rtxray_deepseek(ray: list[str], more: list[str]) -> list[dict]:
+    """DeepSeek-R1 pipelined over a Ray cluster of sm120 cards, only when AIMO_RAY_LAYER_PARTITION_DEEPSEEK
+    gives its split (no even split of 61 layers fits a mix of 24 and 96 GB cards). The orchestrating
+    session's two-job test (19 Oct 15:27-15:43: truncated R1, pp2 over an RTX PRO 4000 and an RTX PRO 6000,
+    tp1, TRITON_MLA, CUDA graphs on, node-local caches) matched a one-card run (NLL 32/32) at mem 0.94,
+    32 sequences, 2,048-token prefill chunks and vLLM's CUDA-graph estimate on, as rtx_placements; ~11.1
+    GiB per MoE layer, ~6.5 GiB beside weights and cache on a 6000, ~4.8 on a 4000. A long pipeline needs
+    many sequences in flight, so the first placement runs 64 with an fp8 cache (checked by Node.load
+    against the h200 bf16 reference; TRITON_MLA's decode buffer grows with the batch), then bf16 at the
+    tested 32."""
+    split = ray_split("AIMO_RAY_LAYER_PARTITION_DEEPSEEK", DEEPSEEK_LAYERS, "DeepSeek-R1")
+    if not split:
+        return []
+    env = {**ray_env(), "VLLM_PP_LAYER_PARTITION": split}
+    bf16 = dict(gpus=[], tp=1, pp=ray_pp(), seqs=32, mem=0.94, env=env,
+                extra=["--max-num-batched-tokens", "2048", *more, *ray])
+    fp8 = dict(bf16, seqs=64, kv="fp8", extra=["--max-num-batched-tokens", "2048", "--kv-cache-dtype", "fp8", *more, *ray])
+    return ([] if kv_dropped("panel-deepseek", RTXRAY) else [fp8]) + [bf16]
 
 
 class Spares:
@@ -720,9 +924,10 @@ def start_server(model_key: str, spares: Spares, role: str = H200, mind=lambda: 
     In Ray mode the cards are the Ray cluster's: none here to free, wait for or leave to spares.
     `mind`, called once a minute of a long start, raises Abandon when the step is no longer this
     node's to run. `skip` placements are passed over: their server died mid-step on this node.
-    `kv` "fp8" tries kv_fp8_placement (on placement `kv_index`) first; if it does not start on free
-    cards, fp8 is over (kv_failed).
-    The started server carries its placement's index as `placement` (None for the fp8 one), its
+    `kv` "fp8" on h200 tries kv_fp8_placement (on placement `kv_index`) first; on rtx, the fp8
+    placement rtx_placements lists first (kept only when fp8 is asked for); if it does not start on
+    free cards, fp8 is over on that role (kv_failed).
+    The started server carries its placement's index as `placement` (None for h200's fp8 one), its
     cache as `kv`, and where its log began as `log_offset`."""
     m = MODELS[model_key]
     marker = Path(runner.HF_HOME) / "done" / DOWNLOAD_KEY[model_key]
@@ -737,8 +942,10 @@ def start_server(model_key: str, spares: Spares, role: str = H200, mind=lambda: 
     log_path = FLEET / "logs" / f"{NAME}-{model_key}.server.log"
     base = placements(model_key, role)
     options = [(i, pl) for i, pl in enumerate(base) if i >= min(skip, len(base) - 1)]
-    if kv == "fp8" and base:
+    if kv == "fp8" and base and role == H200:
         options.insert(0, (None, kv_fp8_placement(model_key, role, kv_index)))
+    if role != H200 and fp8_falls_back(role, model_key) and kv != "fp8":   # an fp8 placement only when asked for,
+        options = [(i, pl) for i, pl in options if pl.get("kv") != "fp8"]     # and so checked (Node.load)
     for n, (i, pl) in enumerate(options):
         mind()
         if not ray:
@@ -767,9 +974,11 @@ def start_server(model_key: str, spares: Spares, role: str = H200, mind=lambda: 
         except runner.ServerDied as exc:
             log(f"{model_key} server failed to start with {pl}: {exc}")
             server.stop()
-            if pl.get("kv") == "fp8":
+            # h200's tested fp8 placement (index None), or rtx's fp8 first placement (rtxray has no other)
+            if i is None or (role != H200 and pl.get("kv") == "fp8" and fp8_falls_back(role, model_key)):
                 if free:
-                    kv_failed(model_key, f"the server did not start: {exc}")
+                    kv_failed(model_key, f"the server did not start: {exc}", H200 if i is None else role,
+                              persist=not ray)
                 else:           # a process left on the cards (12 Oct 18:51): fp8 is not to blame
                     log(f"{model_key}: fp8 start failed on cards still in use; tried again at the next start")
             mind()
@@ -1040,6 +1249,8 @@ def runnable(s: dict, role: str) -> bool:
     return (role in s["roles"] and name not in DEFERRED and not done(name) and not failed_marker(name).exists()
             and all(settled(d) for d in s["deps"])
             and not (s["model_key"] and unrunnable_marker(s["model_key"], role).exists())
+            and not (role == RTXRAY and s["model_key"] == "panel-deepseek"
+                     and not os.environ.get("AIMO_RAY_LAYER_PARTITION_DEEPSEEK", "").strip())
             and lease_holder(name) is None
             and not (versioned(s) and versioned_out()))
 
@@ -1049,8 +1260,10 @@ def mine(s: dict, role: str, live: set[str]) -> bool:
     the model will not start there). A busy node of the preferring role keeps its steps: the work
     is split so that each node has its own, and a step taken over by the slower node for want of
     anything else to do could leave the faster one idle at the end."""
-    return role in s["prefer"] or not any(r in live and not unrunnable_marker(s["model_key"], r).exists()
-                                          for r in s["prefer"])
+    # rtxray runs DeepSeek only while no live h200 or rtx node can, whichever of them the step prefers
+    prefer = (H200, RTX) if role == RTXRAY and s["model_key"] == "panel-deepseek" else s["prefer"]
+    return role in prefer or not any(r in live and not unrunnable_marker(s["model_key"], r).exists()
+                                     for r in prefer)
 
 
 def pick(role: str) -> dict | None:
@@ -1181,6 +1394,7 @@ class Node:
         self.watch, self.gen, self.moved, self.step = None, None, None, None
         self.skip: dict[str, int] = {}  # model_key -> placements whose server died mid-step here
         self.remeasured: set[str] = set()   # models whose kv_reference was measured again in this process
+        self.kv_details: dict = {}          # the last kv_check's details
         self.spares.start(bad)
 
     def stop_server(self) -> None:
@@ -1190,6 +1404,40 @@ class Node:
 
     def load(self, model_key: str, kv: str = "auto") -> None:
         self.stop_server()
+        if self.role == RTXRAY and model_key == "panel-glm":
+            # its placements are fp8 already and no bf16 server runs here: the numerics half of
+            # kv_check against grn030's bf16 reference. Log-likelihoods that differ leave GLM to h200
+            # (Unrunnable); a check that could not score (the server died, a request failed: memory)
+            # tries the next placement first
+            while True:
+                self.server = start_server(model_key, self.spares, self.role, self.mind, self.skip.get(model_key, 0))
+                self.server_key = model_key
+                if self.server.kv != "fp8" or self.kv_passes(model_key, capacity=False):
+                    break
+                # a record scored and out of tolerance (kv_check also says "differs" when one only errored)
+                numerics = any(r.get("ok") is False for r in self.kv_details.get("records", []))
+                index = getattr(self.server, "placement", 0) or 0
+                self.stop_server()
+                if numerics or index + 1 >= len(placements(model_key, self.role)):
+                    raise Unrunnable(f"{model_key}'s fp8 cache on {self.role} fails kv_check: "
+                                     f"{self.kv_details.get('why')}")
+                self.skip[model_key] = index + 1
+            self.watch = LogWatch(self.server.log_path)
+            self.gen = self.moved = None
+            return
+        if self.role in (RTX, RTXRAY) and kv == "fp8":     # rtx's DeepSeek, rtxray's DeepSeek
+            # rtx_placements puts the fp8 placement first while it has not failed there; the numerics
+            # half of kv_check against the bf16 reference (h200's), and on failure (its marker now
+            # written) the bf16 placement, the only one left
+            self.server = start_server(model_key, self.spares, self.role, self.mind, self.skip.get(model_key, 0), "fp8")
+            self.server_key = model_key
+            if self.server.kv == "fp8" and not self.kv_passes(model_key, capacity=False):
+                self.stop_server()
+                self.server = start_server(model_key, self.spares, self.role, self.mind, self.skip.get(model_key, 0))
+                self.server_key = model_key
+            self.watch = LogWatch(self.server.log_path)
+            self.gen = self.moved = None
+            return
         kv_index = self.kv_reference(model_key) if kv == "fp8" else 0
         self.server = start_server(model_key, self.spares, self.role, self.mind, self.skip.get(model_key, 0), kv,
                                    kv_index)
@@ -1232,17 +1480,21 @@ class Node:
             self.stop_server()
         return index
 
-    def kv_passes(self, model_key: str) -> bool:
-        """kv_check on the fp8 server just started, before it serves a request; a failure ends fp8."""
+    def kv_passes(self, model_key: str, capacity: bool = True) -> bool:
+        """kv_check on the fp8 server just started, before it serves a request; a failure ends fp8
+        on h200 or rtx (each its own marker). capacity False: the log-likelihood test only (rtx's
+        DeepSeek and rtxray's GLM: no bf16 cache of that placement to compare)."""
         import kv_check
         log(f"{model_key}: checking the fp8 KV cache against the bf16 reference")
         try:
-            ok, details = kv_check.check(self.server.url, model_key, self.server.log_path, self.server.log_offset)
+            ok, details = kv_check.check(self.server.url, model_key, self.server.log_path, self.server.log_offset,
+                                         min_gain=kv_check.MIN_GAIN if capacity else None)
         except Exception as exc:  # noqa: BLE001  (a check that cannot run is a check that fails)
             ok, details = False, {"why": f"the check failed to run: {exc!r}"[:500]}
         log(f"{model_key}: fp8 KV check {'passed' if ok else 'FAILED'}: {json.dumps(details)}")
-        if not ok:
-            kv_failed(model_key, details.get("why", "check failed"))
+        self.kv_details = details
+        if not ok and fp8_falls_back(self.role, model_key):     # rtxray's GLM: Node.load decides (no bf16)
+            kv_failed(model_key, details.get("why", "check failed"), self.role)
         return ok
 
     def mind(self) -> None:
@@ -1373,7 +1625,8 @@ class Node:
     def run_gpu(self, step: dict) -> None:
         name, model_key = step["name"], step["model_key"]
         batches = requests_for(model_key, step["parts"], step["part"], step["chunk"])
-        for attempt in range(3 + (kv_for(step, self.role) == "fp8")):   # an fp8 death costs bf16 none of its 3 tries
+        # an fp8 death on h200 or rtx costs bf16 none of its 3 tries (rtxray has no bf16 to fall back to)
+        for attempt in range(3 + (fp8_falls_back(self.role, model_key) and kv_for(step, self.role) == "fp8")):
             self.mind()
             left = sum(len({r["request_id"] for r in rows} - runner.done_ids(phase, model_key)) for phase, rows in batches)
             if not left:        # finished by an earlier holder or attempt: no giant to load for nothing
@@ -1399,10 +1652,12 @@ class Node:
             except runner.ServerDied as exc:
                 self.mind()     # stopped by tick for a lost lease or another step list: no retry
                 log(f"SERVER DIED in {name} (attempt {attempt + 1}): {exc}")
-                if self.server is not None and getattr(self.server, "kv", "auto") == "fp8":
+                if self.server is not None and getattr(self.server, "kv", "auto") == "fp8" \
+                        and fp8_falls_back(self.role, model_key):
                     # its larger batch outgrew the memory left beside the cache: back to bf16, at the
                     # placement that held before
-                    kv_failed(model_key, f"the server died mid-step in {name}: {exc}")
+                    kv_failed(model_key, f"the server died mid-step in {name}: {exc}", self.role,
+                              persist=not ray_mode(self.role))
                 elif self.server is not None and model_key == "panel-glm":
                     # the next start begins one placement on: this one's memory did not hold. GLM
                     # only: DeepSeek's next placement is the 8-stage one over the throttled GPU 2
@@ -1434,6 +1689,8 @@ def main() -> None:
     STATE.mkdir(parents=True, exist_ok=True)
     try:
         role = node_role()
+        if role == RTXRAY and not ray_address():
+            raise RuntimeError("the rtxray role runs only over a Ray cluster: AIMO_RAY_ADDRESS is not set")
         if ray_mode(role):
             # a Ray mode set up wrong stops here, before any lease: a server that cannot start would
             # mark panel-qwen unrunnable on a100 for good, and a person would have to lift it
@@ -1442,6 +1699,10 @@ def main() -> None:
             if importlib.util.find_spec("ray") is None:
                 raise RuntimeError("Ray mode, but this Python cannot import ray, so neither can the vLLM "
                                    "server it starts (PYTHONPATH must name the Ray install)")
+            if role == RTXRAY:
+                placements("panel-glm", role)   # the layer partitions' checks, before a lease
+                placements("panel-deepseek", role)
+            ray_preflight()
     except Exception:
         # what this giants.py logs before it stops must not pass for a giants.py from before leases
         (STATE / f"node-none-{HOST}.alive").touch()

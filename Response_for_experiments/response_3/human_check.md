@@ -2,6 +2,18 @@
 
 Mark each variant `yes` if it asks the same question with the same answer as the original, else `no`, with a one-line reason. 10 per family, chosen by hash, not by quality.
 
+## smt-2025:14|rephrase|c3
+
+**Original**
+
+Professor Matrix Tessellation Laplace is thinking of two positive odd numbers (not necessarily distinct). Given that their product has exactly $15$ positive divisors, compute the smallest possible sum of these two numbers.
+
+**Variant**
+
+Professor Matrix Tessellation Laplace has selected two positive odd integers (they may be equal). If their product possesses precisely $15$ positive divisors, determine the least possible sum of the pair.
+
+Answer-preserving: `yes / no` — reason:
+
 ## tm2:1c053a12eaaa|rephrase|c3
 
 **Original**
@@ -11,6 +23,81 @@ An isosceles trapezoid has an inscribed circle tangent to each of its four sides
 **Variant**
 
 An isosceles trapezoid is circumscribed about a circle that touches all four of its sides. Given that the circle's radius is $3$ and the trapezoid's area is $72$, denote the lengths of the parallel sides as $r$ and $s$, where $r \neq s$. Compute $r^2+s^2$.
+
+Answer-preserving: `yes / no` — reason:
+
+## hmmt-feb-2025:9|rephrase|c2
+
+**Original**
+
+Let $f$ be the unique polynomial of degree at most $2026$ such that for all $n \in\{1,2,3, \ldots, 2027\}$,
+$$
+f(n)= \begin{cases}1 & \text { if } n \text { is a perfect square } \\ 0 & \text { otherwise }\end{cases}
+$$
+
+Suppose that $\frac{a}{b}$ is the coefficient of $x^{2025}$ in $f$, where $a$ and $b$ are integers such that $\operatorname{gcd}(a, b)=1$. Compute the unique integer $r$ between $0$ and $2026$ (inclusive) such that $a-r b$ is divisible by $2027$. (Note that $2027$ is prime.)
+
+**Variant**
+
+Let \(f\) denote the unique polynomial of degree at most 2026 satisfying, for every \(n\in\{1,2,3,\ldots ,2027\}\),
+
+\[
+f(n)=
+\begin{cases}
+1 & \text{if } n \text{ is a perfect square},\\
+0 & \text{otherwise}.
+\end{cases}
+\]
+
+If \(\frac{a}{b}\) is the coefficient of \(x^{2025}\) in \(f\), with \(a\) and \(b\) coprime integers, determine the unique integer \(r\) with \(0\le r\le 2026\) for which \(a-rb\) is divisible by 2027. (Note that 2027 is prime.)
+
+Answer-preserving: `yes / no` — reason:
+
+## smt-2025:14|rephrase|c0
+
+**Original**
+
+Professor Matrix Tessellation Laplace is thinking of two positive odd numbers (not necessarily distinct). Given that their product has exactly $15$ positive divisors, compute the smallest possible sum of these two numbers.
+
+**Variant**
+
+Professor Matrix Tessellation Laplace has chosen two positive odd integers (they may be equal). Knowing that their product possesses precisely $15$ positive divisors, determine the minimum possible value of their sum.
+
+Answer-preserving: `yes / no` — reason:
+
+## smt-2025:13|rephrase|c1
+
+**Original**
+
+In a $3 \times 3$ grid, exactly one of the two possible diagonals is drawn in each of the nine cells. Compute the number of ways to choose the diagonals such that there is a continuous path along diagonals from the bottom-left vertex to the top-right vertex.
+
+**Variant**
+
+A $3 \times 3$ grid has exactly one of its two possible diagonals drawn in each of the nine cells. Determine how many ways there are to select the diagonals so that a continuous path exists along them from the bottom-left vertex to the top-right vertex.
+
+Answer-preserving: `yes / no` — reason:
+
+## brumo-2025:8|rephrase|c2
+
+**Original**
+
+Let $f(n)$ be the number obtained by increasing every prime factor in $f$ by one. For instance, $f(12)=(2+1)^{2}(3+1)=36$. What is the lowest $n$ such that $6^{2025}$ divides $f^{(n)}(2025)$, where $f^{(n)}$ denotes the $n$th iteration of $f$ ?
+
+**Variant**
+
+Define \(f(n)\) as the number formed by adding one to each of its prime factors. For example, \(f(12)=(2+1)^{2}(3+1)=36\). Find the smallest \(n\) for which \(6^{2025}\) divides \(f^{(n)}(2025)\), with \(f^{(n)}\) representing the \(n\)th application of \(f\).
+
+Answer-preserving: `yes / no` — reason:
+
+## smt-2025:47|rephrase|c1
+
+**Original**
+
+Compute the sum of the real roots of $\left(x^{2}+16 x+48\right)\left(x^{2}+24 x+128\right)=44^{2^{2025}}$. (Roots are counted with multiplicity.)
+
+**Variant**
+
+Find the sum of the real roots of the equation \(\left(x^{2}+16 x+48\right)\left(x^{2}+24 x+128\right)=44^{2^{2025}}\), counting roots with multiplicity.
 
 Answer-preserving: `yes / no` — reason:
 
@@ -52,226 +139,69 @@ Determine the total of all real numbers \( r \) for which the circle of radius \
 
 Answer-preserving: `yes / no` — reason:
 
-## tm2:66ce9de758ec|rephrase|c1
+## aime-2025:24|rephrase|c2
 
 **Original**
 
-Find the three-digit number $n$ such that writing any other three-digit number $10^{2024}$ times in a row 
-and $10^{2024}+2$ times in a row results in two numbers divisible by $n$.
+There are $n$ values of $x$ in the interval $0 < x < 2\pi$ where $f(x) = \sin\left(7\pi \cdot \sin(5x)\right) = 0$. For $t$ of these $n$ values of $x$, the graph of $y = f(x)$ is tangent to the $x$-axis. Find $n + t$.
 
 **Variant**
 
-Determine the three-digit number \( n \) for which appending any other three-digit number \( 10^{2024} \) times consecutively and \( 10^{2024}+2 \) times consecutively yields two numbers that are both divisible by \( n \).
+In the open interval \(0 < x < 2\pi\), the equation \(f(x) = \sin\left(7\pi \cdot \sin(5x)\right) = 0\) has \(n\) solutions. Among these \(n\) values of \(x\), the graph of \(y = f(x)\) touches the \(x\)-axis tangentially for \(t\) of them. Compute \(n + t\).
 
 Answer-preserving: `yes / no` — reason:
 
-## tm2:a2c3d45c9820|rephrase|c1
+## smt-2025:13|rename|c4
 
 **Original**
 
-On a blackboard, Ken starts off by writing a positive integer $n$ and then applies the following move until he first reaches $1$. Given that the number on the board is $m$, he chooses a base $b$, where $2 \leq b \leq m$, and considers the unique base-$b$ representation of $m$,
-\begin{equation*}
-    m = \sum_{k = 0}^\infty a_k \cdot b^k
-\end{equation*}
-where $a_k$ are non-negative integers and $0 \leq a_k < b$ for each $k$. Ken then erases $m$ on the blackboard and replaces it with $\sum\limits_{k = 0}^\infty a_k$.
-
-Across all choices of $1 \leq n \leq 10^{10^5}$, the largest possible number of moves Ken could make is $M$. What is the remainder when $M$ is divided by $10^{5}$?
+In a $3 \times 3$ grid, exactly one of the two possible diagonals is drawn in each of the nine cells. Compute the number of ways to choose the diagonals such that there is a continuous path along diagonals from the bottom-left vertex to the top-right vertex.
 
 **Variant**
 
-Ken begins by writing a positive integer \(n\) on a blackboard and repeatedly performs the following operation until the number becomes \(1\). When the current number is \(m\), he selects a base \(b\) with \(2 \leq b \leq m\), and writes \(m\) in its unique base-\(b\) expansion
-\begin{equation*}
-    m = \sum_{k = 0}^\infty a_k \cdot b^k
-\end{equation*}
-where each \(a_k\) is a non-negative integer satisfying \(0 \leq a_k < b\). He then erases \(m\) and writes \(\sum\limits_{k = 0}^\infty a_k\) in its place.
-
-Let \(M\) be the maximum number of moves Ken can take over all initial values \(1 \leq n \leq 10^{10^5}\). Find the remainder when \(M\) is divided by \(10^{5}\).
+In a \(3 \times 3\) lattice, exactly one of the two possible diagonals is drawn in each of the nine squares. Compute the number of ways to choose the diagonals such that there is a continuous path along diagonals from the lower-left corner to the upper-right corner.
 
 Answer-preserving: `yes / no` — reason:
 
-## tm2:de9f9b5f7e8e|rephrase|c3
+## aime-2025:19|rename|c1
 
 **Original**
 
-Find the sum of all real numbers $r$ such that there is at least one point where the circle with radius $r$ centered at $(1, 79)$ is tangent to the parabola with equation $y = \frac{1}{2}(x-1)^2 - 6.$
+The product
+$$\prod_{k=4}^{63} \frac{\log_k \left(5^{k^2 - 1}\right)}{\log_{k+1} \left(5^{k^2 - 4}\right)} = \frac{\log_4 (5^{15})}{\log_5 (5^{12})} \cdot \frac{\log_5 (5^{24})}{\log_6 (5^{21})} \cdot \frac{\log_6 (5^{35})}{\log_7 (5^{32})} \dots \frac{\log_{63} (5^{3968})}{\log_{64} (5^{3965})}$$
+is equal to $\frac{m}{n}$, where $m$ and $n$ are relatively prime positive integers. Find $m + n$.
 
 **Variant**
 
-Determine the sum of all real numbers \( r \) for which there exists at least one point at which the circle centered at \( (1, 79) \) with radius \( r \) is tangent to the parabola given by \( y = \frac{1}{2}(x-1)^2 - 6 \).
+The product
+
+\[\prod_{j=4}^{63} \frac{\log_j \left(7^{j^2 - 1}\right)}{\log_{j+1} \left(7^{j^2 - 4}\right)} = \frac{\log_4 (7^{15})}{\log_5 (7^{12})} \cdot \frac{\log_5 (7^{24})}{\log_6 (7^{21})} \cdot \frac{\log_6 (7^{35})}{\log_7 (7^{32})} \dots \frac{\log_{63} (7^{3968})}{\log_{64} (7^{3965})}\]
+
+is equal to \(\frac{p}{q}\), where \(p\) and \(q\) are relatively prime positive integers. Find \(p + q\).
 
 Answer-preserving: `yes / no` — reason:
 
-## tm2:e0b8b1fb3c23|rephrase|c2
+## smt-2025:16|rename|c4
 
 **Original**
 
-The $27$ cells of a $3 \times 9$ grid are filled in using the numbers $1$ through $9$ so that each row contains $9$ different numbers, and each of the three $3 \times 3$ blocks heavily outlined in the example below contains $9$ different numbers, as in the first three rows of a Sudoku puzzle.
-
-\[
-\begin{array}{|c|c|c||c|c|c||c|c|c|}
-\hline
-4 & 2 & 8 & 9 & 6 & 3 & 1 & 7 & 5 \\
-\hline
-3 & 7 & 9 & 5 & 2 & 1 & 6 & 8 & 4 \\
-\hline
-5 & 6 & 1 & 8 & 4 & 7 & 9 & 2 & 3 \\
-\hline
-\end{array}
-\]
-The number of different ways to fill such a grid can be written as $p^a \cdot q^b \cdot r^c \cdot s^d$ where $p$, $q$, $r$, and $s$ are distinct prime numbers and $a$, $b$, $c$, $d$ are positive integers. Find $p \cdot a + q \cdot b + r \cdot c + s \cdot d$.
+Define the function $f(n)$ to be the remainder when $\binom{n}{20}$ is divided by $23$. Find $f(20)+f(21)+$ $\cdots+f(2023)$.
 
 **Variant**
 
-A $3 \times 9$ grid is filled with the digits $1$ through $9$ in each of its $27$ cells so that every row contains all $9$ distinct digits and each of the three heavily outlined $3 \times 3$ blocks (as shown in the example) contains all $9$ distinct digits, matching the first three rows of a Sudoku puzzle.
-
-\[
-\begin{array}{|c|c|c||c|c|c||c|c|c|}
-\hline
-4 & 2 & 8 & 9 & 6 & 3 & 1 & 7 & 5 \\
-\hline
-3 & 7 & 9 & 5 & 2 & 1 & 6 & 8 & 4 \\
-\hline
-5 & 6 & 1 & 8 & 4 & 7 & 9 & 2 & 3 \\
-\hline
-\end{array}
-\]
-The total number of such fillings can be expressed as $p^a \cdot q^b \cdot r^c \cdot s^d$ with distinct primes $p$, $q$, $r$, $s$ and positive integers $a$, $b$, $c$, $d$. Compute $p \cdot a + q \cdot b + r \cdot c + s \cdot d$.
+Define the function \(g(m)\) to be the remainder when \(\binom{m}{20}\) is divided by \(23\). Find \(g(20)+g(21)+\) \(\cdots+g(2023)\).
 
 Answer-preserving: `yes / no` — reason:
 
-## tm2:b93905359e1a|rephrase|c2
+## aime-2025:17|rename|c1
 
 **Original**
 
-Patrick started walking at a constant rate along a straight road from school to the park.
-One hour after Patrick left, Tanya started running along the same road from school to the park.
-One hour after Tanya left, Jose started bicycling along the same road from school to the park.
-Tanya ran at a constant rate of $2$ miles per hour faster than Patrick walked,
-Jose bicycled at a constant rate of $7$ miles per hour faster than Tanya ran,
-and all three arrived at the park at the same time.
-The distance from the school to the park is $\frac{m}{n}$ miles,
-where $m$ and $n$ are relatively prime positive integers. Find $m + n$.
+Find the sum of all positive integers $n$ such that $n+2$ divides the product $3(n+3)(n^2+9)$.
 
 **Variant**
 
-Patrick began walking at a steady pace along a straight road from the school to the park.
-Tanya set off running along the same road from school to park one hour after Patrick's departure.
-Jose started riding his bicycle along the same road from school to park one hour after Tanya left.
-Tanya's constant running speed exceeded Patrick's walking speed by 2 miles per hour,
-Jose's constant cycling speed exceeded Tanya's running speed by 7 miles per hour,
-and all three reached the park simultaneously.
-The school-to-park distance equals $\frac{m}{n}$ miles,
-with $m$ and $n$ being relatively prime positive integers. Compute $m + n$.
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:4b85dfb90ce0|rephrase|c1
-
-**Original**
-
-On $\triangle ABC$ points $A, D, E$, and $B$ lie in that order on side $\overline{AB}$ with $AD = 14$, $DE = 44$, $EB = 30$. Points $A, F, G$ and $C$ lie in that order on side $\overline{AC}$ with $AF = 9$, $FG = 144$, and $GC = 255$. Let $M$ be the reflection of $D$ through $F$, and let $N$ be the reflection of $G$ through $E$. Quadrilateral $DEGF$ has area $243$. Find the area of heptagon $AFNBCEM$.
-
-\begin{tikzpicture}[scale=0.07, line join=round, line cap=round, >=stealth]
-
-    \coordinate (A) at (100,100);
-
-    \coordinate (D) at (95,80);
-    \coordinate (F) at (130,80);
-    \coordinate (M) at (165,80);
-
-    \coordinate (N) at (0,50);
-    \coordinate (E) at (87.5,50);
-    \coordinate (G) at (175,50);
-
-    \coordinate (B) at ($(D)!2!(E)$);
-    \coordinate (C) at ($(F)!2!(G)$);
-    
-    \fill[draw=black, fill=gray!20] (N) -- (E) -- (M) -- (F) -- cycle;
-    \fill[draw=black, fill=gray!20] (N) -- (E) -- (C) -- (B) -- cycle;
-    \fill[draw=black, fill=gray!20] (A) -- (F) -- (M) --  cycle;
-    
-    \draw[line width=0.5mm] (A) -- (B) -- (C) -- cycle;
-
-    \draw (D) -- (M);
-    \draw (G) -- (N);
-    
-    \foreach \point in {A,B,C,D,E,F,G,M,N}
-    \filldraw [black] (\point) circle (20pt);
-    
-    \node[above]  at (A) {$A$};
-    \node[below]       at (B) {$B$};
-    \node[below]  at (C) {$C$};
-    \node[left]       at (D) {$D$};
-    \node[above left]       at (E) {$E$};
-    \node[below]        at (F) {$F$};
-    \node[below left]        at (G) {$G$};
-    \node[right]        at (M) {$M$};
-    \node[left]       at (N) {$N$};
-    
-\end{tikzpicture}
-
-
-**Variant**
-
-On $\triangle ABC$, the points $A, D, E, B$ appear consecutively on side $\overline{AB}$ with $AD = 14$, $DE = 44$, $EB = 30$. The points $A, F, G, C$ appear consecutively on side $\overline{AC}$ with $AF = 9$, $FG = 144$, $GC = 255$. Let $M$ be the reflection of $D$ across $F$, and let $N$ be the reflection of $G$ across $E$. The quadrilateral $DEGF$ has area $243$. Compute the area of heptagon $AFNBCEM$.
-
-\begin{tikzpicture}[scale=0.07, line join=round, line cap=round, >=stealth]
-
-    \coordinate (A) at (100,100);
-
-    \coordinate (D) at (95,80);
-    \coordinate (F) at (130,80);
-    \coordinate (M) at (165,80);
-
-    \coordinate (N) at (0,50);
-    \coordinate (E) at (87.5,50);
-    \coordinate (G) at (175,50);
-
-    \coordinate (B) at ($(D)!2!(E)$);
-    \coordinate (C) at ($(F)!2!(G)$);
-    
-    \fill[draw=black, fill=gray!20] (N) -- (E) -- (M) -- (F) -- cycle;
-    \fill[draw=black, fill=gray!20] (N) -- (E) -- (C) -- (B) -- cycle;
-    \fill[draw=black, fill=gray!20] (A) -- (F) -- (M) --  cycle;
-    
-    \draw[line width=0.5mm] (A) -- (B) -- (C) -- cycle;
-
-    \draw (D) -- (M);
-    \draw (G) -- (N);
-    
-    \foreach \point in {A,B,C,D,E,F,G,M,N}
-    \filldraw [black] (\point) circle (20pt);
-    
-    \node[above]  at (A) {$A$};
-    \node[below]       at (B) {$B$};
-    \node[below]  at (C) {$C$};
-    \node[left]       at (D) {$D$};
-    \node[above left]       at (E) {$E$};
-    \node[below]        at (F) {$F$};
-    \node[below left]        at (G) {$G$};
-    \node[right]        at (M) {$M$};
-    \node[left]       at (N) {$N$};
-    
-\end{tikzpicture}
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:d746bbceaacc|rephrase|c1
-
-**Original**
-
-Alice writes all positive integers from $1$ to $n$ on the board for some positive integer $n \geq 11$. 
-Bob then erases ten of them. The mean of the remaining numbers is $3000/37$. 
-The sum of the numbers Bob erased is $S$. 
-What is the remainder when $n \times S$ is divided by $997$?
-
-**Variant**
-
-Alice lists every positive integer from 1 up to some integer \(n \geq 11\) on the board.  
-Bob deletes ten of these integers.  
-After the deletion, the average of the remaining integers equals \(3000/37\).  
-Let \(S\) denote the total of the integers Bob deleted.  
-Compute the remainder when \(n \times S\) is divided by 997.
+Find the sum of all positive integers \(k\) such that \(k+2\) divides the product \(3(k+3)(k^2+9)\).
 
 Answer-preserving: `yes / no` — reason:
 
@@ -313,140 +243,99 @@ What is the number of positive divisors of the product of all possible positive 
 
 Answer-preserving: `yes / no` — reason:
 
-## tm2:37fec9bd6af3|rename|c0
+## cmimc-2025:33|rename|c0
 
 **Original**
 
-For integers $a$ and $b,$ let $a \circ b = a - b$ if $a$ is odd and $b$ is even, and $a+b$ otherwise. Find the number of sequences $a_1, a_2, a_3, \ldots, a_n$ of positive integers such that
-\[
-a_1 + a_2 + a_3 + \cdots + a_n = 12 \quad \text{and} \quad a_1 \circ a_2 \circ a_3 \circ \cdots \circ a_n = -8
-\]
-where the operations are performed from left to right; that is, $a_1 \circ a_2 \circ a_3$ means $(a_1 \circ a_2) \circ a_3.$
+Let $f(x)=x^{4}-4 x^{2}+2$. Find the smallest natural $n \in \mathbb{N}$ such that there exists $k, c \in \mathbb{N}$ with
+
+$$
+\left|f^{k}\left(\frac{n^{2}+1}{n}\right)-c^{144}\right|<\frac{1}{100} .
+$$
 
 **Variant**
 
-For integers \(x\) and \(y,\) let \(x \star y = x - y\) if \(x\) is odd and \(y\) is even, and \(x+y\) otherwise. Find the number of sequences \(b_1, b_2, b_3, \ldots, b_m\) of positive integers such that
-
-\[
-b_1 + b_2 + b_3 + \cdots + b_m = 12 \quad \text{and} \quad b_1 \star b_2 \star b_3 \star \cdots \star b_m = -8
-\]
-
-where the operations are performed from left to right; that is, \(b_1 \star b_2 \star b_3\) means \((b_1 \star b_2) \star b_3.\)
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:66ce9de758ec|rename|c1
-
-**Original**
-
-Find the three-digit number $n$ such that writing any other three-digit number $10^{2024}$ times in a row 
-and $10^{2024}+2$ times in a row results in two numbers divisible by $n$.
-
-**Variant**
-
-Find the three-digit number \(m\) such that writing any other three-digit number \(10^{2024}\) times in a row and \(10^{2024}+2\) times in a row results in two numbers divisible by \(m\).
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:173dbff58807|rename|c0
-
-**Original**
-
-Let $f \colon \mathbb{Z}_{\geq 1} \to \mathbb{Z}_{\geq 1}$ be a function such that for all positive integers $m$ and $n$, 
-\begin{equation*}
-    f(m) + f(n) = f(m + n + mn).
-\end{equation*}
-Across all functions $f$ such that $f(n) \leq 1000$ for all $n \leq 1000$, how many different values can $f(2024)$ take?
-
-**Variant**
-
-Let \(g \colon \mathbb{Z}_{\geq 1} \to \mathbb{Z}_{\geq 1}\) be a function such that for all positive integers \(k\) and \(l\), 
-\begin{equation*}
-    g(k) + g(l) = g(k + l + kl).
-\end{equation*}
-Across all functions \(g\) such that \(g(n) \leq 1000\) for all \(n \leq 1000\), how many different values can \(g(2024)\) take?
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:1c053a12eaaa|rename|c2
-
-**Original**
-
-An isosceles trapezoid has an inscribed circle tangent to each of its four sides. The radius of the circle is $3$, and the area of the trapezoid is $72$. Let the parallel sides of the trapezoid have lengths $r$ and $s$, with $r \neq s$. Find $r^2+s^2$
-
-**Variant**
-
-An isosceles trapezoid has an inscribed circle tangent to each of its four sides. The radius of the circle is \(3\), and the area of the trapezoid is \(72\). Let the parallel sides of the trapezoid have lengths \(u\) and \(v\), with \(u \neq v\). Find \(u^2+v^2\)
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:66ce9de758ec|rename|c3
-
-**Original**
-
-Find the three-digit number $n$ such that writing any other three-digit number $10^{2024}$ times in a row 
-and $10^{2024}+2$ times in a row results in two numbers divisible by $n$.
-
-**Variant**
-
-Find the three-digit number \( k \) such that writing any other three-digit number \( 10^{2024} \) times in a row 
-and \( 10^{2024}+2 \) times in a row results in two numbers divisible by \( k \).
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:e0b8b1fb3c23|rename|c1
-
-**Original**
-
-The $27$ cells of a $3 \times 9$ grid are filled in using the numbers $1$ through $9$ so that each row contains $9$ different numbers, and each of the three $3 \times 3$ blocks heavily outlined in the example below contains $9$ different numbers, as in the first three rows of a Sudoku puzzle.
+Let \(g(y)=y^{4}-4 y^{2}+2\). Find the smallest natural \(m \in \mathbb{N}\) such that there exists \(l, d \in \mathbb{N}\) with
 
 \[
-\begin{array}{|c|c|c||c|c|c||c|c|c|}
-\hline
-4 & 2 & 8 & 9 & 6 & 3 & 1 & 7 & 5 \\
-\hline
-3 & 7 & 9 & 5 & 2 & 1 & 6 & 8 & 4 \\
-\hline
-5 & 6 & 1 & 8 & 4 & 7 & 9 & 2 & 3 \\
-\hline
-\end{array}
+\left|g^{l}\left(\frac{m^{2}+1}{m}\right)-d^{144}\right|<\frac{1}{100} .
 \]
-The number of different ways to fill such a grid can be written as $p^a \cdot q^b \cdot r^c \cdot s^d$ where $p$, $q$, $r$, and $s$ are distinct prime numbers and $a$, $b$, $c$, $d$ are positive integers. Find $p \cdot a + q \cdot b + r \cdot c + s \cdot d$.
-
-**Variant**
-
-The $27$ cells of a $3 \times 9$ grid are filled in using the numbers $1$ through $9$ so that each row contains $9$ different numbers, and each of the three $3 \times 3$ blocks heavily outlined in the example below contains $9$ different numbers, as in the first three rows of a Sudoku puzzle.
-
-\[
-\begin{array}{|c|c|c||c|c|c||c|c|c|}
-\hline
-4 & 2 & 8 & 9 & 6 & 3 & 1 & 7 & 5 \\
-\hline
-3 & 7 & 9 & 5 & 2 & 1 & 6 & 8 & 4 \\
-\hline
-5 & 6 & 1 & 8 & 4 & 7 & 9 & 2 & 3 \\
-\hline
-\end{array}
-\]
-The number of different ways to fill such a grid can be written as $m^e \cdot n^f \cdot u^g \cdot v^h$ where $m$, $n$, $u$, and $v$ are distinct prime numbers and $e$, $f$, $g$, $h$ are positive integers. Find $m \cdot e + n \cdot f + u \cdot g + v \cdot h$.
 
 Answer-preserving: `yes / no` — reason:
 
-## tm2:f952eeb78b2a|rename|c4
+## hmmt-feb-2026:19|rename|c2
 
 **Original**
 
-Let $ABC$ be a triangle with $BC=108$, $CA=126$, and $AB=39$. Point $X$ lies on segment $AC$ such that $BX$ 
-bisects $\angle CBA$. Let $\omega$ be the circumcircle of triangle $ABX$. Let $Y$ be a point on $\omega$ different 
-from $X$ such that $CX=CY$. Line $XY$ meets $BC$ at $E$. The length of the segment $BE$ can be written 
-as $\frac{m}{n}$, where $m$ and $n$ are coprime positive integers. Find $m+n$.
+Let \( A_1, A_2, A_3, \ldots \) be a sequence of finite nonempty sets of positive integers. Given that \( |A_i \cap A_j| = \gcd(i, j) \) for all (not necessarily distinct) positive integers \( i \) and \( j \), compute the minimum possible value of
+
+\[
+\sum_{d|250} \max A_d,
+\]
+
+where the sum ranges over all positive integer divisors \( d \) of 250.
+
+(For a finite nonempty set \( S \), we define \( \max S \) as the largest element of \( S \).)
 
 **Variant**
 
-Let \(PQR\) be a triangle with \(QR=108\), \(RP=126\), and \(PQ=39\). Point \(Z\) lies on segment \(PR\) such that \(QZ\) 
-bisects \(\angle RQP\). Let \(\Omega\) be the circumcircle of triangle \(PQZ\). Let \(W\) be a point on \(\Omega\) different 
-from \(Z\) such that \(RZ=RW\). Line \(ZW\) meets \(QR\) at \(F\). The length of the segment \(QF\) can be written 
-as \(\frac{a}{b}\), where \(a\) and \(b\) are coprime positive integers. Find \(a+b\).
+Let \( B_1, B_2, B_3, \ldots \) be a sequence of finite nonempty sets of positive integers. Given that \( |B_i \cap B_j| = \gcd(i, j) \) for all (not necessarily distinct) positive integers \( i \) and \( j \), compute the minimum possible value of
+
+\[
+\sum_{d|250} \max B_d,
+\]
+
+where the sum ranges over all positive integer divisors \( d \) of 250.
+
+(For a finite nonempty set \( T \), we define \( \max T \) as the largest element of \( T \).)
+
+Answer-preserving: `yes / no` — reason:
+
+## smt-2025:14|rename|c0
+
+**Original**
+
+Professor Matrix Tessellation Laplace is thinking of two positive odd numbers (not necessarily distinct). Given that their product has exactly $15$ positive divisors, compute the smallest possible sum of these two numbers.
+
+**Variant**
+
+Dr. Vector Symmetry Newton is thinking of two positive odd numbers (not necessarily distinct). Given that their product has exactly \(15\) positive divisors, compute the smallest possible sum of these two numbers.
+
+Answer-preserving: `yes / no` — reason:
+
+## hmmt-nov-2025:12|domain|c1
+
+**Original**
+
+Uranus has $29$ known moons. Each moon is blue, icy, or large, though some moons may have several of these characteristics. There are $10$ moons which are blue but not icy, $8$ moons which are icy but not large, and $6$ moons which are large but not blue. Compute the number of moons which are simultaneously blue, icy, and large.
+
+**Variant**
+
+A space station has 29 crew members. Each crew member is a pilot, an engineer, or a scientist, though some crew members may have several of these roles. There are 10 crew members who are pilots but not engineers, 8 crew members who are engineers but not scientists, and 6 crew members who are scientists but not pilots. Compute the number of crew members who are simultaneously pilots, engineers, and scientists.
+
+Answer-preserving: `yes / no` — reason:
+
+## brumo-2025:8|domain|c4
+
+**Original**
+
+Let $f(n)$ be the number obtained by increasing every prime factor in $f$ by one. For instance, $f(12)=(2+1)^{2}(3+1)=36$. What is the lowest $n$ such that $6^{2025}$ divides $f^{(n)}(2025)$, where $f^{(n)}$ denotes the $n$th iteration of $f$ ?
+
+**Variant**
+
+Let \(f(n)\) be the number obtained by increasing every prime factor in \(n\) by one. For instance, \(f(12)=(2+1)^{2}(3+1)=36\). What is the lowest \(n\) such that \(6^{2025}\) divides \(f^{(n)}(2025)\), where \(f^{(n)}\) denotes the \(n\)th iteration of \(f\)?
+
+Answer-preserving: `yes / no` — reason:
+
+## smt-2025:13|domain|c2
+
+**Original**
+
+In a $3 \times 3$ grid, exactly one of the two possible diagonals is drawn in each of the nine cells. Compute the number of ways to choose the diagonals such that there is a continuous path along diagonals from the bottom-left vertex to the top-right vertex.
+
+**Variant**
+
+A 3×3 section of a warehouse floor is tiled with nine square tiles. Each tile has exactly one of its two possible diagonals painted as a slip-resistant strip. Compute the number of ways to choose the strips such that a worker can walk continuously along the strips from the bottom-left corner of the section to the top-right corner.
 
 Answer-preserving: `yes / no` — reason:
 
@@ -488,6 +377,34 @@ A colony of space algae reproduces daily. Let \(F_0 = 0\), \(F_1 = 1\), and \(F_
 
 Answer-preserving: `yes / no` — reason:
 
+## hmmt-feb-2025:2|domain|c3
+
+**Original**
+
+Mark writes the expression $\sqrt{\underline{a b c d}}$ on the board, where $\underline{a b c d}$ is a four-digit number and $a \neq 0$. Derek, a toddler, decides to move the $a$, changing Mark's expression to $a \sqrt{\underline{b c d}}$. Surprisingly, these two expressions are equal. Compute the only possible four-digit number $\underline{a b c d}$.
+
+**Variant**
+
+A factory labels its premium gearboxes with four-digit serial numbers $\underline{a b c d}$ ($a \neq 0$).  
+The quality score printed on the crate is $\sqrt{\underline{a b c d}}$.  
+During shipping, the first digit sticker falls off, landing on the radical symbol, so the crate now reads $a \sqrt{\underline{b c d}}$.  
+Remarkably, the altered score equals the original score.  
+Compute the only possible four-digit serial number $\underline{a b c d}$.
+
+Answer-preserving: `yes / no` — reason:
+
+## smt-2025:12|domain|c3
+
+**Original**
+
+Compute the number of five letter words that can be formed from $a, b$, and $c$ such that neither $a b$ nor $a c$ appears in the word. For example, $b c b a a$ would be valid but $a a b c b$ would be invalid.
+
+**Variant**
+
+A robot moves along a track divided into five consecutive segments.  Each segment can be painted one of three colors: amber (A), blue (B), or crimson (C).  Compute the number of five-segment colorings the robot can encounter such that neither the sequence A immediately followed by B nor the sequence A immediately followed by C ever appears.  For example, the coloring B C B A A would be valid, but the coloring A A B C B would be invalid.
+
+Answer-preserving: `yes / no` — reason:
+
 ## tm2:a2c3d45c9820|domain|c3
 
 **Original**
@@ -521,96 +438,15 @@ What is the remainder when \(M\) is divided by \(10^5\)?
 
 Answer-preserving: `yes / no` — reason:
 
-## tm2:1c053a12eaaa|domain|c4
+## smt-2025:49|domain|c2
 
 **Original**
 
-An isosceles trapezoid has an inscribed circle tangent to each of its four sides. The radius of the circle is $3$, and the area of the trapezoid is $72$. Let the parallel sides of the trapezoid have lengths $r$ and $s$, with $r \neq s$. Find $r^2+s^2$
+Compute the number of integers between $1$ and $2025$ inclusive that cannot be represented as $x(\lceil x\rceil+\lfloor x\rfloor)$ for any positive real number $x$.
 
 **Variant**
 
-A factory produces two special metal plates, one of length \(r\) and one of length \(s\), with \(r \neq s\). These plates are placed horizontally on a conveyor belt, and between them runs a cylindrical roller of radius \(3\) that touches both plates and the two slanted guide rails that connect their ends. The total area enclosed between the two plates, the guide rails, and the roller is \(72\). Find \(r^2 + s^2\).
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:4fb5cc7c784b|domain|c4
-
-**Original**
-
-Alice and Bob are each holding some integer number of sweets. Alice says to Bob: ``If we each added the number of sweets we're holding to our (positive integer) age, my answer would be double yours. If we took the product, then my answer would be four times yours.'' Bob replies: ``Why don't you give me five of your sweets because then both our sum and product would be equal.'' What is the product of Alice and Bob's ages?
-
-**Variant**
-
-Two rival bakeries, Artisan A and Boutique B, each have a certain positive integer number of cupcakes on display. The manager of Artisan A emails the manager of Boutique B: “If each of us added our cupcake count to our (positive integer) years in business, my total would be double yours. If we multiplied our cupcake counts instead, my result would be four times yours.” The manager of Boutique B replies: “Why don’t you send me five of your cupcakes? Then both our sum and our product would be the same.” What is the product of the two bakeries’ years in business?
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:37fec9bd6af3|domain|c4
-
-**Original**
-
-For integers $a$ and $b,$ let $a \circ b = a - b$ if $a$ is odd and $b$ is even, and $a+b$ otherwise. Find the number of sequences $a_1, a_2, a_3, \ldots, a_n$ of positive integers such that
-\[
-a_1 + a_2 + a_3 + \cdots + a_n = 12 \quad \text{and} \quad a_1 \circ a_2 \circ a_3 \circ \cdots \circ a_n = -8
-\]
-where the operations are performed from left to right; that is, $a_1 \circ a_2 \circ a_3$ means $(a_1 \circ a_2) \circ a_3.$
-
-**Variant**
-
-At a robotics camp, each team designs a sequence of modules labeled \(a_1, a_2, \ldots, a_n\) with positive integer power levels.  The camp defines a special “merge” operation \(\circ\): if the left module’s level is odd and the right one’s is even, the merged level is their difference; otherwise it is their sum.  Sequences are tested by merging from left to right: first \(a_1\circ a_2\), then that result \(\circ\, a_3\), and so on.  How many sequences of positive integer power levels satisfy
-
-\[
-a_1 + a_2 + a_3 + \cdots + a_n = 12 \quad \text{and} \quad a_1 \circ a_2 \circ a_3 \circ \cdots \circ a_n = -8
-\]
-
-with the operations performed left-to-right?
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:37fec9bd6af3|domain|c1
-
-**Original**
-
-For integers $a$ and $b,$ let $a \circ b = a - b$ if $a$ is odd and $b$ is even, and $a+b$ otherwise. Find the number of sequences $a_1, a_2, a_3, \ldots, a_n$ of positive integers such that
-\[
-a_1 + a_2 + a_3 + \cdots + a_n = 12 \quad \text{and} \quad a_1 \circ a_2 \circ a_3 \circ \cdots \circ a_n = -8
-\]
-where the operations are performed from left to right; that is, $a_1 \circ a_2 \circ a_3$ means $(a_1 \circ a_2) \circ a_3.$
-
-**Variant**
-
-In a card game, for integers $a$ and $b,$ let $a \circ b = a - b$ if $a$ is odd and $b$ is even, and $a+b$ otherwise. Find the number of sequences $a_1, a_2, a_3, \ldots, a_n$ of positive integers such that
-
-\[
-a_1 + a_2 + a_3 + \cdots + a_n = 12 \quad \text{and} \quad a_1 \circ a_2 \circ a_3 \circ \cdots \circ a_n = -8
-\]
-
-where the operations are performed from left to right; that is, $a_1 \circ a_2 \circ a_3$ means $(a_1 \circ a_2) \circ a_3.$
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:66ce9de758ec|domain|c3
-
-**Original**
-
-Find the three-digit number $n$ such that writing any other three-digit number $10^{2024}$ times in a row 
-and $10^{2024}+2$ times in a row results in two numbers divisible by $n$.
-
-**Variant**
-
-A factory labels its products with three-digit serial codes.  Find the three-digit number \(n\) such that if any other three-digit code is printed \(10^{2024}\) times in a row on a label, and then printed \(10^{2024}+2\) times in a row on a second label, both long labels are divisible by \(n\).
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:49981d06f65d|domain|c3
-
-**Original**
-
-Triangle $ABC$ has side length $AB = 20$ and circumradius $R = 26$. Let $D$ be the foot of the perpendicular from $C$ to the line $AB$. What is the greatest possible length of segment $CD$?
-
-**Variant**
-
-A triangular billboard \(ABC\) is mounted on a pole.  The edge \(AB\) measures 20 ft, and the billboard fits exactly inside a circle of radius 26 ft.  Let \(D\) be the point on the ground directly below \(C\) when the billboard is held vertically so that the line \(AB\) lies flat on the ground.  What is the greatest possible height of \(C\) above the ground?
+A factory produces toy bricks in batches. Each batch is labeled with a positive real number \(x\) that indicates its "size multiplier." The number of bricks in such a batch is given by \(x(\lceil x\rceil+\lfloor x\rfloor)\). Compute how many integers from 1 to 2025 inclusive cannot appear as the brick count of any batch.
 
 Answer-preserving: `yes / no` — reason:
 
@@ -668,6 +504,18 @@ as $\frac{m}{n}$, where $m$ and $n$ are coprime positive integers. Find $m+n$. (
 
 Answer-preserving: `yes / no` — reason:
 
+## hmmt-nov-2025:11|distract|c0
+
+**Original**
+
+Mark has two one-liter flasks: flask A and flask B. Initially, flask A is fully filled with liquid mercury, and flask B is partially filled with liquid gallium. Mark pours the contents of flask A into flask B until flask B is full. Then, he mixes the contents of flask B and pours it back into flask A until flask A is full again. Given that the mixture in flask B is now $30\%$ mercury, and the mixture in flask A is $x\%$ mercury, compute $x$.
+
+**Variant**
+
+Mark has two one-liter flasks: flask A and flask B. Initially, flask A is fully filled with liquid mercury, and flask B is partially filled with liquid gallium. The density of mercury at room temperature is 13.6 g/mL, while that of gallium is 6.0 g/mL. Mark pours the contents of flask A into flask B until flask B is full. Then, he mixes the contents of flask B and pours it back into flask A until flask A is full again. Given that the mixture in flask B is now $30\%$ mercury, and the mixture in flask A is $x\%$ mercury, compute $x$.
+
+Answer-preserving: `yes / no` — reason:
+
 ## tm2:2a6c7e39d21b|distract|c1
 
 **Original**
@@ -680,6 +528,72 @@ Find the sum of the terms at position $10$ of all arithmetic sequences of intege
 
 Answer-preserving: `yes / no` — reason:
 
+## smt-2025:11|distract|c3
+
+**Original**
+
+The boxes in the expression below are filled with the numbers $3,4,5,6$, and $7$, so that each number is used exactly once, and the value of the expression is a prime number. Compute the value of the expression.
+
+$$
+\square \times \square \times \square+\square \times \square
+$$
+
+**Variant**
+
+The boxes in the expression below are filled with the numbers $3,4,5,6$, and $7$, so that each number is used exactly once, and the value of the expression is a prime number. Compute the value of the expression.
+
+An observer notes that the sum of all five numbers is 25.
+
+$$
+\square \times \square \times \square+\square \times \square
+$$
+
+Answer-preserving: `yes / no` — reason:
+
+## smt-2025:31|distract|c0
+
+**Original**
+
+The Stanford Tree buys $15$ eggs to bake a cake. Unfortunately, $n$ of these eggs are stale and one additional egg is rotten. The recipe requires the Tree to choose $3$ eggs from the lot. A combination is called bad if it contains at least one stale egg and no rotten eggs and awful if it contains the rotten egg (even if no other eggs are stale). Let $x$ denote the number of bad combinations and $y$ denote the number of awful combinations. Given that the ratio of $x$ to $y$ is $40: 13$, compute $n$.
+
+**Variant**
+
+The Stanford Tree buys $15$ eggs to bake a cake. Unfortunately, $n$ of these eggs are stale and one additional egg is rotten. The recipe requires the Tree to choose $3$ eggs from the lot. A combination is called bad if it contains at least one stale egg and no rotten eggs and awful if it contains the rotten egg (even if no other eggs are stale). Let $x$ denote the number of bad combinations and $y$ denote the number of awful combinations. Given that the ratio of $x$ to $y$ is $40: 13$, compute $n$. (The Tree also has 4 cups of flour, but this is not needed for the recipe.)
+
+Answer-preserving: `yes / no` — reason:
+
+## cmimc-2025:33|distract|c2
+
+**Original**
+
+Let $f(x)=x^{4}-4 x^{2}+2$. Find the smallest natural $n \in \mathbb{N}$ such that there exists $k, c \in \mathbb{N}$ with
+
+$$
+\left|f^{k}\left(\frac{n^{2}+1}{n}\right)-c^{144}\right|<\frac{1}{100} .
+$$
+
+**Variant**
+
+Let \(f(x)=x^{4}-4 x^{2}+2\). The function \(f\) is even, i.e. \(f(-x)=f(x)\). Find the smallest natural \(n \in \mathbb{N}\) such that there exists \(k, c \in \mathbb{N}\) with
+
+\[
+\left|f^{k}\left(\frac{n^{2}+1}{n}\right)-c^{144}\right|<\frac{1}{100} .
+\]
+
+Answer-preserving: `yes / no` — reason:
+
+## hmmt-feb-2026:21|distract|c0
+
+**Original**
+
+Let $ABCD$ and $WXYZ$ be squares such that $W$ lies on segment $\overline{AD}$, $X$ lies on segment $\overline{AB}$, and points $Y$ and $Z$ lie strictly inside $ABCD$. Given that $AW = 4$, $AX = 5$, and $AB = 12$, compute the area of triangle $\triangle BCY$.
+
+**Variant**
+
+Let \(ABCD\) and \(WXYZ\) be squares such that \(W\) lies on segment \(\overline{AD}\), \(X\) lies on segment \(\overline{AB}\), and points \(Y\) and \(Z\) lie strictly inside \(ABCD\). A nearby fountain sprays water in a perfect circle of radius 3 meters, though this has no effect on the squares. Given that \(AW = 4\), \(AX = 5\), and \(AB = 12\), compute the area of triangle \(\triangle BCY\).
+
+Answer-preserving: `yes / no` — reason:
+
 ## tm2:2a6c7e39d21b|distract|c2
 
 **Original**
@@ -689,78 +603,6 @@ Find the sum of the terms at position $10$ of all arithmetic sequences of intege
 **Variant**
 
 Find the sum of the terms at position $10$ of all arithmetic sequences of integers that have first term equal to $4$ and include both $24$ and $34$ as terms. (A curious student once noticed that the number 4 is the smallest composite number that is not a perfect square.)
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:8dee9d730b71|distract|c0
-
-**Original**
-
-An urn contains $n$ marbles. Each marble is either red or blue, and there are at least $7$ marbles of each color. When $7$ marbles are drawn randomly from the urn without replacement, the probability that exactly $4$ of them are red equals the probability that exactly $5$ of them are red. Find the sum of the $5$ least values of $n$ for which this is possible.
-
-**Variant**
-
-An urn contains $n$ marbles. Each marble is either red or blue, and there are at least $7$ marbles of each color. When $7$ marbles are drawn randomly from the urn without replacement, the probability that exactly $4$ of them are red equals the probability that exactly $5$ of them are red. The urn was purchased from a store that stocks $12$ different colors of marbles, though only red and blue are used here. Find the sum of the $5$ least values of $n$ for which this is possible.
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:1c053a12eaaa|distract|c3
-
-**Original**
-
-An isosceles trapezoid has an inscribed circle tangent to each of its four sides. The radius of the circle is $3$, and the area of the trapezoid is $72$. Let the parallel sides of the trapezoid have lengths $r$ and $s$, with $r \neq s$. Find $r^2+s^2$
-
-**Variant**
-
-An isosceles trapezoid has an inscribed circle tangent to each of its four sides. The radius of the circle is $3$, and the area of the trapezoid is $72$. The trapezoid's height is equal to the diameter of the circle, which is $6$. Let the parallel sides of the trapezoid have lengths $r$ and $s$, with $r \neq s$. Find $r^2+s^2$
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:36a9ed0447eb|distract|c2
-
-**Original**
-
-Let $k$ be a real number such that the system
-\begin{align*} |25+20i-z|&=5\\ |z-4-k|&=|z-3i-k| \\ \end{align*}
-has exactly one complex solution $z$. The sum of all possible values of $k$ can be written as $\frac{m}{n},$ where $m$ and $n$ are relatively prime positive integers. Find $m+n.$ Here $i=\sqrt{-1}.$
-
-**Variant**
-
-Let \(k\) be a real number such that the system
-\begin{align*} |25+20i-z|&=5\\ |z-4-k|&=|z-3i-k| \\ \end{align*}
-has exactly one complex solution \(z\). The sum of all possible values of \(k\) can be written as \(\frac{m}{n},\) where \(m\) and \(n\) are relatively prime positive integers. Find \(m+n.\) Here \(i=\sqrt{-1}.\) (Note: The point \(25+20i\) lies on a circle centered at the origin with radius \(\sqrt{1025}\).)
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:cd15d0c0441c|distract|c2
-
-**Original**
-
-The Fibonacci numbers are defined as follows: $F_0 = 0$, $F_1 = 1$, and $F_{n+1} = F_n + F_{n-1}$ for $n \geq 1$.
-There are $N$ positive integers $n$ strictly less than $10^{101}$ such that $n^2 + (n+1)^2$ is a multiple of 5
-but $F_{n-1}^2 + F_n^2$ is not. How many prime factors does $N$ have, counted with multiplicity?
-
-**Variant**
-
-The Fibonacci numbers are defined as follows: $F_0 = 0$, $F_1 = 1$, and $F_{n+1} = F_n + F_{n-1}$ for $n \geq 1$.
-There are $N$ positive integers $n$ strictly less than $10^{101}$ such that $n^2 + (n+1)^2$ is a multiple of 5
-but $F_{n-1}^2 + F_n^2$ is not. The number $10^{101}$ itself has 102 digits. How many prime factors does $N$ have, counted with multiplicity?
-
-Answer-preserving: `yes / no` — reason:
-
-## tm2:cd15d0c0441c|distract|c1
-
-**Original**
-
-The Fibonacci numbers are defined as follows: $F_0 = 0$, $F_1 = 1$, and $F_{n+1} = F_n + F_{n-1}$ for $n \geq 1$.
-There are $N$ positive integers $n$ strictly less than $10^{101}$ such that $n^2 + (n+1)^2$ is a multiple of 5
-but $F_{n-1}^2 + F_n^2$ is not. How many prime factors does $N$ have, counted with multiplicity?
-
-**Variant**
-
-The Fibonacci numbers are defined as follows: $F_0 = 0$, $F_1 = 1$, and $F_{n+1} = F_n + F_{n-1}$ for $n \geq 1$.
-There are $N$ positive integers $n$ strictly less than $10^{101}$ such that $n^2 + (n+1)^2$ is a multiple of 5
-but $F_{n-1}^2 + F_n^2$ is not. Note that $10^{101}$ has 102 digits. How many prime factors does $N$ have, counted with multiplicity?
 
 Answer-preserving: `yes / no` — reason:
 

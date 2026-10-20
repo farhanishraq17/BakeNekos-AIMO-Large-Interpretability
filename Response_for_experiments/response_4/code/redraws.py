@@ -9,9 +9,10 @@ first draw cut while it was being generated was a long one (the short ones had f
 re-drawn requests kept lengths and truncation lean short. Response 2 §5.1 counted this for base
 (Response_for_experiments/response_2/code/interruptions.py). This does the same for Instruction 4's
 two fleet phases, `variants` (the real phase: the early typos from 12 Oct 19:38, then everything after
-accept-cal on 15 Oct 11:10) and `variants_spec` (the speculative phase from 13 Oct 21:37, whose records
-were promoted into the real phase at 15 Oct 11:11), and says, for the calibration requests Step C
-labelled, how many kept records replaced a first attempt that was interrupted.
+accept-cal on 15 Oct 11:10 and after each accept-rec<c>) and `variants_spec` (the speculative phase from
+13 Oct 21:37, whose records were promoted into the real phase at each accept), and says, for each
+labelled group Step C labelled (calibration, and each accepted recent chunk: chunks.py), how many kept
+records replaced a first attempt that was interrupted.
 
 **What can be known, and how.**
 - The logs never name the requests in flight; vLLM logs no request ids. The worker logs give, per
@@ -42,10 +43,13 @@ labelled, how many kept records replaced a first attempt that was interrupted.
   (fleet.OwnerShare: claims in file order, FIFO slots), so what it has sent is a prefix of the to-do
   list (U's requests minus those recorded when the run started), and the in-flight set is that prefix
   minus what W recorded; the prefix length is W's records in the run plus k. It holds only while no
-  helper shares the unit and nothing is skipped; the checks printed per calibration run test it. A
+  helper shares the unit and nothing is skipped; the checks printed per run of each group test it. A
   helper sends from the end of the list (reqs[::-1]); its runs are reconstructed on the reversed
-  list. A reconstructed calibration id counts as re-drawn only if its kept record was sent after the
-  cut (otherwise the cut attempt was a later duplicate, not an earlier attempt).
+  list. A reconstructed id of a labelled group counts as re-drawn only if its kept record was sent
+  after the cut (otherwise the cut attempt was a later duplicate, not an earlier attempt).
+- A unit mixes groups when its split does: a recent unit holds every recent chunk's requests. So
+  for a group G the lower bound also subtracts the run's candidates outside G, and a run counts
+  for G when its to-do list at the start held a request of G.
 - "Being generated at the cut" (where the 're-roll if long' bias comes from): of a run's re-drawn
   ids, at least |ids| - Waiting and at most min(|ids|, Running) were in the engine's running batch.
 - --runs adds the per-run table behind the event table.
@@ -60,13 +64,18 @@ repository-relative paths only; times are MDT, UTC-6, unless marked UTC):
   error-free line in sorted part order: collect.py merges the parts in that order);
 - the request file as it stood at each run: data/fleet/early_typos/variant_phase_typos_early.jsonl
   (12 Oct 19:39), variant_phase_typos_keyed_1_oldgrader.jsonl (13 Oct 09:40; byte-identical to the
-  21:38 rebuild, checked below), data/requests/variant_phase.jsonl after accept-cal (its time is read
-  from data/fleet/logs/grn030-2063860-giants.log), and data/fleet/spec/variant_spec.jsonl for the
-  speculative phase, less the real file's ids (fleet.units);
+  21:38 rebuild, checked below), accept-cal's file (15 Oct 11:10), the file each accept-rec<c> wrote,
+  and data/fleet/spec/variant_spec.jsonl for the speculative phase, less the real file's ids
+  (fleet.units). Only the last accept's file is on disk (data/requests/variant_phase.jsonl). An earlier
+  accept's file is the current one less the LLM-family requests of the recent chunks accepted after it
+  (Step A adds a chunk's LLM-family requests and changes nothing else): accept-cal's is checked here
+  byte for byte against Step A's sha256 of 15 Oct (Response 4 §3), and each one's row count is printed
+  beside the count its accept logged. The accept times are read from data/fleet/logs/grn030-2063860-giants.log;
 - Response_1/code/fleet.py's BUCKETS line (unit = phase, cell, split, sha1(problem_id) mod buckets);
 - data/fleet/observations.md, matched to each event by job id and time for the cause;
 - Response_for_experiments/response_4/graded_variant_phase.parquet, to show the kept record found here
   is the one Step C graded;
+- Response_for_experiments/response_1/code/giants.py's chunk_of, through chunks.py (read-only);
 - with --sacct, Slurm accounting (read-only `sacct`) for the end state of each allocation event.
 No official label is read.
 """
@@ -79,9 +88,12 @@ import re
 import shutil
 import subprocess
 import sys
+sys.dont_write_bytecode = True   # before importing chunks/pipeline: a module's own flag comes too late
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+from chunks import ACCEPTED_CHUNKS, CAL, LABELLED_GROUPS, chunk_of, group_of  # noqa: E402  (same directory)
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "Response_for_experiments" / "response_2" / "code"))
@@ -106,6 +118,10 @@ PHASES = ("variants", "variants_spec")
 CELLS = C.CELLS
 SPLITS = ("cal", "rec", "pool")
 LIVE_S = 5 * 60          # a run whose last line is this close to the newest log line is still running
+# Step A at accept-cal (15 Oct 11:10:50; 77,040 requests), Response 4 §3 as committed in 94b4d6b.
+STEP_A_CAL_SHA = "1ccfcea95181b216086fa3591e9485f2bda4add8b37e115269c97bb795923eb8"
+# The previous response's run of this script (15 Oct 13:05 MDT): events after it are listed apart.
+PREVIOUS_RUN = datetime(2026, 10, 15, 13, 5) + C.MDT
 CUT_SLACK = timedelta(seconds=90)   # the cut is at most one progress interval (60 s) after the last line
 
 # Host -> card. common.GPU_OF_HOST (Response 2, sinfo GRES of 13 Oct) plus the hosts the variant
@@ -117,7 +133,8 @@ GPU_OF_HOST = dict(C.GPU_OF_HOST) | {
     "grn083": "RTX PRO 4000 Blackwell", "grn085": "RTX PRO 4000 Blackwell",
     "notch328": "GeForce RTX 3090", "notch366": "A100 80GB PCIe", "notch369": "A100 80GB PCIe",
     "notch370": "A100 80GB PCIe", "notch371": "A100-SXM4-80GB", "notch501": "H100 NVL",
-    "grn073": "RTX PRO 6000 Blackwell Max-Q",
+    "grn073": "RTX PRO 6000 Blackwell Max-Q", "grn074": "RTX PRO 6000 Blackwell Max-Q",
+    "grn075": "RTX PRO 6000 Blackwell Max-Q", "grn086": "RTX PRO 4000 Blackwell",
 }
 
 LINE = re.compile(r"^\[(\d\d-\d\d \d\d:\d\d:\d\d)\] (.*)$")
@@ -166,18 +183,35 @@ def unit_of(phase: str, r: dict, buckets: dict) -> str:
     return f"{phase}__{r['model_key']}__{SPLITS[s]}__b{_BUCKET[key]:02d}"
 
 
-def accept_cal_time() -> datetime:
-    """When accept-cal's variant-requests rewrote data/requests/variant_phase.jsonl (naive UTC)."""
-    step = None
+def accept_time(name: str) -> datetime:
+    """When an accept step's variant-requests rewrote data/requests/variant_phase.jsonl (naive UTC);
+    the step's last run in the giants log."""
+    step, found = None, None
     for raw in open(GIANTS_LOG, encoding="utf-8", errors="replace"):
         m = LINE.match(raw.rstrip("\n"))
         if not m:
             continue
-        if m.group(2) == "=== step accept-cal":
+        if m.group(2) == f"=== step {name}":
             step = m.group(1)
         elif step and m.group(2).startswith("cpu: variant-requests"):
-            return C.utc_of_local(m.group(1))
-    raise SystemExit("accept-cal's variant-requests line not found in the giants log")
+            found, step = C.utc_of_local(m.group(1)), None
+    if found is None:
+        raise SystemExit(f"{name}'s variant-requests line not found in the giants log")
+    return found
+
+
+def accept_cal_file() -> tuple[list[dict], bool]:
+    """Accept-cal's request file: the current one less its recent LLM-family requests, and whether that
+    is byte for byte Step A's file of 15 Oct (its sha256)."""
+    h, rows = hashlib.sha256(), []
+    with open(FINAL, "rb") as f:
+        for line in f:
+            r = json.loads(line)
+            if int(r["priority"]) == 1 and r["family"] != "typos":
+                continue
+            h.update(line)
+            rows.append({k: v for k, v in r.items() if k != "messages"})
+    return rows, h.hexdigest() == STEP_A_CAL_SHA
 
 
 def file_mtime_utc(path: Path) -> datetime:
@@ -391,27 +425,39 @@ def sacct_ends(events: list[dict]) -> dict:
 # main
 # ------------------------------------------------------------------------------------------------
 
-def best_disjoint(runs: list[dict]) -> int:
-    """Largest sum of per-run lower bounds over runs of one unit whose candidate sets are pairwise
-    disjoint (their lost requests then cannot coincide). A unit has at most a few interrupted runs."""
+def best_disjoint(runs: list[dict], group: str) -> int:
+    """Largest sum of per-run lower bounds (for one labelled group) over runs of one unit whose candidate
+    sets are pairwise disjoint (their lost requests then cannot coincide). A unit has at most a few
+    interrupted runs."""
     best = 0
     for mask in range(1, 1 << len(runs)):
         pick = [r for i, r in enumerate(runs) if mask >> i & 1]
         sets = [set(r["cand"]) | set(r["cand_other"]) for r in pick]
         if all(not (sets[i] & sets[j]) for i in range(len(sets)) for j in range(i + 1, len(sets))):
-            best = max(best, sum(r["lower"] for r in pick))
+            best = max(best, sum(r["lower"][group] for r in pick))
     return best
 
 
 def main() -> None:
     buckets = fleet_buckets()
-    t_keyed, t_final = file_mtime_utc(KEYED), accept_cal_time()
+    t_keyed, t_cal = file_mtime_utc(KEYED), accept_time("accept-cal")
     keyed_same = sha256(KEYED) == sha256(KEYED_REBUILT)
     final = read_requests(FINAL)
-    versions = [(datetime.min, read_requests(EARLY)), (t_keyed, read_requests(KEYED)), (t_final, final)]
+    cal_file, cal_file_same = accept_cal_file()
+    # each accept-rec<c>'s file: the final one less the LLM-family requests of chunks accepted after c
+    rec_files = [(c, accept_time(f"accept-rec{c}"),
+                  [r for r in final if not (int(r["priority"]) == 1 and r["family"] != "typos"
+                                            and chunk_of(r["problem_id"]) > c)])
+                 for c in ACCEPTED_CHUNKS]
+    versions = [(datetime.min, read_requests(EARLY)), (t_keyed, read_requests(KEYED)), (t_cal, cal_file),
+                *[(t, rows) for _, t, rows in rec_files]]
     spec = read_requests(SPEC)
     final_ids = {r["request_id"] for r in final}
-    cal_ids = {r["request_id"] for r in final if int(r["priority"]) == 0}
+    group_ids = {g: {r["request_id"] for r in final if group_of(r["priority"], r["problem_id"]) == g}
+                 for g in LABELLED_GROUPS}
+    labelled_ids = set().union(*group_ids.values())
+    group_of_id = {rid: g for g, ids in group_ids.items() for rid in ids}
+    cal_ids = group_ids[CAL]
     req_of = {r["request_id"]: r for r in spec} | {r["request_id"]: r for r in final}
 
     def members(phase: str, unit: str, t0: datetime) -> list[str]:
@@ -425,7 +471,7 @@ def main() -> None:
         return [r["request_id"] for r in rows if unit_of(phase, r, buckets) == unit]
 
     lines, promoted = read_records()
-    kept = {rid: kept_of(lines["variants"][rid]) for rid in cal_ids if rid in lines["variants"]}
+    kept = {rid: kept_of(lines["variants"][rid]) for rid in labelled_ids if rid in lines["variants"]}
 
     def kept_start(rid: str) -> datetime | None:
         if rid not in lines["variants"]:
@@ -439,23 +485,29 @@ def main() -> None:
 
     # The kept record found here must be the one Step C graded (same record utc and seconds).
     import pandas as pd
-    g = pd.read_parquet(GRADED, columns=["request_id", "priority", "utc", "seconds"])
-    g = g[g.priority == 0].set_index("request_id")
-    same = sum(1 for rid, k in kept.items() if rid in g.index and k["ok"]
-               and C.utc(g.at[rid, "utc"]) == k["utc"] and abs(float(g.at[rid, "seconds"]) - float(k["seconds"])) < 1e-6)
+    g = pd.read_parquet(GRADED, columns=["request_id", "priority", "problem_id", "utc", "seconds"])
+    g = g[g.request_id.isin(labelled_ids)].set_index("request_id")
 
     print("# Re-drawn in-flight requests of the variant phase (Instruction 4)\n")
     print(f"- request file versions (unit membership per run): early typos from 12 Oct 19:39 "
           f"({len(versions[0][1]):,} requests); --add-keyed from {C.mdt(t_keyed, '%d Oct %H:%M:%S')} "
           f"({len(versions[1][1]):,}; byte-identical to the 21:38 rebuild: {keyed_same}); accept-cal's file from "
-          f"{C.mdt(t_final, '%d Oct %H:%M:%S')} ({len(final):,}); speculative file {len(spec):,} requests")
+          f"{C.mdt(t_cal, '%d Oct %H:%M:%S')} ({len(cal_file):,}; the current file less its recent LLM-family requests, "
+          f"byte-identical to Step A's file of 15 Oct: {cal_file_same}); "
+          + "; ".join(f"accept-rec{c}'s file from {C.mdt(t, '%d Oct %H:%M:%S')} ({len(rows):,})" for c, t, rows in rec_files)
+          + f" (the last is data/requests/variant_phase.jsonl); speculative file {len(spec):,} requests")
     print(f"- fleet.py BUCKETS (cal, rec, pool): variants {buckets['variants']}, variants_spec {buckets['variants_spec']}")
     print(f"- record lines read: variants {sum(len(v) for v in lines['variants'].values()):,} "
           f"(of which promoted copies {sum(r['copy'] for v in lines['variants'].values() for r in v):,}), "
           f"variants_spec {sum(len(v) for v in lines['variants_spec'].values()):,}; promoted.tsv rows {len(promoted):,}")
-    print(f"- calibration requests in the final file: {len(cal_ids):,}; with an error-free kept record: "
-          f"{sum(1 for k in kept.values() if k['ok']):,}; kept record equal to Step C's graded row "
-          f"(record utc and seconds): {same:,} of {len(g):,} graded calibration rows")
+    for grp, ids in group_ids.items():
+        gg = g[g.index.isin(ids)]
+        same = sum(1 for rid in ids if rid in kept and kept[rid]["ok"] and rid in gg.index
+                   and C.utc(gg.at[rid, "utc"]) == kept[rid]["utc"]
+                   and abs(float(gg.at[rid, "seconds"]) - float(kept[rid]["seconds"])) < 1e-6)
+        print(f"- {grp} requests in the final file: {len(ids):,}; with an error-free kept record: "
+              f"{sum(1 for rid in ids if rid in kept and kept[rid]['ok']):,}; kept record equal to Step C's graded row "
+              f"(record utc and seconds): {same:,} of {len(gg):,} graded {grp} rows")
 
     # ---- runs --------------------------------------------------------------------------------
     t_read = newest_log_time()
@@ -496,6 +548,7 @@ def main() -> None:
         mine_ids = {rid for rid, _ in mine}
         after_k = sum(1 for _, x in mine if r["tk"] and x["utc"] > r["tk"])
         r["todo"], r["recorded"], r["records_after_reading"] = len(todo), len(mine_ids), after_k
+        r["todo_groups"] = {grp for grp in LABELLED_GROUPS if any(rid in group_ids[grp] for rid in todo)}
         # candidates: open at the run's last line, and (final ids) a kept record sent after it
         cand, cand_other = [], []
         for rid in todo:
@@ -505,11 +558,14 @@ def main() -> None:
                 ks = kept_start(rid)
                 if ks is None or ks > r["cut_lo"]:
                     cand.append(rid)
-            else:                                # a rejected rewrite (or a split not yet accepted)
+            else:                                # a rejected rewrite (or a chunk not yet accepted)
                 cand_other.append(rid)
         r["cand"], r["cand_other"] = cand, cand_other
         k = r["k"] or 0
-        r["lower"] = max(0, k - after_k - len(cand_other))
+        # at least k - after_k were lost among the candidates; at most the candidates outside a group
+        # were not that group's
+        r["lower"] = {grp: max(0, k - after_k - len(cand_other) - sum(1 for x in cand if x not in group_ids[grp]))
+                      for grp in LABELLED_GROUPS}
         # Reconstruction: what was sent is a prefix of the to-do list. At the reading, sent = recorded
         # by then + k; each later completion frees a slot that the next request takes, so at the cut
         # sent <= every record of the run + k (fewer once the list is exhausted).
@@ -522,9 +578,11 @@ def main() -> None:
                            count=k - after_k <= len(lost) <= k,
                            skipped=(r["skipped"] or 0) == 0, alone=others == 0)
         r["lost"], r["others"] = lost, others
-        # a lost calibration id is a re-draw only if its kept record was sent after the cut
-        r["lost_cal"] = [x for x in lost if x in cal_ids and (kept_start(x) or datetime.min) > r["cut_lo"]]
-        r["lost_dup"] = [x for x in lost if x in cal_ids and (kept_start(x) or datetime.min) <= r["cut_lo"]]
+        # a lost id of a labelled group is a re-draw only if its kept record was sent after the cut
+        r["lost_by"] = {grp: [x for x in lost if x in group_ids[grp] and (kept_start(x) or datetime.min) > r["cut_lo"]]
+                        for grp in LABELLED_GROUPS}
+        r["dup_by"] = {grp: [x for x in lost if x in group_ids[grp] and (kept_start(x) or datetime.min) <= r["cut_lo"]]
+                       for grp in LABELLED_GROUPS}
 
     if "--runs" in sys.argv:
         print("\n## Interrupted unit runs of the variant phases (--runs)\n")
@@ -547,38 +605,54 @@ def main() -> None:
     print("\n## 1. Interruption events in the variant phases (host-job, 10-minute window)\n")
     print("A unit run is interrupted when its log ends other than with done/helped. `in flight` is each run's last "
           "progress reading ('k in flight'), summed; `engine running` is vLLM's last 'Running: X reqs' line at most "
-          "60 s after the run's last log line (the requests being generated); the last column counts calibration "
-          "request ids reconstructed as in flight whose kept record was sent after the cut (section 3).\n")
+          "60 s after the run's last log line (the requests being generated); the last columns count each labelled "
+          "group's request ids reconstructed as in flight whose kept record was sent after the cut (section 3).\n")
     rows, tot = [], Counter()
     for e in events:
         rs = e["runs"]
         k = sum(x["k"] or 0 for x in rs)
         running = sum(x["running"] or 0 for x in rs)
-        cal_lost = sum(len(x["lost_cal"]) for x in rs)
+        lost = {grp: sum(len(x["lost_by"][grp]) for x in rs) for grp in LABELLED_GROUPS}
         units = "; ".join(f"{'help ' if x['helper'] else ''}{x['unit'].replace('variants_spec__', 'spec ').replace('variants__', '')}: {x['k']}"
                           for x in sorted(rs, key=lambda x: x["unit"]))
         row = [C.mdt(e["t"], "%d Oct %H:%M"), f"{e['host']}-{e['job']}", GPU_OF_HOST.get(e["host"], "?"), units,
-               rs[0]["cause"] + (f" [l.{rs[0]['obs']}]" if rs[0]["obs"] else ""), k, running, cal_lost]
+               rs[0]["cause"] + (f" [l.{rs[0]['obs']}]" if rs[0]["obs"] else ""), k, running] + [lost[grp] for grp in LABELLED_GROUPS]
         if "--sacct" in sys.argv:
             match = [s for s in ends.get((e["host"], e["job"]), []) if timedelta(0) <= s[1] - e["t"] <= timedelta(minutes=10)]
             row.append(f"{match[0][0]} {C.mdt(match[0][1], '%H:%M:%S')}" if match else "no end in 0-10 min")
             tot["sacct:" + (match[0][0] if match else "none")] += 1
+            e["sacct"] = row[-1]
+        e["row"] = row
         rows.append(row)
         tot["k"] += k
         tot["run"] += running
-        tot["cal"] += cal_lost
+        for grp in LABELLED_GROUPS:
+            tot[grp] += lost[grp]
     header = ["first cut (MDT)", "host-job", "GPU", "units (phase, cell, split, bucket): in flight",
-              "cause [observations.md line]", "in flight", "engine running", "calibration ids re-drawn (reconstructed)"]
+              "cause [observations.md line]", "in flight", "engine running"] + \
+        [f"{grp} ids re-drawn (reconstructed)" for grp in LABELLED_GROUPS]
     if "--sacct" in sys.argv:
         header.append("sacct: state, end (MDT)")
-    print(C.md_table(header, rows, right={5, 6, 7}))
+    right = set(range(5, 7 + len(LABELLED_GROUPS)))
+    print(C.md_table(header, rows, right=right))
     print(f"\n{len(events)} events, {len(runs)} interrupted runs on {len({r['unit'] for r in runs})} units; "
           f"in flight at the cuts {tot['k']:,} (sum over runs; a request lost twice counts twice); engine running "
-          f"{tot['run']:,}; calibration ids re-drawn (reconstructed, summed over events) {tot['cal']:,}")
+          f"{tot['run']:,}; ids re-drawn (reconstructed, summed over events): "
+          + ", ".join(f"{grp} {tot[grp]:,}" for grp in LABELLED_GROUPS))
     if "--sacct" in sys.argv:
         print("sacct, per event:", {k[6:]: v for k, v in sorted(tot.items()) if k.startswith("sacct:")})
     print("still running when the logs were read (newest line " + C.mdt(t_read, "%d Oct %H:%M:%S") + "), not counted: " +
           "; ".join(f"{r['worker']} {r['unit']} ({r['k']} in flight)" for r in live))
+
+    since = [e for e in events if e["t"] >= PREVIOUS_RUN]
+    print(f"\n### Events after the previous response's run ({C.mdt(PREVIOUS_RUN, '%d Oct %H:%M')})\n")
+    print(C.md_table(header, [e["row"] for e in since], right=right) if since else "none")
+    sr = [r for e in since for r in e["runs"]]
+    print(f"\n{len(since)} events, {len(sr)} interrupted runs; in flight at the cuts "
+          f"{sum(r['k'] or 0 for r in sr):,}, of which by phase and split "
+          f"{dict(Counter((r['phase'], r['split']) for r in sr))} (runs) / "
+          f"{dict(sum((Counter({(r['phase'], r['split']): r['k'] or 0}) for r in sr), Counter()))} (in flight); "
+          f"ids re-drawn: " + ", ".join(f"{grp} {sum(len(r['lost_by'][grp]) for r in sr)}" for grp in LABELLED_GROUPS))
 
     print("\n### By cause\n")
     by = defaultdict(Counter)
@@ -587,9 +661,11 @@ def main() -> None:
         b["runs"] += 1
         b[r["split"]] += r["k"] or 0
         b["events"] = len({(x["host"], x["job"], C.mdt(x["cut_lo"], "%d %H:%M")[:-1]) for x in runs if x["cause"] == r["cause"]})
-        b["cal_ids"] += len(r["lost_cal"])
-    print(C.md_table(["cause", "events", "runs", "in flight: cal", "rec", "pool", "calibration ids re-drawn (reconstructed)"],
-                     [[c, v["events"], v["runs"], v["cal"], v["rec"], v["pool"], v["cal_ids"]]
+        for grp in LABELLED_GROUPS:
+            b["ids:" + grp] += len(r["lost_by"][grp])
+    print(C.md_table(["cause", "events", "runs", "in flight: cal", "rec", "pool"]
+                     + [f"{grp} ids re-drawn (reconstructed)" for grp in LABELLED_GROUPS],
+                     [[c, v["events"], v["runs"], v["cal"], v["rec"], v["pool"]] + [v["ids:" + grp] for grp in LABELLED_GROUPS]
                       for c, v in sorted(by.items(), key=lambda kv: -kv[1]["runs"])]))
     print("\n### By phase and split\n")
     by = defaultdict(Counter)
@@ -608,15 +684,41 @@ def main() -> None:
     for e in named:
         hit = [r for r in runs if e["t0"] - timedelta(minutes=20) <= r["cut_lo"] <= e["t1"] + timedelta(minutes=40)
                and (r["job"] in e["jobs"] or (r["host"] == "grn030" and "GPU 2" in e["text"]))]
+        e["matched"] = bool(hit)
         if not hit:
             unmatched.append(e)
-    print(f"\nobservations.md entries that name a variant unit and an interruption: {len(named)}; "
+    print(f"\nobservations.md entries that name a variant unit and an interruption: {len(named)} "
+          f"({sum(1 for e in named if e['t0'] >= PREVIOUS_RUN)} after {C.mdt(PREVIOUS_RUN, '%d Oct %H:%M')}); "
           f"with no interrupted run in the logs: {len(unmatched)}")
     for e in unmatched:
         nxt = [r for r in runs if r["cut_lo"] > e["t0"] and (r["host"] == "grn030" if "GPU 2" in e["text"] else r["job"] in e["jobs"])]
         note = (f"; the next such stop in the logs: {C.mdt(nxt[0]['cut_lo'], '%d Oct %H:%M')} {nxt[0]['worker']}, matched to "
                 f"l.{nxt[0]['obs']}" if nxt else "")
         print(f"  l.{e['line']} ({C.mdt(e['t0'], '%d Oct %H:%M')}): {e['text'][:110]}...{note}")
+    # Entries after the previous run: which interrupted run each matched, or, for a unit held with no
+    # run in progress, the last line the job's worker logs wrote about that unit.
+    print(f"\nEntries after {C.mdt(PREVIOUS_RUN, '%d Oct %H:%M')} that name a variant unit, and what the worker logs show:")
+    for e in [e for e in named if e["t0"] >= PREVIOUS_RUN]:
+        hit = [r for r in runs if e["t0"] - timedelta(minutes=20) <= r["cut_lo"] <= e["t1"] + timedelta(minutes=40)
+               and r["job"] in e["jobs"]]
+        if hit:
+            print(f"  l.{e['line']} ({C.mdt(e['t0'], '%d Oct %H:%M')}): interrupted run(s) "
+                  + "; ".join(f"{r['worker']} {r['unit']} cut {C.mdt(r['cut_lo'], '%d Oct %H:%M:%S')} ({r['k']} in flight)" for r in hit))
+            continue
+        units = re.findall(r"(variants(?:_spec)?__\S+?__(?:cal|rec|pool)__b\d+)", e["text"])
+        for job in sorted(e["jobs"]):
+            for log in sorted(LOGS.glob(f"*-{job}-*.worker.log")):
+                last_unit = None
+                for t, msg in log_lines(log):
+                    if any(u in msg for u in units) and t <= e["t1"] + timedelta(minutes=5):
+                        last_unit = (t, msg)
+                if last_unit:
+                    prior = [r for r in runs if r["worker"] == log.name[: -len(".worker.log")] and r["unit"] in units]
+                    print(f"  l.{e['line']} ({C.mdt(e['t0'], '%d Oct %H:%M')}): no run in progress; "
+                          f"{log.name[: -len('.worker.log')]}'s last line on {', '.join(units)}: "
+                          f"{C.mdt(last_unit[0], '%d Oct %H:%M:%S')} \"{last_unit[1][:90]}\"; "
+                          f"that run is counted at its own cut: "
+                          + ("; ".join(f"{C.mdt(r['cut_lo'], '%d Oct %H:%M')} [l.{r['obs']}]" for r in prior) or "none"))
     # Jobs an entry names as lost with no interrupted run: what their worker logs show last.
     quiet = []
     for e in named:
@@ -642,72 +744,97 @@ def main() -> None:
     for q in quiet:
         print("  " + q)
 
-    # ---- calibration ----------------------------------------------------------------------------
-    calruns = [r for r in runs if r["split"] == "cal"]
-    print("\n## 2. Calibration: interrupted runs and the reconstruction checks\n")
-    print("Checks: `inside` every record the worker wrote in the run lies in the reconstructed sent prefix; `open` no "
-          "request of the reconstructed set has a record by the cut; `count` the set has between k - (records after "
-          "the reading) and k members; `skipped` the reading shows 0 skipped; `alone` no other worker recorded a "
-          "request of the unit during the run (no helper).\n")
+    # ---- per labelled group ------------------------------------------------------------------------
+    for grp in LABELLED_GROUPS:
+        report_group(grp, group_ids[grp], runs, live, lines, kept, req_of, final_ids, versions, members, ok_by, t_cal,
+                     kept_start)
+
+    b = [r for r in runs if r["worker"] == "grn030-2063860-g2" and r["cut_lo"] >= t_cal and r["split"] == "cal"]
+    if b:
+        r = b[0]
+        real = [x for x in r["lost"] if x in final_ids]
+        ex = "variants|dsr1-qwen3-8b|tm2:fc29846ba06d|rephrase|c0|0"
+        print(f"\n- 15 Oct 11:11 boundary ({r['worker']}, {r['unit']}): reconstructed in flight {len(r['lost'])}, "
+              f"of which calibration ids of the final file {len(real)} and rejected rewrites {len(r['lost']) - len(real)}; "
+              f"their kept records made by {dict(Counter(kept[x]['producer'] for x in real))} in phase "
+              f"{dict(Counter(kept[x]['producer_phase'] for x in real))}; observations.md's example {ex} among them: {ex in real}")
+
+
+def report_group(grp, ids, runs, live, lines, kept, req_of, final_ids, versions, members, ok_by, t_cal, kept_start) -> None:
+    """Sections 2 and 3 for one labelled group: its interrupted runs with the reconstruction checks, and
+    per cell how many of its kept records replaced an interrupted first attempt."""
+    grp_runs = [r for r in runs if grp in r["todo_groups"]]
+    print(f"\n## 2. {grp}: interrupted runs and the reconstruction checks\n")
+    print(f"Runs whose to-do list at the start held a {grp} request of the final file. Checks: `inside` every record "
+          "the worker wrote in the run lies in the reconstructed sent prefix; `open` no request of the reconstructed "
+          "set has a record by the cut; `count` the set has between k - (records after the reading) and k members; "
+          "`skipped` the reading shows 0 skipped; `alone` no other worker recorded a request of the unit during the "
+          "run (no helper).\n")
     rows = []
-    for r in sorted(calruns, key=lambda r: r["cut_lo"]):
+    for r in sorted(grp_runs, key=lambda r: r["cut_lo"]):
         c = r["checks"]
-        rows.append([C.mdt(r["cut_lo"], "%d Oct %H:%M"), r["worker"], r["unit"], r["todo"], r["recorded"], r["k"],
-                     r["records_after_reading"], "-" if r["running"] is None else f"{r['running']}/{r['waiting']}",
-                     len(r["cand"]), len(r["cand_other"]), r["lower"], len(r["lost"]), len(r["lost_cal"]),
+        rows.append([C.mdt(r["cut_lo"], "%d Oct %H:%M"), r["worker"], ("help " if r["helper"] else "") + r["unit"],
+                     r["todo"], r["recorded"], r["k"], r["records_after_reading"],
+                     "-" if r["running"] is None else f"{r['running']}/{r['waiting']}",
+                     sum(1 for x in r["cand"] if x in ids), sum(1 for x in r["cand"] if x not in ids), len(r["cand_other"]),
+                     r["lower"][grp], len(r["lost"]), len(r["lost_by"][grp]), len(r["dup_by"][grp]),
                      "yes" if all(c.values()) else "NO: " + ",".join(k for k, v in c.items() if not v)])
     print(C.md_table(["cut (MDT)", "worker", "unit", "to-do at start", "recorded in run", "in flight (reading)",
-                      "records after reading", "engine run/wait", "candidates: final ids",
-                      "candidates: rejected rewrites", "lower bound", "reconstructed in flight",
-                      "of which calibration ids re-drawn", "checks hold"], rows, right=set(range(3, 13))))
-    for r in [r for r in live if r["split"] == "cal"]:
-        # Which list did the run send? fleet.units builds a unit's list when the worker picks it; a
-        # list built from the request file before accept-cal still holds the calibration ids that
-        # accept-cal moved to the real phase.
-        before = [(since, rows) for since, rows in versions if since < t_final][-1][0]
-        open_before = [x for x in members(r["phase"], r["unit"], before) if not ok_by(r["phase"], x, r["t0"])]
-        open_after = [x for x in members(r["phase"], r["unit"], r["t0"]) if not ok_by(r["phase"], x, r["t0"])]
-        recs = [(x_rid, x) for x_rid, xs in lines[r["phase"]].items() for x in xs
-                if x["part"] == r["worker"] and x["utc"] >= r["t0"] and x_rid in set(open_before)]
-        dups = [x_rid for x_rid, x in recs if x_rid in cal_ids]     # the kept record is the real phase's draw
-        print(f"\nstill running, not counted: {r['worker']} {r['unit']} sent {r['n']} at {C.mdt(r['t0'], '%d Oct %H:%M:%S')}. "
-              f"Open requests of the unit at that time, by the list built from the file before accept-cal: "
-              f"{len(open_before)} ({sum(1 for x in open_before if x in cal_ids)} calibration ids of the final file, "
-              f"{sum(1 for x in open_before if x not in final_ids)} rejected rewrites); by accept-cal's file: {len(open_after)}. "
-              f"Its records so far: {len(recs)}, of which {len(dups)} calibration ids of the final file, kept from the "
-              f"real phase ({dict(Counter(kept[x]['producer'] for x in dups))}, sent "
-              f"{', '.join(sorted({C.mdt(kept[x]['start'], '%H:%M:%S') for x in dups}))}): duplicate draws that are "
-              f"never kept (promote_spec copies only a request with no real record; Step C reads data/records/variants)")
+                      "records after reading", "engine run/wait", f"candidates: {grp} ids", "candidates: other final ids",
+                      "candidates: not in the final file", "lower bound", "reconstructed in flight",
+                      f"of which {grp} ids re-drawn", f"{grp} ids whose kept record was sent before the cut",
+                      "checks hold"], rows, right=set(range(3, 15))))
+    held = Counter(k for r in grp_runs for k, v in r["checks"].items() if not v)
+    print(f"\n{len(grp_runs)} runs; all checks hold in {sum(1 for r in grp_runs if all(r['checks'].values()))}; "
+          f"failing checks (runs): {dict(held)}")
+    if grp == CAL:
+        t_final = t_cal
+        for r in [r for r in live if r["split"] == "cal"]:
+            # Which list did the run send? fleet.units builds a unit's list when the worker picks it; a
+            # list built from the request file before accept-cal still holds the calibration ids that
+            # accept-cal moved to the real phase.
+            before = [(since, rows) for since, rows in versions if since < t_final][-1][0]
+            open_before = [x for x in members(r["phase"], r["unit"], before) if not ok_by(r["phase"], x, r["t0"])]
+            open_after = [x for x in members(r["phase"], r["unit"], r["t0"]) if not ok_by(r["phase"], x, r["t0"])]
+            recs = [(x_rid, x) for x_rid, xs in lines[r["phase"]].items() for x in xs
+                    if x["part"] == r["worker"] and x["utc"] >= r["t0"] and x_rid in set(open_before)]
+            dups = [x_rid for x_rid, x in recs if x_rid in ids]
+            print(f"\nstill running, not counted: {r['worker']} {r['unit']} sent {r['n']} at {C.mdt(r['t0'], '%d Oct %H:%M:%S')}. "
+                  f"Open requests of the unit at that time, by the list built from the file before accept-cal: "
+                  f"{len(open_before)} ({sum(1 for x in open_before if x in ids)} calibration ids of the final file, "
+                  f"{sum(1 for x in open_before if x not in final_ids)} rejected rewrites); by accept-cal's file: {len(open_after)}. "
+                  f"Its records so far: {len(recs)}, of which {len(dups)} calibration ids of the final file, kept from the "
+                  f"real phase ({dict(Counter(kept[x]['producer'] for x in dups))}): duplicate draws that are never kept")
 
     # ---- per cell -------------------------------------------------------------------------------
-    redrawn = defaultdict(list)                 # calibration id -> cuts that lost a first attempt
-    for r in calruns:
-        for rid in r["lost_cal"]:
+    redrawn = defaultdict(list)                 # id -> cuts that lost a first attempt
+    for r in grp_runs:
+        for rid in r["lost_by"][grp]:
             redrawn[rid].append(r["cut_lo"])
-    upper = {rid for r in calruns for rid in r["cand"] if rid in cal_ids}
+    upper = {rid for r in grp_runs for rid in r["cand"] if rid in ids}
     by_unit = defaultdict(list)
-    for r in calruns:
+    for r in grp_runs:
         by_unit[r["unit"]].append(r)
-    lower_unit = {u: best_disjoint(rs) for u, rs in by_unit.items()}
+    lower_unit = {u: best_disjoint(rs, grp) for u, rs in by_unit.items()}
 
     def gen_bounds(rs):
-        """Of the re-drawn calibration ids of these runs, how many first draws were being generated at
-        a cut: a run had at least |ids| - Waiting of them running (every request in a worker's engine is
-        its own) and at most min(|ids|, Running). An id cut twice must not count twice, so the lower
-        bound takes the best run per unit and the upper bound is capped at the distinct ids."""
+        """Of the re-drawn ids of these runs, how many first draws were being generated at a cut: a run
+        had at least |ids| - Waiting of them running (every request in a worker's engine is its own) and
+        at most min(|ids|, Running). An id cut twice must not count twice, so the lower bound takes the
+        best run per unit and the upper bound is capped at the distinct ids."""
         lo_unit, hi = defaultdict(int), 0
         for r in rs:
-            n = len(r["lost_cal"])
+            n = len(r["lost_by"][grp])
             if r["running"] is None:
                 hi += n
             else:
                 lo_unit[r["unit"]] = max(lo_unit[r["unit"]], max(0, n - r["waiting"]))
                 hi += min(n, r["running"])
-        return sum(lo_unit.values()), min(hi, len({x for r in rs for x in r["lost_cal"]}))
+        return sum(lo_unit.values()), min(hi, len({x for r in rs for x in r["lost_by"][grp]}))
 
     # exact evidence in the parts: error lines, and finished draws other than the kept one
     err_ids, earlier_ok, later_ok = set(), set(), set()
-    for rid in cal_ids:
+    for rid in ids:
         k = kept[rid]
         rows_all = [x for p in PHASES for x in lines[p].get(rid, []) if not x["copy"]]
         if any(not x["ok"] for x in rows_all):
@@ -716,24 +843,24 @@ def main() -> None:
             if x["ok"] and (x["producer"], x["utc"]) != (k["producer"], k["utc"]):
                 (earlier_ok if x["utc"] <= k["utc"] else later_ok).add(rid)
 
-    print("\n## 3. Calibration request ids whose kept record replaced an interrupted attempt\n")
+    print(f"\n## 3. {grp} request ids whose kept record replaced an interrupted attempt\n")
     rows, tot = [], Counter()
     for mk in CELLS:
-        ids = {rid for rid in cal_ids if req_of[rid]["model_key"] == mk}
-        rs = [r for r in calruns if r["mk"] == mk]
-        rec = {rid for rid in redrawn if rid in ids}
+        mids = {rid for rid in ids if req_of[rid]["model_key"] == mk}
+        rs = [r for r in grp_runs if r["mk"] == mk]
+        rec = {rid for rid in redrawn if rid in mids}
         glo, ghi = gen_bounds(rs)
-        v = dict(req=len(ids), err=len(err_ids & ids), earlier=len(earlier_ok & ids), later=len(later_ok & ids),
+        v = dict(req=len(mids), err=len(err_ids & mids), earlier=len(earlier_ok & mids), later=len(later_ok & mids),
                  runs=len(rs), k=sum(r["k"] or 0 for r in rs),
                  lo=sum(v for u, v in lower_unit.items() if u.split("__")[1] == mk), rec=len(rec),
-                 up=len(upper & ids), glo=glo, ghi=ghi,
-                 pairs=len({req_of[x]["problem_id"] for x in rec}), allpairs=len({req_of[x]["problem_id"] for x in ids}))
+                 up=len(upper & mids), glo=glo, ghi=ghi,
+                 pairs=len({req_of[x]["problem_id"] for x in rec}), allpairs=len({req_of[x]["problem_id"] for x in mids}))
         tot.update(v)
         rows.append([mk, f"{v['req']:,}", v["err"], v["earlier"], v["runs"], v["k"], v["lo"], v["rec"], v["up"],
                      f"{v['glo']}-{v['ghi']}", f"{v['pairs']} of {v['allpairs']}"])
     rows.append(["total", f"{tot['req']:,}", tot["err"], tot["earlier"], tot["runs"], f"{tot['k']:,}", tot["lo"], tot["rec"],
                  tot["up"], f"{tot['glo']}-{tot['ghi']}", f"{tot['pairs']} of {tot['allpairs']}"])
-    print(C.md_table(["model_key", "calibration requests (all with a kept record)", "with an error line (exact)",
+    print(C.md_table(["model_key", f"{grp} requests (all with a kept record)", "with an error line (exact)",
                       "with an earlier finished draw not kept (exact)", "interrupted runs on its units",
                       "in flight at those cuts (sum)", "re-drawn: lower bound", "re-drawn: reconstructed",
                       "re-drawn: upper bound (timing only)", "of the reconstructed: first draw being generated at the cut",
@@ -741,44 +868,39 @@ def main() -> None:
 
     fam = Counter("typos" if req_of[x]["family"] == "typos" else "LLM families" for x in redrawn)
     made = Counter(("promoted from variants_spec" if kept[x]["copy"] else "variants") for x in redrawn)
-    lo_k, hi_k = gen_bounds([r for r in calruns if r["recorded"] > 0])
-    print(f"\n- reconstructed re-drawn calibration ids: {len(redrawn)} of {len(cal_ids):,} "
-          f"({len(redrawn) / len(cal_ids):.1%}); interrupted twice: {sum(1 for v in redrawn.values() if len(v) > 1)}; "
-          f"by family {dict(fam)}; kept record made in {dict(made)}")
+    lo_k, hi_k = gen_bounds([r for r in grp_runs if r["recorded"] > 0])
+    cuts = Counter(len(v) for v in redrawn.values())
+    print(f"\n- reconstructed re-drawn {grp} ids: {len(redrawn)} of {len(ids):,} "
+          f"({len(redrawn) / len(ids):.1%}); interrupted more than once: {sum(1 for v in redrawn.values() if len(v) > 1)} "
+          f"(ids by number of cuts: {dict(sorted(cuts.items()))}; cuts summed over ids: "
+          f"{sum(len(v) for v in redrawn.values())}); by family {dict(fam)}; kept record made in {dict(made)}")
     # Re-draws come in contiguous blocks of the request file (sorted by problem), so they gather on a
-    # few (problem, cell) pairs: the share of each touched pair's calibration variant samples.
+    # few (problem, cell) pairs: the share of each touched pair's variant samples.
     share = []
     for mk in CELLS:
         per = Counter(req_of[x]["problem_id"] for x in redrawn if req_of[x]["model_key"] == mk)
-        size = Counter(req_of[x]["problem_id"] for x in cal_ids if req_of[x]["model_key"] == mk)
+        size = Counter(req_of[x]["problem_id"] for x in ids if req_of[x]["model_key"] == mk)
         share += [(mk, pid, n, size[pid]) for pid, n in per.items()]
     share.sort(key=lambda t: -t[2] / t[3])
-    print(f"- touched pairs: {len(share)}; re-drawn share of the pair's calibration variant samples: "
-          f"max {share[0][2]}/{share[0][3]} ({share[0][0]}, {share[0][1]}), "
-          f"pairs with at least half re-drawn {sum(1 for t in share if 2 * t[2] >= t[3])}, "
-          f"at least a quarter {sum(1 for t in share if 4 * t[2] >= t[3])}; per pair (cell, problem, re-drawn/samples): "
-          + ", ".join(f"{t[0]} {t[1]} {t[2]}/{t[3]}" for t in share))
+    if share:
+        print(f"- touched pairs: {len(share)}; re-drawn share of the pair's {grp} variant samples: "
+              f"max {share[0][2]}/{share[0][3]} ({share[0][0]}, {share[0][1]}), "
+              f"pairs with at least half re-drawn {sum(1 for t in share if 2 * t[2] >= t[3])}, "
+              f"at least a quarter {sum(1 for t in share if 4 * t[2] >= t[3])}; per pair (cell, problem, re-drawn/samples): "
+              + ", ".join(f"{t[0]} {t[1]} {t[2]}/{t[3]}" for t in share))
+    else:
+        print("- touched pairs: 0")
     print(f"- first draw being generated at the cut, in runs that had recorded other draws of the unit (the "
           f"'re-roll if long' case): {lo_k}-{hi_k}; the rest of the re-drawn ids were queued in the engine "
           f"(no token generated: no selection) or in runs that recorded nothing")
     print(f"- reconstructed in flight but kept record sent before the cut (a later duplicate, not an earlier "
-          f"attempt): {sum(len(r['lost_dup']) for r in calruns)}")
-    print(f"- calibration ids with a finished draw after the kept one (a later duplicate, never kept): "
+          f"attempt): {sum(len(r['dup_by'][grp]) for r in grp_runs)}")
+    print(f"- {grp} ids with a finished draw after the kept one (a later duplicate, never kept): "
           f"{len(later_ok)}; producers: {dict(Counter(x['producer'] for rid in later_ok for p in PHASES for x in lines[p].get(rid, []) if x['ok'] and not x['copy'] and x['utc'] > kept[rid]['utc']))}")
     errs = Counter((p, SPLITS[int(req_of[rid]['priority'])] if rid in req_of else "?", ok_by(p, rid, datetime.max))
                    for p in PHASES for rid, xs in lines[p].items() for x in xs if not x["ok"] and not x["copy"])
     print(f"- error lines in all variant-phase parts: {sum(errs.values())} "
           f"(phase, split, has an error-free record too: count) {dict(errs)}")
-
-    b = [r for r in calruns if r["worker"] == "grn030-2063860-g2" and r["cut_lo"] >= t_final]
-    if b:
-        r = b[0]
-        real = [x for x in r["lost"] if x in final_ids]
-        ex = "variants|dsr1-qwen3-8b|tm2:fc29846ba06d|rephrase|c0|0"
-        print(f"- 15 Oct 11:11 boundary ({r['worker']}, {r['unit']}): reconstructed in flight {len(r['lost'])}, "
-              f"of which calibration ids of the final file {len(real)} and rejected rewrites {len(r['lost']) - len(real)}; "
-              f"their kept records made by {dict(Counter(kept[x]['producer'] for x in real))} in phase "
-              f"{dict(Counter(kept[x]['producer_phase'] for x in real))}; observations.md's example {ex} among them: {ex in real}")
 
 
 if __name__ == "__main__":

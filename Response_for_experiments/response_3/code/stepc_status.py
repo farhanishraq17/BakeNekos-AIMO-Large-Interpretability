@@ -1,32 +1,53 @@
-"""Response 3, Step C at the calibration boundary: where each panel step ran, on what hardware and KV
-cache, what it sent and kept, and what interrupted it, read from what the giants programme left on the
-runner's machine.
+"""Response 3, Step C: where each panel step ran, on what hardware and KV cache, what it sent and kept,
+and what interrupted it, read from what the giants programme left on the runner's machine.
 
 Why this script: the partial draft of 14 Oct 22:57 stopped in the middle of Step C. Since then Qwen's
 rewrite checks moved to another node and card type (notch366's A100s, one pipeline over a Ray cluster),
 grn030's programme was restarted at the calibration boundary, DeepSeek-R1's fp8 KV cache was checked
-again, accept-cal ran, and the recent split started chunk by chunk on two nodes. The update states each
-of these with its evidence, and every number in it must come from a script; `steps.py` reads only
-grn030's logs, so this one reads every node's. It only reads:
+again, accept-cal ran, and the recent split started chunk by chunk on two nodes. After accept-cal, two
+more nodes came and went (a granite Ray Qwen node on RTX PRO 6000 cards, preempted; an rtx DeepSeek node,
+preempted), notch366 reached its holders' walls, and accept-rec1 ran. The response states each of these
+with its evidence, and every number in it must come from a script; `steps.py` reads only grn030's logs,
+so this one reads every node's. Sections `chunks` (the recent split chunk by chunk, every run of every
+recent step), `producers` (records by the node that made them, with its cards from Slurm and the KV cache
+of the launches behind them) and `forecast` (grn030's remaining steps against its allocation's end: a
+forecast, labelled so, with its inputs printed) were added for the accept-rec1 update. For the accept-rec3
+update (18 Oct) it counts DeepSeek's recent parts as giants.py STEPS_VERSION 4 cuts them: chunk 4's part
+h lost two problems to a new step, pv-rec4-deepseek-h2 (h 176 + h2 144 + r 584), so a step's requests
+come from the installed giants.py's own part_of (steps.part_of, through steps.giants_module) rather than
+from a copy of its hash rule. A run now also ends at `SERVER DIED in <step>` or at the same step's next
+`sending` line (grn074 re-sent chunk 4's part r to a new server at 17:26:31). The forecast has two
+scenarios: "live leases" plays giants.py's own scheduling (pick/mine, ORDER, deps, leases) forward with the
+nodes alive now, each at its own measured pace; "grn030 alone" is what happens if every other node is lost.
+It lists the steps a live node of another role (by its logged role) holds, and the queued holder jobs. It
+only reads:
 
   data/fleet/giants/*.done, *.lease/, .stale-*.lease-*/   step markers, leases held now, leases taken over
+  data/fleet/giants/node-*.alive, *.unrunnable-<role>     the nodes alive now, and the giants no placement
+                                                          started on a role's hardware (forecast; giants.py's
+                                                          state files of the same names)
+  data/fleet/ray_jobs.txt                                 the Ray nodes' Slurm jobs (squeue readings)
   data/fleet/logs/<node>-<job>-giants.log                 each node's steps, sends, results (MDT)
   data/fleet/logs/<node>-<job>-giants-<model>.server.log  every vLLM launch: header in UTC, vLLM's lines in MDT
-  data/fleet/parts/<phase>/<model_key>/<worker>.jsonl     every record line (text cut before parsing)
+  data/fleet/parts/<phase>/<model_key>/<worker>.jsonl     every record line (text cut before parsing); the
+                                                          file name names the worker that produced it
   data/fleet/ids/<phase>/<model_key>/<worker>.tsv         the runner's id sidecars (written per completion)
   data/requests/panel_variants.jsonl, data/inputs/problems.jsonl
   data/fleet/giants/kvtest/*.json                         fp8 KV references and checks
   data/fleet/observations.md                              the runner's dated notes (quoted by line number)
-  Response_for_experiments/response_1/code/giants.py      its DEFERRED set and git history (as text: it
-                                                          cannot be imported without vLLM)
-  $AIMO_LOGS/relaunch26.log (optional, outside the repository) and a live `squeue` reading of the
-  jobs' end times (optional; read-only)
+  Response_for_experiments/response_1/code/giants.py      its DEFERRED set and git history (as text), and
+                                                          its part_of, imported read-only with stand-in
+                                                          runner/fleet modules (steps.giants_module)
+  $AIMO_LOGS/relaunch26.log and $AIMO_LOGS/giants_versions/ (optional, outside the repository: the
+  relaunch log, and the giants.py files the runner set aside or installed, matched to git by content);
+  live, read-only `squeue` and `sacct` readings of the jobs' cards and times (optional)
 
 It never reads reply texts or official labels, and it writes nothing: it sets sys.dont_write_bytecode
 before importing steps.py, so not even code/__pycache__/ is written. Its subprocesses (`git log`,
-`git show`, `squeue`) only read.
+`git show`, `squeue`, `sacct`) only read.
 
-    .venv/bin/python Response_for_experiments/response_3/code/stepc_status.py [steps qwen interruptions recent]
+    .venv/bin/python Response_for_experiments/response_3/code/stepc_status.py \
+        [steps qwen interruptions recent chunks producers forecast]
 
 Times are MDT (UTC-6). Running steps are a snapshot: the script prints when it read them.
 """
@@ -58,8 +79,25 @@ GIANTS_PY = ROOT / "Response_for_experiments" / "response_1" / "code" / "giants.
 AIMO_LOGS = Path(os.environ.get("AIMO_LOGS", "/scratch/general/vast/u1592009/aimo_logs"))
 MDT = S.MDT
 DRAFT = datetime(2026, 10, 14, 22, 57, tzinfo=MDT)      # collect.py 3's merge behind the 14 Oct draft
+ACCEPT_CAL = datetime(2026, 10, 15, 11, 11, 10, tzinfo=MDT)   # accept-cal.done: the 15 Oct update's boundary
 NOW = datetime.now(MDT)
-PV = re.compile(r"^pv-(cal|pool|rec(\d))-(qwen|deepseek|glm)(?:-([hr]))?$")
+# giants.py's LEASE_STALE_S: a step lease without a heartbeat this long belongs to a dead node. A live
+# giants.py also logs a progress line every minute while it runs a step, so a log silent this long with a
+# run open has lost its process (the node's job ended, or the runner stopped it).
+STALE = timedelta(minutes=30)
+# The Slurm jobs behind each Ray node, head first (the head runs giants.py and names the worker):
+# observations.md, 14 Oct 23:28-23:33 (notch366, l.134-135) and 15 Oct 17:42-17:55 (granite, l.150).
+RAY_MEMBERS = {"notch366-16280812": ["16280812", "16252725", "16252881", "16253090", "16253188", "16256359", "16264413"],
+               "grn073-2167413": ["2167413", "2174611", "2174750"]}
+# The 16 Oct 08:45-09:52 DeepSeek-over-two-RTX-nodes feasibility test (observations.md l.157): its jobs
+FEASIBILITY_JOBS = ("2063875", "2176481")
+# An 8x RTX PRO 6000 job queued as the rtx node's replacement (observations.md l.165; it started on 18 Oct at
+# 17:15 as the rtx node grn074, l.189)
+PENDING_RTX = ("2180246",)
+# Holder jobs the orchestrating session queued on 18 Oct for the giants after grn030 (data/fleet/RUNNER_STATUS.md,
+# 03:35: 2186404 aimo-glm-h200, 2186405 aimo-ds-rtx); the runner launches node.sh giants into either by hand
+HOLDER_JOBS = ("2186404", "2186405")
+PV = re.compile(r"^pv-(cal|pool|rec(\d))-(qwen|deepseek|glm)(?:-(h2|h|r))?$")   # h2: STEPS_VERSION 4
 GIANTS_LINE = re.compile(r"^giants: (\S+) as (\w+); steps it may run, in order: (.*)$")
 RAY_LINE = re.compile(r"^giants: Ray mode: (.*)$")
 START = re.compile(r"^start server (\S+) tp=(\d+)(?: pp=(\d+))? len=(\d+) port=(\d+) gpus=(\S*)(?: log=(\S+))?")
@@ -222,7 +260,10 @@ def role_at(log: Path, t: datetime) -> str:
 
 def runs(log: Path) -> list[dict]:
     """Every `sending N requests` line of a log, until its result line, or until this log shows the
-    process restarting or moving to another step first (a cut)."""
+    process restarting or moving to another step first (a cut). A run also ends at giants.py's
+    `SERVER DIED in <step>` line, or at the same step's next `sending` line in this log (giants.py
+    re-sends to a new server): without that, the run sent to a dead server stays open and is
+    credited with the next server's records (grn074, 18 Oct 17:24:09 and 17:26:31)."""
     ev, out = events(log), []
     for i, (t, msg) in enumerate(ev):
         m = S.SEND.match(msg)
@@ -246,9 +287,19 @@ def runs(log: Path) -> list[dict]:
                 again = msg2.startswith("giants: ") or msg2 == f"=== step {step}"
                 run.update(end=t2, how="restart" if again else "next step", next_line=msg2[:90])
                 break
+            if msg2.startswith(f"SERVER DIED in {step} "):
+                run.update(end=t2, how="server died", next_line=msg2[:90])
+                break
+            again = S.SEND.match(msg2)
+            if again and again.group(1) == step and again.group(2) == phase:
+                run.update(end=t2, how="sent again", next_line=msg2[:90])
+                break
             p = S.PROGRESS.match(msg2)
             if p and p.group(1) == step and p.group(2) == phase:
                 run["last_progress"] = (t2, int(p.group(3)), int(p.group(4)), int(p.group(5)), int(p.group(6)))
+        if run["how"] == "open" and NOW - ev[-1][0] > STALE:
+            # no result line, no later step, and the log silent since: the process is gone
+            run.update(end=ev[-1][0], how="log ends")
         out.append(run)
     return out
 
@@ -297,6 +348,7 @@ def launches(path: Path) -> list[dict]:
                                     mem=S.flag(cmd, "gpu-memory-utilization"), seqs=S.flag(cmd, "max-num-seqs"),
                                     chunk=S.flag(cmd, "max-num-batched-tokens"), kv_flag=S.flag(cmd, "kv-cache-dtype"),
                                     len=S.flag(cmd, "max-model-len"), backend=S.flag(cmd, "distributed-executor-backend"),
+                                    dcp=S.flag(cmd, "decode-context-parallel-size"),
                                     revision=S.flag(cmd, "revision"), engine=None, quant=None, dtype=None, engine_kv=None,
                                     fp8_linear=None, moe=None, attn=None, fa=None, gdn=None, kv_mem=[], no_fp8=0,
                                     devices=set(), uneven=None, kv_tokens=None, ready=None, last_line=None, stats=[],
@@ -413,7 +465,12 @@ def token_text(d: Path) -> str:
 
 def lease(name: str) -> str | None:
     d = STATE / f"{name}.lease"
-    return f"leased: {token_text(d)}" if d.is_dir() else None
+    if not d.is_dir():
+        return None
+    hb = datetime.fromtimestamp((d / "hb").stat().st_mtime, timezone.utc) if (d / "hb").exists() else None
+    stale = hb is not None and NOW - hb > STALE
+    return f"{'lease STALE (its node is gone; the next node to reach the step takes it over)' if stale else 'leased'}: " \
+           f"{token_text(d)}"
 
 
 def deferred() -> set[str]:
@@ -509,13 +566,21 @@ def section_steps() -> None:
                          if ".accept-view-" in m2), None)
             cpu_t = next((t2 for t2, m2 in ev[i:i + 3] if m2.startswith("cpu: accept")), t)
             if view:
-                split = int(view.split("-")[0])
-                print(f"- The accept ran on a view of the merged records, `.accept-view-{view}`: records of splits <= {split} "
-                      f"(giants.panel_records_through). Its last field is the pid of the giants.py that ran it.")
+                split, ch = view.split("-")[:2]
+                split, ch = int(split), (None if ch == "None" else int(ch))
+                # giants.panel_records_through's filter: splits <= split, and of the recent split chunks <= ch
+                inside = (lambda r: int(r["priority"]) <= split and (ch is None or int(r["priority"]) != 1
+                                                                      or chunk_of(r["problem_id"]) <= ch))
+                print(f"- The accept ran on a view of the merged records, `.accept-view-{view}`: records of splits <= {split}"
+                      + (f", of the recent split only chunks <= {ch}" if ch is not None else "")
+                      + " (giants.panel_records_through). Its last field is the pid of the giants.py that ran it.")
                 for model in S.MODELS[:3]:
-                    later = [r for r in parts("panel_variants", model) if int(r["priority"]) > split and r["_t"] <= cpu_t]
-                    print(f"- {model}: records of a later split already in the parts at {mdt(cpu_t)}, which the view "
-                          f"left out: {len(later):,}")
+                    before = [r for r in parts("panel_variants", model) if r["_t"] <= cpu_t and not r.get("error")]
+                    later = [r for r in before if not inside(r)]
+                    by = Counter("pool" if int(r["priority"]) == 2 else f"rec{chunk_of(r['problem_id'])}" for r in later)
+                    print(f"- {model}: error-free records outside the view already in the parts at {mdt(cpu_t)}, which "
+                          f"the view left out: {len(later):,}" + (f" ({fmt_counter(by)})" if later else "")
+                          + f"; inside it: {sum(1 for r in before if inside(r)):,}")
             print()
 
 
@@ -613,8 +678,9 @@ def section_interruptions() -> None:
             print(f"- {mdt(p['t'])}: {p['name']} started as {p['role']}" + (f"; Ray mode: {mask(p['ray'])}" if p["ray"] else ""))
     for run in all_runs():
         if run["how"] not in ("result", "open") and run["end"] >= DRAFT:
-            print(f"- cut: {run['step']} on {run['node']}, {run['n']:,} sent {mdt(run['sent_at'])}, next line of that log "
-                  f"{mdt(run['end'])}: {run['next_line']}")
+            print(f"- cut: {run['step']} on {run['node']}, {run['n']:,} sent {mdt(run['sent_at'])}, "
+                  + (f"next line of that log {mdt(run['end'])}: {run['next_line']}" if run["next_line"] else
+                     f"that log ends at {mdt(run['end'])} with no result line"))
     for log in giants_logs():
         for t, msg in events(log):
             if t >= DRAFT and (LEASE_TAKE.match(msg) or FAILED.match(msg) or "stopping the server" in msg
@@ -701,11 +767,13 @@ def section_interruptions() -> None:
             if la["start"] >= DRAFT:
                 rows.append([path.name, mdt(la["start"]), la["port"], f"tp {la['tp']}, pp {la['pp']}",
                              la["kv_flag"] or "-", mdt(la["ready"]), mdt(la["sigterm"]),
-                             "; ".join(f"{a} {b}" for a, b in la["fatal"][:3]) or "-", mdt(la["last_line"])])
+                             "; ".join(f"{a} {b}" for a, b in la["fatal"][:3]) or "-",
+                             mask(" / ".join(la["exc"][:1])) or "-", mdt(la["last_line"])])
     print(table(["server log", "launch", "port", "parallel", "--kv-cache-dtype", "ready", "SIGTERM received", "fatal lines",
-                 "last vLLM line"], rows))
+                 "first exception", "last vLLM line"], rows))
+    node_ends()
 
-    print("\n### fp8 KV cache: the 15 Oct re-check against 14 Oct (data/fleet/giants/kvtest)\n")
+    print("\n### fp8 KV cache: every check, and the 15 Oct re-check against 14 Oct (data/fleet/giants/kvtest)\n")
     d = STATE / "kvtest"
     ref = json.loads((d / "deepseek_bf16_ref.json").read_text())
     print(f"- deepseek_bf16_ref.json now: written {mdt(S.utc(ref['utc']))}, placement {ref.get('placement')}, "
@@ -755,6 +823,20 @@ def section_interruptions() -> None:
             before = next(((h, t) for h, t, s in commits if t <= p["t"]), None)
             print(f"- {p['name']} started {mdt(p['t'])}: the last giants.py commit before it is "
                   f"{before[0]} ({mdt(before[1])})" if before else "-")
+    # The copies the runner kept when it replaced the installed file (18 Oct: v3 out, v4 in), outside the
+    # repository; each is matched to the giants.py commits by content, because a restart can run a file
+    # that was committed only after the process started (v4: started 08:56:29, committed 08:57:06).
+    kept = sorted((AIMO_LOGS / "giants_versions").glob("*")) if (AIMO_LOGS / "giants_versions").is_dir() else []
+    if kept:
+        by_sha = {}
+        for h, t, s in commits:
+            b = subprocess.run(["git", "-C", str(ROOT), "show", f"{h}:{rel}"], capture_output=True).stdout
+            by_sha.setdefault(hashlib.sha256(b).hexdigest(), []).append(h)
+        print(f"\nCopies of giants.py kept outside the repository ({AIMO_LOGS / 'giants_versions'}), by content:\n")
+        for f in kept:
+            sha = hashlib.sha256(f.read_bytes()).hexdigest()
+            print(f"- {f.name}: {f.stat().st_size:,} bytes, modified {mdt(datetime.fromtimestamp(f.stat().st_mtime, timezone.utc))}, "
+                  f"sha256 {sha[:16]}…; giants.py at {', '.join(by_sha.get(sha, [])) or 'no commit'}")
     print()
 
 
@@ -767,10 +849,11 @@ def section_recent() -> None:
         for t, msg in events(log):
             p = S.PROGRESS.match(msg)
             r = S.RESULT.match(msg)
-            if p:
-                last[p.group(1)] = (t, f"{p.group(3)}/{p.group(4)} done, {p.group(5)} tok/s, {p.group(6)} errors", node_of(log))
-            elif r:
-                last[r.group(1)] = (t, r.group(3), node_of(log))
+            got = (p and (p.group(1), (t, f"{p.group(3)}/{p.group(4)} done, {p.group(5)} tok/s, {p.group(6)} errors",
+                                       node_of(log)))) or (r and (r.group(1), (t, r.group(3), node_of(log))))
+            # a step can run on two nodes, one after the other: keep the latest line of any log
+            if got and (got[0] not in last or last[got[0]][0] <= t):
+                last[got[0]] = got[1]
     for name in order:
         m = re.match(r"^(?:pv|accept)-rec(\d)", name)
         if not m:
@@ -797,7 +880,607 @@ def section_recent() -> None:
     squeue_section(["2063860"] + ((FLEET / "ray_jobs.txt").read_text().split() if (FLEET / "ray_jobs.txt").exists() else []))
 
 
-SECTIONS = dict(steps=section_steps, qwen=section_qwen, interruptions=section_interruptions, recent=section_recent)
+# ---------------------------------------------------------------------------------------------
+# Slurm, read-only: what each producing job held, and when it ended
+# ---------------------------------------------------------------------------------------------
+
+_SACCT: dict[str, dict] = {}
+
+
+def cluster_of(job: str, host: str | None = None) -> str:
+    """notchpeak's job ids here are 8 digits, granite's 7; a host name settles it where known."""
+    if host:
+        return "notchpeak" if host.startswith("notch") else "granite"
+    return "notchpeak" if len(job) >= 8 else "granite"
+
+
+def sacct(jobs: list[str]) -> dict[str, dict]:
+    """A read-only `sacct` reading (allocation lines only), one cluster at a time: job ids of the two
+    clusters are separate sequences. Times are the clusters' local time (MDT)."""
+    want = [j for j in dict.fromkeys(jobs) if j not in _SACCT]
+    by_cluster: dict[str, list[str]] = {}
+    for j in want:
+        by_cluster.setdefault(cluster_of(j), []).append(j)
+    for cl, ids in by_cluster.items():
+        if not shutil.which("sacct"):
+            break
+        try:
+            out = subprocess.run(["sacct", "-M", cl, "-X", "-P", "-n", "-j", ",".join(ids), "-o",
+                                  "JobID,JobName,NodeList,AllocTRES,Start,End,State,QOS,Partition"],
+                                 capture_output=True, text=True, timeout=60).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        for line in out.splitlines():
+            f = line.split("|")
+            if len(f) == 9 and f[0] in ids:
+                gres = ", ".join(x for x in f[3].split(",") if x.startswith("gres/gpu")) or "-"
+                _SACCT[f[0]] = dict(job=f[0], cluster=cl, name=f[1], node=f[2], gres=gres, start=f[4].replace("T", " "),
+                                    end=f[5].replace("T", " "), state=f[6], qos=f[7], partition=f[8])
+    return {j: _SACCT[j] for j in jobs if j in _SACCT}
+
+
+def worker_jobs(worker: str) -> list[str]:
+    """The Slurm jobs behind a worker name '<host>-<job>-giants': the job itself, or the Ray node's jobs."""
+    key = worker.replace("-giants", "")
+    return RAY_MEMBERS.get(key, [key.split("-")[1]])
+
+
+def job_rows(jobs: list[str]) -> list[list]:
+    s = sacct(jobs)
+    return [[j, s[j]["name"], s[j]["node"], s[j]["gres"], s[j]["start"], s[j]["end"], s[j]["state"], s[j]["qos"]]
+            if j in s else [j, "(sacct gave no line)", "-", "-", "-", "-", "-", "-"] for j in jobs]
+
+
+JOB_HEAD = ["job", "name", "node", "GPUs (AllocTRES)", "start", "end", "state", "QOS"]
+
+
+# ---------------------------------------------------------------------------------------------
+# node ends since accept-cal: what each cut run kept, and who sent the rest again
+# ---------------------------------------------------------------------------------------------
+
+def node_ends() -> None:
+    print(f"\n### Runs whose node ended since accept-cal ({mdt(ACCEPT_CAL)}): what each kept, and who sends the rest\n")
+    print(f"A run 'ends with its log' when the log has no result line and has been silent for over {STALE} "
+          "(a live giants.py logs a progress line every minute). Re-draws: a request being generated at the cut "
+          "(vLLM's Running) is drawn again by the step's next owner, beside finished siblings that are kept.\n")
+    for run in all_runs():
+        if run["how"] != "log ends" or run["end"] < ACCEPT_CAL:
+            continue
+        model = step_filter(run["step"])["model"]
+        ids = step_ids(run["step"])
+        worker = f"{run['node']}-giants"
+        mine = [r for r in parts("panel_variants", model) if r["request_id"] in ids and r["_worker"] == worker
+                and run["sent_at"] < r["_t"]]
+        ok = [r for r in mine if not r.get("error")]
+        la = launch_for(run)
+        lp = run["last_progress"]
+        print(f"#### {run['step']} on {run['node']} ({run['role']})\n")
+        print(f"- sent {run['n']:,} at {mdt(run['sent_at'])}; the log's last line {mdt(run['end'])}"
+              + (f"; last progress line {mdt(lp[0])}: {lp[1]:,}/{lp[2]:,} done, {lp[4]} errors" if lp else ""))
+        print(f"- error-free records of the run (part {worker}.jsonl): {len(ok):,}, error lines {len(mine) - len(ok)}"
+              + (f", first {mdt(min(r['_t'] for r in ok))}, last {mdt(max(r['_t'] for r in ok))}" if ok else "")
+              + f"; kv_cache_dtype {fmt_counter(Counter(r.get('kv_cache_dtype', '(no field)') for r in ok))}")
+        if la:
+            st = la["stats"][-1] if la["stats"] else None
+            print(f"- its server (launch {mdt(la['start'])}, port {la['port']}): last vLLM stats reading "
+                  + (f"{mdt(st[0])}: Running {st[2]}, Waiting {st[3]}, generation {st[1]:.1f} tok/s" if st else "none")
+                  + f"; SIGTERM received {mdt(la['sigterm']) if la['sigterm'] else 'no'}; last vLLM line {mdt(la['last_line'])}")
+            if st:
+                print(f"- so at the cut: {len(ok):,} recorded, {st[2]} being generated, {st[3]} waiting in the engine, "
+                      f"{run['n'] - len(ok) - st[2] - st[3]:,} not yet passed to the engine by the runner")
+        rows = job_rows(worker_jobs(worker))
+        print(f"- the node's Slurm jobs (sacct):\n")
+        print(table(JOB_HEAD, rows))
+        later = [r for r in all_runs() if r["step"] == run["step"] and r["sent_at"] > run["sent_at"]]
+        for r2 in later:
+            lp2 = r2["last_progress"]
+            print(f"\n- sent again by {r2['node']} ({r2['role']}) at {mdt(r2['sent_at'])}: {r2['n']:,} requests; "
+                  + (f"result {mdt(r2['end'])}: {r2['result']}" if r2["how"] == "result" else
+                     f"{r2['how']}" + (f", last progress {mdt(lp2[0])}: {lp2[1]:,}/{lp2[2]:,}" if lp2 else "")))
+        rec = step_records(run["step"])
+        print(f"{'' if later else chr(10)}- the step now: {status(run['step'])}; {len(rec['ok']):,} of {len(rec['ids']):,} "
+              f"requests with an error-free record ({fmt_counter(rec['workers'])}); "
+              f"{len(rec['ids']) - len(rec['ok']):,} without one\n")
+
+    print("#### The 16 Oct DeepSeek feasibility test on two RTX PRO 6000 nodes (observations.md l.157)\n")
+    print(table(JOB_HEAD, job_rows(list(FEASIBILITY_JOBS))))
+    hits = {"giants logs": [p.name for p in LOGS.glob("*-giants*.log") if any(j in p.name for j in FEASIBILITY_JOBS)],
+            "panel part files": [p.as_posix() for ph in ("panel_originals", "panel_variants")
+                                 for p in (FLEET / "parts" / ph).glob("*/*.jsonl") if any(j in p.name for j in FEASIBILITY_JOBS)],
+            "panel id-sidecar lines": [x for ph in ("panel_originals", "panel_variants") for m in S.MODELS[:3]
+                                       for x in sidecar(ph, m) if any(j in x[1] for j in FEASIBILITY_JOBS)]}
+    print("\nWhat these jobs left in the giants' state: " + "; ".join(f"{k}: {len(v)}" for k, v in hits.items()) + "\n")
+
+
+# ---------------------------------------------------------------------------------------------
+# chunks: the recent split, chunk by chunk and step by step
+# ---------------------------------------------------------------------------------------------
+
+KINDS = ("qwen", "deepseek-r", "deepseek-h", "deepseek-h2", "glm")     # h2: chunk 4 only (STEPS_VERSION 4)
+
+
+def short_node(node: str) -> str:
+    return node.split("-")[0]
+
+
+def cell(name: str) -> str:
+    rec = step_records(name)
+    mk = STATE / f"{name}.done"
+    if mk.exists():
+        f = mk.read_text().split()
+        st = f"done {mdt(S.utc(f[0]))} ({short_node(f[2]) if len(f) > 2 else '?'})"
+    elif (STATE / f"{name}.lease").is_dir():
+        d = STATE / f"{name}.lease"
+        owner = (d / "token").read_text().split("|")[0] if (d / "token").exists() else "?"
+        hb = datetime.fromtimestamp((d / "hb").stat().st_mtime, timezone.utc) if (d / "hb").exists() else None
+        st = (f"lease stale since {mdt(hb)} ({short_node(owner)} gone)" if hb and NOW - hb > STALE
+              else f"running on {short_node(owner)}")
+    else:
+        st = "pending"
+    sends = [r for r in all_runs() if r["step"] == name]
+    sent = " + ".join(f"{short_node(r['node'])} {r['n']:,}" for r in sends) or "none"
+    return (f"{st}; sent {sent}; {len(rec['ok']):,} of {len(rec['ids']):,} recorded"
+            + (f" ({', '.join(f'{short_node(w)} {n:,}' for w, n in sorted(rec['workers'].items()))})"
+               if len(rec["workers"]) > 1 else "") + f"; errors {rec['errors']}")
+
+
+def section_chunks() -> None:
+    print(f"## The recent split by chunk and step (read {mdt(NOW)})\n")
+    print("Each cell: status (done marker time and node; a lease; or pending); the sends of the step (node and "
+          "requests, every run); error-free records out of the step's requests; error lines.\n")
+    chunks = Counter(chunk_of(json.loads(x)["problem_id"]) for x in open(DATA / "inputs" / "problems.jsonl", encoding="utf-8")
+                     if x.strip() and int(json.loads(x)["priority"]) == 1)
+    order = step_order()
+    rows = []
+    for c in range(1, 7):
+        acc = STATE / f"accept-rec{c}.done"
+        if acc.exists():
+            f = acc.read_text().split()
+            a = f"done {mdt(S.utc(f[0]))} ({short_node(f[2])}), {f[1]} in the step"
+        else:
+            a = status(f"accept-rec{c}")
+        rows.append([c, chunks[c]] + [cell(f"pv-rec{c}-{k}") if f"pv-rec{c}-{k}" in order else "-" for k in KINDS]
+                    + [a])
+    print(table(["chunk", "problems", *KINDS, "accept"], rows))
+
+    print("\n### Every run of a recent step (giants logs), by chunk\n")
+    rows = []
+    for run in sorted((r for r in all_runs() if re.match(r"^pv-rec\d", r["step"])),
+                      key=lambda r: (int(r["step"][6]), KINDS.index(r["step"].split("-", 2)[2]), r["sent_at"])):
+        model = step_filter(run["step"])["model"]
+        ids = step_ids(run["step"])
+        end = run["end"] or NOW
+        ok = [r for r in parts("panel_variants", model) if r["request_id"] in ids and r["_worker"] == f"{run['node']}-giants"
+              and run["sent_at"] < r["_t"] <= end + timedelta(seconds=1) and not r.get("error")]
+        lp = run["last_progress"]
+        rows.append([run["step"], f"{run['node']} ({run['role']})", mdt(run["sent_at"]), f"{run['n']:,}",
+                     mdt(run["end"]) if run["end"] else f"running at {mdt(NOW)}", run["how"],
+                     run["result"] or (f"last progress {mdt(lp[0])}: {lp[1]:,}/{lp[2]:,}, {lp[4]} errors" if lp else "-"),
+                     f"{len(ok):,}", f"{(end - run['sent_at']).total_seconds() / 3600:.2f}"])
+    print(table(["step", "node (role)", "sent", "requests sent", "ended", "how", "result line, or last progress",
+                 "error-free records in the run", "hours"], rows))
+    print()
+
+
+# ---------------------------------------------------------------------------------------------
+# producers: records by the node that made them, with its hardware and KV cache
+# ---------------------------------------------------------------------------------------------
+
+def section_producers() -> None:
+    print(f"## Step C records by producing node (data/fleet/parts/panel_variants/<model>/<worker>.jsonl; read {mdt(NOW)})\n")
+    scopes = ["cal"] + [f"rec{c}" for c in range(1, 7)]
+    rows, workers = [], []
+    for model in S.MODELS[:3]:
+        by_w: dict[str, list[dict]] = {}
+        for r in parts("panel_variants", model):
+            by_w.setdefault(r["_worker"], []).append(r)
+        for w, ls in sorted(by_w.items()):
+            keep = {rid: r for rid, r in S.kept(ls).items() if not r.get("error")}
+            sc = Counter("cal" if int(r["priority"]) == 0 else f"rec{chunk_of(r['problem_id'])}" if int(r["priority"]) == 1
+                         else "pool" for r in keep.values())
+            rows.append([model, w, f"{len(keep):,}", sum(1 for r in ls if r.get("error"))] + [sc.get(s, 0) for s in scopes]
+                        + [fmt_counter(Counter(r.get("kv_cache_dtype", "(no field)") for r in keep.values())),
+                           fmt_counter(Counter(r.get("engine") for r in keep.values())),
+                           f"{mdt(min(r['_t'] for r in keep.values()))} → {mdt(max(r['_t'] for r in keep.values()))}" if keep else "-"])
+            if w not in workers:
+                workers.append(w)
+    print(table(["model", "worker (part file)", "error-free kept", "error lines", *scopes, "kv_cache_dtype field",
+                 "engine field", "first → last record"], rows))
+    side = Counter((m, x[1]) for m in S.MODELS[:3] for x in sidecar("panel_variants", m))
+    print("\nId-sidecar lines per worker (data/fleet/ids/panel_variants; column 4 names the worker that made the record): "
+          + "; ".join(f"{m} {w} {n:,}" for (m, w), n in sorted(side.items())))
+
+    print("\n### Each producing node: its Slurm jobs and cards (sacct, read-only), and the launches that wrote its records\n")
+    for w in workers:
+        node = w.replace("-giants", "")
+        log = LOGS / f"{node}-giants.log"
+        roles = sorted({p["role"] for p in processes() if p["log"] == log})
+        ray = next((mask(p["ray"]) for p in processes() if p["log"] == log and p["ray"]), None)
+        print(f"#### {w}: role {', '.join(roles) or '?'}" + (f"; Ray mode: {ray}" if ray else "") + "\n")
+        print(table(JOB_HEAD, job_rows(worker_jobs(w))))
+        by_launch: dict[tuple, list] = {}       # (launch start, port) -> its row; steps appended in run order
+        for run in all_runs():
+            if run["node"] != node or run["phase"] != "panel_variants" or not PV.match(run["step"]):
+                continue
+            model = step_filter(run["step"])["model"]
+            ids = step_ids(run["step"])
+            end = run["end"] or NOW
+            n = sum(1 for r in parts("panel_variants", model) if r["request_id"] in ids and r["_worker"] == w
+                    and run["sent_at"] < r["_t"] <= end + timedelta(seconds=1) and not r.get("error"))
+            la = launch_for(run)
+            if not n or not la:
+                continue
+            row = by_launch.setdefault((la["start"], la["port"]), [
+                f"{mdt(la['start'])} (port {la['port']})", [],
+                f"tp {la['tp']}, pp {la['pp']}" + (f", dcp {la['dcp']}" if la["dcp"] else "")
+                + (", " + la["backend"] if la["backend"] else "") + f"; mem {la['mem']}, seqs {la['seqs']}"
+                + (f", chunk {la['chunk']}" if la["chunk"] else ""),
+                f"{la['quant']} / {la['dtype']}", f"{la['kv_flag'] or '(unset)'} / {la['engine_kv']}",
+                f"{la['fp8_linear'] or '-'} / {la['moe'] or '-'}", la["attn"] or "-", la["no_fp8"],
+                f"{la['kv_tokens']:,}" if la["kv_tokens"] else "-"])
+            row[1].append(f"{run['step']} {n:,}")
+        rows = [[r[0], ", ".join(r[1]), *r[2:]] for r in by_launch.values()]
+        print()
+        print(table(["launch", "steps and error-free records it wrote", "parallel", "quantization / dtype",
+                     "--kv-cache-dtype / engine kv_cache_dtype", "FP8 linear kernel / MoE backend", "attention",
+                     "'no native FP8' lines", "KV cache (tokens)"], rows))
+        print()
+
+
+# ---------------------------------------------------------------------------------------------
+# forecast: grn030's remaining steps against its allocation's end
+# ---------------------------------------------------------------------------------------------
+
+def squeue_end(job: str) -> datetime | None:
+    if not shutil.which("squeue"):
+        return None
+    try:
+        out = subprocess.run(["squeue", "-h", "-M", "granite", "-j", job, "-o", "%e"], capture_output=True, text=True,
+                             timeout=60).stdout.split()
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    ends = [x for x in out if re.match(r"^\d{4}-\d\d-\d\dT", x)]
+    return datetime.fromisoformat(ends[0]).replace(tzinfo=MDT) if ends else None
+
+
+ALIVE_STALE = timedelta(minutes=10)   # giants.py's ALIVE_STALE_S: a node whose alive file is older is gone
+
+
+def owner_role(owner: str) -> str | None:
+    """The role a lease owner's giants.py logged at its latest start (`giants: <name> as <role>`)."""
+    roles = [p["role"] for p in processes() if p["name"] == owner]
+    return roles[-1] if roles else None
+
+
+def live_nodes() -> list[dict]:
+    """The giants nodes alive now (giants.live_roles' rule: a fresh node-<role>-<host>.alive file),
+    each with its worker name, Slurm job and the job's end (live `squeue`)."""
+    out = []
+    for f in sorted(STATE.glob("node-*.alive")):
+        role, _, host = f.name[len("node-"):-len(".alive")].partition("-")
+        if role == "none" or NOW - datetime.fromtimestamp(f.stat().st_mtime, timezone.utc) > ALIVE_STALE:
+            continue
+        procs = [p for p in processes() if p["role"] == role and p["name"].startswith(host + "-")]
+        if not procs:
+            continue
+        node = procs[-1]["name"].replace("-giants", "")
+        out.append(dict(role=role, host=host, worker=procs[-1]["name"], node=node, job=node.split("-")[1],
+                        end=squeue_end(node.split("-")[1])))
+    return out
+
+
+def live_lease(name: str) -> str | None:
+    """The owner of a step's lease if its heartbeat is fresh (giants.lease_holder's rule), else None."""
+    d = STATE / f"{name}.lease"
+    if not d.is_dir() or not (d / "token").exists() or not (d / "hb").exists():
+        return None
+    hb = datetime.fromtimestamp((d / "hb").stat().st_mtime, timezone.utc)
+    return (d / "token").read_text().split("|")[0] if NOW - hb <= STALE else None
+
+
+def node_rate(node: str, model: str) -> tuple[int, float] | None:
+    """A node's own pace on a model: error-free records over hours of every recent run of that model
+    on that node, a run still open counted to now."""
+    n, h = 0, 0.0
+    for r in all_runs():
+        if r["node"] != node or not PV.match(r["step"]) or step_filter(r["step"])["model"] != model \
+                or step_filter(r["step"])["priority"] != 1:
+            continue
+        end = r["end"] or NOW
+        ids = step_ids(r["step"])
+        n += sum(1 for x in parts("panel_variants", model) if x["request_id"] in ids and x["_worker"] == f"{node}-giants"
+                 and r["sent_at"] < x["_t"] <= end + timedelta(seconds=1) and not x.get("error"))
+        h += (end - r["sent_at"]).total_seconds() / 3600
+    return (n, h) if n and h > 0 else None
+
+
+def model_loads() -> dict[tuple[str, str], float]:
+    """(node, model) -> the last measured load on that node: a step's `=== step` line to its `sending`
+    line, where a server was started in between."""
+    load: dict[tuple[str, str], float] = {}
+    for log in giants_logs():
+        ev = events(log)
+        for i, (t, msg) in enumerate(ev):
+            if not msg.startswith("=== step pv-"):
+                continue
+            name = msg.split()[-1]
+            nxt = ev[i + 1:i + 40]
+            started = next((t2 for t2, m2 in nxt if START.match(m2)), None)
+            sent = next((t2 for t2, m2 in nxt if S.SEND.match(m2) and m2.startswith(name + "/")), None)
+            if started and sent and PV.match(name):
+                load[(node_of(log), step_filter(name)["model"])] = (sent - t).total_seconds()
+    return load
+
+
+def simulate_live(nodes: list[dict], rate_of, load: dict, accept_s: float, todo: list[tuple]) -> dict:
+    """giants.py's own scheduling, played forward from now: each live node keeps the step it holds,
+    then takes its next own step as pick() and mine() do (its role's ORDER; a step another live role
+    prefers is left to it; deps settled; no step on two nodes). A step finishes at its node's pace
+    (rate_of(node, model), requests per hour), plus that node's load when its model changes; an accept
+    costs accept_s on whichever node takes it. A node's job end cuts its step: the requests done by then
+    keep their records, and the rest wait for the lease to go stale (STALE) before another node may take
+    them. Returns step -> (node, finish time or None, note)."""
+    gm = S.giants_module()
+    steps = {s["name"]: s for s in gm.STEPS}
+    scope = {name for name, _, _ in todo}
+    left = {name: n for name, m, n in todo if m}
+    fin: dict[str, datetime] = {n: NOW for n in steps if n not in scope}     # settled, or outside the forecast
+    out: dict[str, tuple] = {}
+    free_from: dict[str, datetime] = {}
+    running: dict[str, tuple] = {}          # step -> (node state, end time, "done" or "cut")
+    st = [dict(n, t=NOW, model=None, busy=None, dead=False, stuck=None) for n in nodes]
+
+    def unrunnable(model, role):
+        return model is not None and (STATE / f"{model}.unrunnable-{role}").exists()
+
+    def start(nd, name, t):
+        s = steps[name]
+        model = s["model_key"]
+        if model is None:
+            ld, work = 0.0, accept_s
+        else:
+            r = rate_of(nd, model)
+            if r is None:
+                nd["stuck"] = f"stops at {name}: no measured rate for {model} on {nd['node']}"
+                out[name] = (nd["node"], None, f"no measured rate for {model} on {nd['node']} ({nd['role']})")
+                return
+            ld = 0.0 if nd["model"] == model else load.get((nd["node"], model), 0.0)
+            work = left[name] / r * 3600
+            nd["model"] = model
+        end = t + timedelta(seconds=ld + work)
+        if nd["end"] and end > nd["end"]:
+            if model:   # the requests finished before the cut keep their records
+                worked = max(0.0, (nd["end"] - t).total_seconds() - ld)
+                left[name] = max(0, left[name] - int(worked / 3600 * rate_of(nd, model)))
+            running[name] = (nd, nd["end"], "cut")
+        else:
+            running[name] = (nd, end, "done")
+        nd["busy"] = name
+
+    for nd in st:                            # the steps the live nodes hold now, their model loaded
+        for name in sorted(scope):
+            if live_lease(name) == nd["worker"] and name in left:
+                nd["model"] = steps[name]["model_key"]
+                start(nd, name, NOW)
+                break
+    while True:
+        alive = [nd for nd in st if not nd["dead"] and not nd["stuck"]]
+        idle = [nd for nd in alive if nd["busy"] is None and nd["t"] is not None]
+        t_run = min((e for _, e, _ in running.values()), default=None)
+        t_idle = min((nd["t"] for nd in idle), default=None)
+        if t_run is None and t_idle is None:
+            break
+        if t_run is not None and (t_idle is None or t_run <= t_idle):
+            name = min(running, key=lambda k: running[k][1])
+            nd, t, kind = running.pop(name)
+            nd["busy"], nd["t"] = None, t
+            if kind == "done":
+                fin[name] = t
+                out[name] = (nd["node"], t, "")
+            else:
+                nd["dead"] = True
+                free_from[name] = t + STALE
+                out[name] = (nd["node"], None, f"cut by {nd['node']}'s job end ({mdt(t)}); {left.get(name, 0):,} left")
+            continue
+        nd = min(idle, key=lambda x: x["t"])
+        t = nd["t"]
+        if nd["end"] and t >= nd["end"]:
+            nd["dead"] = True
+            continue
+        live = {x["role"] for x in st if not x["dead"] and (x["end"] is None or t < x["end"])}
+        cands = [s for name, s in steps.items()
+                 if name in scope and name not in fin and name not in running and free_from.get(name, NOW) <= t
+                 and nd["role"] in s["roles"] and all(d in fin and fin[d] <= t for d in s["deps"])
+                 and not unrunnable(s["model_key"], nd["role"])
+                 and (nd["role"] in s["prefer"] or not any(r in live and not unrunnable(s["model_key"], r)
+                                                          for r in s["prefer"]))]
+        cands = [s for s in cands if s["name"] in gm.ORDER[nd["role"]]]
+        if cands:
+            s = min(cands, key=lambda s: gm.ORDER[nd["role"]].index(s["name"]))
+            start(nd, s["name"], t)
+            if nd["stuck"]:
+                nd["busy"] = None
+            continue
+        # nothing of its own yet: wait for the next step another node finishes, else stop
+        later = [e for _, e, _ in running.values() if e > t] + [f for f in free_from.values() if f > t]
+        nd["t"] = min(later) if later else None
+        if nd["t"] is None:
+            nd["dead"] = True
+    for nd in st:
+        if nd["stuck"]:
+            out.setdefault("_notes", []).append(f"{nd['node']} {nd['stuck']}")
+    return out
+
+
+def section_forecast() -> None:
+    print(f"## Forecast, not a measurement: the remaining steps against grn030's allocation's end (read {mdt(NOW)})\n")
+    end = squeue_end("2063860")
+    if end is None:
+        print("squeue gave no end time for job 2063860: no forecast\n")
+        return
+    print(f"- grn030's job 2063860 ends {mdt(end)} (live `squeue`): {(end - NOW).total_seconds() / 3600:.1f} h from now")
+    print("- two scenarios, each with grn030's rates at three paces (pooled, slowest run, fastest run):")
+    print("  - **live leases**: giants.py's own scheduling played forward with the nodes alive now; each node keeps "
+          "the step it holds and finishes it at its own measured pace, then takes its next own step as "
+          "pick()/mine() would; an accept runs on whichever node takes it first;")
+    print("  - **grn030 alone**: what happens if every other node is lost now: grn030 runs every remaining step, "
+          "in its order (giants.py: 'with no rtx or a100 node alive, the h200 node runs every step, in the order "
+          "of STEPS'; a stale lease is taken over)")
+    print("- a change of model costs that node's last measured load (its `=== step` line to its `sending` line); "
+          "an accept costs its marker's seconds\n")
+    fin_runs = [r for r in all_runs() if r["node"].startswith("grn030") and r["how"] == "result" and PV.match(r["step"])
+                and step_filter(r["step"])["priority"] == 1]
+    rates: dict[str, list[tuple[str, int, float]]] = {}
+    for r in fin_runs:
+        model = step_filter(r["step"])["model"]
+        n = len([x for x in parts("panel_variants", model) if x["request_id"] in step_ids(r["step"])
+                 and x["_worker"] == f"{r['node']}-giants" and r["sent_at"] < x["_t"] <= r["end"] + timedelta(seconds=1)
+                 and not x.get("error")])
+        rates.setdefault(model, []).append((r["step"], n, (r["end"] - r["sent_at"]).total_seconds() / 3600))
+    rows = [[m, s, f"{n:,}", f"{h:.2f}", f"{n / h:.1f}"] for m, xs in rates.items() for s, n, h in xs]
+    print("Inputs: grn030's finished recent runs\n")
+    print(table(["model", "step", "error-free records in the run", "hours", "requests per hour"], rows))
+    scen = {"pooled": {m: sum(n for _, n, _ in xs) / sum(h for _, _, h in xs) for m, xs in rates.items()},
+            "slowest run": {m: min(n / h for _, n, h in xs) for m, xs in rates.items()},
+            "fastest run": {m: max(n / h for _, n, h in xs) for m, xs in rates.items()}}
+    print("\nRates used (requests per hour): " + "; ".join(
+        f"{k}: " + ", ".join(f"{m} {v:.1f}" for m, v in sc.items()) for k, sc in scen.items()))
+    loads = model_loads()
+    load = {m: s for (nd, m), s in loads.items() if nd.startswith("grn030")}
+    acc = [int(p.read_text().split()[1].rstrip("s")) for p in STATE.glob("accept-*.done")]
+    accept_s = statistics.median(acc) if acc else 60
+    print("Model loads (s, last measured on grn030): " + ", ".join(f"{m} {s:.0f}" for m, s in load.items())
+          + f"; accept: {accept_s:.0f} s (median of the accept markers)\n")
+
+    order = [s for s in step_order() if s not in deferred() and s != "accept-final"]
+    todo = []
+    for name in order:
+        if (STATE / f"{name}.done").exists():
+            continue
+        if PV.match(name):
+            rec = step_records(name)
+            todo.append((name, step_filter(name)["model"], len(rec["ids"]) - len(rec["ok"])))
+        else:
+            todo.append((name, None, 0))
+    rec_chunks = Counter(chunk_of(json.loads(x)["problem_id"]) for x in open(DATA / "inputs" / "problems.jsonl", encoding="utf-8")
+                         if x.strip() and int(json.loads(x)["priority"]) == 1)
+    done_acc = [c for c in range(1, 7) if (STATE / f"accept-rec{c}.done").exists()]
+
+    # --- scenario 1: live leases ---------------------------------------------------------------
+    nodes = live_nodes()
+    print("### Scenario 1, live leases: the nodes alive now, each at its own pace\n")
+    nrows = []
+    for nd in nodes:
+        held = next((n for n, _, _ in todo if live_lease(n) == nd["worker"]), None)
+        own = {m: node_rate(nd["node"], m) for m in ("panel-glm", "panel-deepseek", "panel-qwen")}
+        nrows.append([nd["node"], nd["role"], mdt(nd["end"]) if nd["end"] else "?", held or "-",
+                      "; ".join(f"{m} {n:,} in {h:.2f} h = {n / h:.1f}/h" for m, x in own.items() if x for n, h in [x]) or "-",
+                      ", ".join(f"{m} {s:.0f} s" for (nn, m), s in loads.items() if nn == nd["node"]) or "-"])
+    print(table(["node", "role", "job ends (live `squeue`)", "step it holds now", "its own recent runs per model (every run, an open one to now)",
+                 "its last measured loads"], nrows))
+    print("\ngrn030 goes at each scenario's rates; every other node at its own pace above (no pace, no forecast for "
+          "that node's step).\n")
+    live_out = {}
+    for k, sc in scen.items():
+        def rate_of(nd, model, sc=sc):
+            if nd["node"].startswith("grn030"):
+                return sc.get(model)
+            x = node_rate(nd["node"], model)
+            return x[0] / x[1] if x else None
+        live_out[k] = simulate_live(nodes, rate_of, loads, accept_s, todo)
+    rows = []
+    for name, model, left in todo:
+        cells = []
+        for k in scen:
+            o = live_out[k].get(name)
+            cells.append("-" if o is None else (f"{mdt(o[1])} ({o[0].split('-')[0]})" + (" (after grn030's end)" if o[1] > end else "")
+                                                 if o[1] else f"{o[2]}"))
+        rows.append([name, model or "(cpu)", f"{left:,}" if model else "-"] + cells)
+    print(table(["step", "model", "requests without a record now", *[f"finishes ({k}; node)" for k in scen]], rows))
+    print("\n('-': not reached in that scenario: a step it needs is not done, or no live node may run it.)")
+    for k in scen:
+        notes = live_out[k].get("_notes", [])
+        acc_t = {int(n[10]): live_out[k][n][1] for n, _, _ in todo if n.startswith("accept-rec") and live_out[k].get(n)
+                 and live_out[k][n][1]}
+        before = sorted(done_acc + [c for c, t in acc_t.items() if t <= end])
+        after = sorted(c for c, t in acc_t.items() if t > end)
+        never = [c for c in range(1, 7) if c not in before and c not in after]
+        print(f"- {k}: recent chunks accepted by grn030's end: {before} ({sum(rec_chunks[c] for c in before)} of "
+              f"{sum(rec_chunks.values())} recent problems); accepted later, by another node: "
+              + (", ".join(f"{c} at {mdt(acc_t[c])}" for c in after) or "none")
+              + f"; not accepted: {never} ({sum(rec_chunks[c] for c in never)} problems)"
+              + (f"; {'; '.join(notes)}" if notes else ""))
+
+    # --- scenario 2: grn030 alone ------------------------------------------------------------
+    print("\n### Scenario 2, grn030 alone: what happens if every other node is lost now\n")
+    running = next((n for n in order if (STATE / f"{n}.lease").is_dir()
+                    and owner_role((STATE / f"{n}.lease" / "token").read_text().split("|")[0]) == "h200"
+                    and (STATE / f"{n}.lease" / "token").read_text().startswith("grn030")), None)
+    loaded0 = step_filter(running)["model"] if running and PV.match(running) else None
+    print(f"Running on grn030 now: {running or 'nothing'}; remaining steps in order: {len(todo)}\n")
+    finish: dict[str, dict[str, str]] = {}
+    for k, sc in scen.items():
+        t, loaded, unknown, beyond = NOW, loaded0, False, False
+        for name, model, left in todo:
+            if unknown or beyond:
+                # no time can be given past a step without a rate; "after the end" still holds once one was
+                finish.setdefault(name, {})[k] = "after the end" if beyond else "-"
+                continue
+            if model is None:
+                t += timedelta(seconds=accept_s)
+            elif model not in sc:
+                # no grn030 rate for this model's rewrite checks (it never ran them there)
+                beyond, unknown = t > end, t <= end
+                finish.setdefault(name, {})[k] = (f"after the end (starts after {mdt(t)}; no grn030 rate for {model})"
+                                                  if beyond else f"unknown: no grn030 rate for {model}")
+                continue
+            else:
+                if model != loaded:
+                    t += timedelta(seconds=load.get(model, 0))
+                    loaded = model
+                t += timedelta(hours=left / sc[model])
+            finish.setdefault(name, {})[k] = (mdt(t) + (" (after the end)" if t > end else ""))
+    rows = [[name, model or "(cpu)", f"{left:,}" if model else "-"] + [finish[name][k] for k in scen]
+            for name, model, left in todo]
+    print(table(["step", "model", "requests without a record now", *[f"finishes ({k})" for k in scen]], rows))
+    print()
+    for k in scen:
+        ok = done_acc + [int(n[10]) for n, _, _ in todo if n.startswith("accept-rec") and finish[n][k] != "-"
+                         and "after" not in finish[n][k] and not finish[n][k].startswith("unknown")]
+        print(f"- {k}: recent chunks accepted by the end: {sorted(ok)} ({sum(rec_chunks[c] for c in ok)} of "
+              f"{sum(rec_chunks.values())} recent problems); not accepted: {[c for c in range(1, 7) if c not in ok]} "
+              f"({sum(rec_chunks[c] for c in range(1, 7) if c not in ok)} problems)")
+
+    # what scenario 2 leaves out: steps a live node of another role holds now (giants.py gives a held
+    # step to no other node while its lease is fresh), and the jobs that could become giants nodes
+    held = []
+    for name, model, left in todo:
+        owner = live_lease(name)
+        if owner is None or owner_role(owner) in (None, "h200"):
+            continue
+        rec = step_records(name) if PV.match(name) else None
+        hb = datetime.fromtimestamp((STATE / f"{name}.lease" / "hb").stat().st_mtime, timezone.utc)
+        held.append([name, owner, owner_role(owner), mdt(hb), f"{len(rec['ok']):,} of {len(rec['ids']):,}" if rec else "-",
+                     f"{left:,}" if model else "-"])
+    print("\nScenario 2 counts on grn030 the steps that a live node of another role holds now (role as its giants.py "
+          "logged it):\n")
+    print(table(["step", "lease owner", "owner's role", "last heartbeat", "error-free records", "requests without one"], held)
+          if held else "(none)")
+    print("\nNot counted in either scenario: the 8x RTX PRO 6000 job(s) that dispatch21 places giants on as an rtx node, "
+          "and the holder jobs queued for the giants, until they start (live `squeue`):\n")
+    try:
+        out = subprocess.run(["squeue", "-h", "-M", "granite", "-j", ",".join(PENDING_RTX + HOLDER_JOBS),
+                              "-o", "%i|%j|%T|%r|%S|%b"], capture_output=True, text=True, timeout=60).stdout
+        lines = [x.split("|") for x in out.splitlines() if x.count("|") == 5]
+        print(table(["job", "name", "state", "reason", "Slurm's start time or estimate", "GPUs"], lines) if lines
+              else "(none listed)")
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        print(f"squeue failed: {exc!r}")
+    print()
+
+
+SECTIONS = dict(steps=section_steps, qwen=section_qwen, interruptions=section_interruptions, recent=section_recent,
+                chunks=section_chunks, producers=section_producers, forecast=section_forecast)
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or SECTIONS:

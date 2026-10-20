@@ -7,6 +7,10 @@ probes, and the health of every downloaded L1 panel run (completions, truncation
 Nothing is graded here: the public tables carry no reference answers.
 The last sections hold the values of the friend's committed responses (`Response_for_experiments/`).
 
+The official files (data/hf: the labels and the aimo-interp mirror), runs/ and data/panel/ live only on
+the team's machine; the GPU side never sees official labels (leakage guard). Run elsewhere, a section
+whose inputs are absent keeps its text from the RESULTS.md being replaced, and the header names it.
+
 Run: python scripts/write_results.py   (with .venv; see CLAUDE.md)
 """
 
@@ -14,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -243,122 +248,128 @@ def base_phase() -> str:
             + csv_table(folder / "base_summary_keyed.csv") + "\n\n" + by_split)
 
 
-def rewrites() -> str:
-    """Response 3 (partial until its accept runs): Step A's summaries, the keys, and which originals
-    the panel solves, the precondition for a problem's rewrites to be checked at all."""
-    folder = RESPONSES / "response_3"
-    graded_path = folder / "graded_panel_originals.parquet"
-    if not graded_path.exists():
-        return "## Response 3 (rewrites, M1)\n\n" + NOT_RETURNED
-    sys.path.insert(0, str(ROOT / "scripts"))
-    import pipeline as P  # noqa: E402  (its own panel rule, so this count is Step B's)
+# giants.REC_CHUNKS. The runner's giants.py is not imported: it calls os.uname() and os.getuid() at
+# import, which Windows (the team's machine) lacks. Its chunk_of rule is short and fixed since chunk 1
+# was accepted, so groups() applies it here (checked equal to giants.chunk_of on all recent problems).
+REC_CHUNKS = 6
+GROUPS = ["calibration", *(f"recent chunk {c}" for c in range(1, REC_CHUNKS + 1)), "pool"]
 
-    graded = pd.read_parquet(graded_path)
-    problems = pd.read_json(ROOT / "data/inputs/problems.jsonl", lines=True).set_index("problem_id")
-    # G-M3 is scored on the published-key calibration problems only (M3 Amendment 1)
-    split = problems.split.where(~(problems.split.eq("calibration")
-                                   & problems.answer_source.isin(["published", "published-wording"])),
-                                 "calibration, published key (G-M3)")
-    solved = {pid: P.panel_confirms(part, None if pd.isna(part.gold.iloc[0]) else int(part.gold.iloc[0]))
-              for pid, part in graded.groupby("problem_id")}
-    by_split = pd.DataFrame([dict(split=s, problems=int((split == s).sum()),
-                                  with_panel_records=sum(split.get(p) == s for p in solved),
-                                  panel_solves=sum(ok and split.get(p) == s for p, ok in solved.items()))
-                             for s in ("calibration, published key (G-M3)", "calibration", "recent", "pool")])
-    keys = json.loads((folder / "keys.json").read_text()) if (folder / "keys.json").exists() else {}
-    return ("## Response 3 (rewrites, M1; partial)\n\nFrom `Response_for_experiments/response_3/`. A problem's "
-            "LLM-written rewrites are checked only if every panel model's strict-majority answer to the "
-            "original is its key (`panel_solves`, recomputed here with `pipeline.panel_confirms`); the "
-            f"others can reach the `typos` family only, so no label. Consensus keys in `keys.json`: {len(keys)}.\n\n"
-            "Step A (`generation_summary.csv`; the generator row is not a grade):\n\n"
+
+def groups() -> dict[str, str]:
+    """problem_id -> calibration, recent chunk c, or pool. A chunk is giants.chunk_of's: the recent
+    problems in sha1(problem_id) order, cut into REC_CHUNKS equal shares."""
+    problems = pd.read_json(ROOT / "data/inputs/problems.jsonl", lines=True)
+    recent = sorted(problems.problem_id[problems.priority == 1], key=lambda q: hashlib.sha1(q.encode()).hexdigest())
+    group = dict(zip(problems.problem_id, problems.split))
+    group.update({q: f"recent chunk {i * REC_CHUNKS // len(recent) + 1}" for i, q in enumerate(recent)})
+    return group
+
+
+def grouped(frame: pd.DataFrame) -> pd.Series:
+    return pd.Series(pd.Categorical(frame.problem_id.map(groups()), GROUPS, ordered=True), index=frame.index)
+
+
+def panel_programme() -> str:
+    """Response 3: generator and panel summaries, G-M1 as of the last accept, and what each group holds."""
+    heading = "## Response 3 (generator, panel and G-M1)"
+    folder = RESPONSES / "response_3"
+    if not (folder / "graded_panel_variants.parquet").exists():
+        return f"{heading}\n\n{NOT_RETURNED}"
+    graded = pd.read_parquet(folder / "graded_panel_variants.parquet", columns=[
+        "request_id", "model_key", "problem_id", "priority", "error", "answered", "truncated", "correct"])
+    graded["group"] = grouped(graded)
+    # `correct` is NA where the variant has no key, so the mean runs over keyed rows only
+    checks = graded.groupby(["group", "model_key"], observed=True).agg(
+        records=("request_id", "size"), errors=("error", lambda s: int(s.notna().sum())),
+        answered=("answered", "mean"), truncated=("truncated", "mean"), accuracy=("correct", "mean")).reset_index()
+    variants = pd.read_parquet(folder / "variants.parquet", columns=["problem_id", "family", "selected"])
+    variants["group"] = grouped(variants)
+    selected = (variants[variants.selected.astype(bool)].groupby(["family", "group"], observed=True).size()
+                .unstack(fill_value=0).reset_index())
+    selected.columns = [str(c) for c in selected.columns]
+    return (f"{heading}\n\nFrom `Response_for_experiments/response_3/`. Groups: calibration, the {REC_CHUNKS} recent "
+            "chunks the panel checks one at a time (`giants.chunk_of`'s rule) and pool (deferred); a problem's group "
+            "comes from `data/inputs/problems.jsonl`.\n\n"
+            "Generator and panel originals (`generation_summary.csv`; the generator row is not a grade, and "
+            "panel-qwen's originals include the pool's problems, the other two models' do not):\n\n"
             + csv_table(folder / "generation_summary.csv")
-            + "\n\nStep C so far (`panel_summary.csv`):\n\n" + csv_table(folder / "panel_summary.csv")
-            + "\n\nOriginals the panel solves, by split:\n\n" + table(by_split)
-            + "\n\n" + gate_m1(folder, problems.split))
+            + "\n\nPanel checks of the rewrites (`panel_summary.csv`: `pipeline.py summary` over every panel record "
+              "merged when the response was collected, so groups not yet accepted, and error lines left by servers "
+              "that died, whose requests were sent again; the accepted, error-free records are the per-group table "
+              "below):\n\n" + csv_table(folder / "panel_summary.csv")
+            + "\n\nG-M1 as of the last accept (`g_m1.csv`; Response 3 §6.2). For the four rewrite families, "
+              "`candidates` and `passed_checks` cover calibration and recent (the pool is deferred) and `verified` to "
+              "`problems_with_4` the accepted groups; the `typos` row covers all problems in every column:\n\n"
+            + csv_table(folder / "g_m1.csv")
+            + "\n\n" + gate_m1(folder)
+            + "\n\nPanel check records per group and panel model (`graded_panel_variants.parquet`; `accuracy` over "
+              "keyed rows):\n\n" + table(checks)
+            + "\n\nSelected variants per family and group (`variants.parquet`, `selected`):\n\n" + table(selected))
 
 
 # G-M1's bar, pre-registered in PLAN.md (gate table) and instruction_3.md §4 before Step C began.
 SURVIVAL_BAR = 0.90
 
 
-def gate_m1(folder: Path, split: pd.Series) -> str:
-    """G-M1's machine part on calibration, recomputed from `variants.parquet`.
+def gate_m1(folder: Path) -> str:
+    """G-M1's machine part against its bar: survival per family over the accepted groups, and per group.
 
-    why: `g_m1.csv` mixes splits (its `candidates` and `passed_checks` count recent too, while
-    `verified` onward saw calibration only), so the gate is recomputed on calibration rows alone.
+    why: `g_m1.csv`'s `candidates` and `passed_checks` also count groups not yet accepted, so the
+    verdict is recomputed from `variants.parquet` on the groups the panel has checked.
     """
-    import pipeline as P  # noqa: E402  (on sys.path from rewrites())
+    v = pd.read_parquet(folder / "variants.parquet", columns=["problem_id", "family", "verified", "confirmed"])
+    v = v[v.family != "typos"]  # never panel-checked (verified = 0 by construction): no survival
+    v["group"] = grouped(v)
+    accepted = v.groupby("group", observed=True).verified.any()
+    v = v[v.group.isin(accepted[accepted].index)].assign(survived=lambda f: f.verified & f.confirmed)
 
-    path = folder / "variants.parquet"
-    if not path.exists():
-        return "G-M1: " + NOT_RETURNED
-    v = pd.read_parquet(path, columns=["problem_id", "family", "verified", "confirmed", "selected"])
-    v = v[v.problem_id.map(split).eq("calibration")]
-    fam = v.groupby("family").agg(candidates=("problem_id", "size"), verified=("verified", "sum"),
-                                  confirmed=("confirmed", "sum"), selected=("selected", "sum")).reset_index()
-    fam["survival"] = fam.confirmed / fam.verified.where(fam.verified > 0)
-    # typos are never panel-checked (verified = 0 by construction), so they have no survival and no verdict
-    fam["verdict"] = fam.survival.map(lambda s: "" if pd.isna(s) else "pass" if s >= SURVIVAL_BAR else "**below the bar**")
-    families = v[v.selected].groupby("problem_id").family.nunique().reindex(split[split.eq("calibration")].index, fill_value=0)
-    spread = families.value_counts().sort_index().rename_axis("families_with_a_selected_variant") \
-        .reset_index(name="calibration_problems")
-    return ("**G-M1, machine part** (calibration only, from `variants.parquet`; survival = confirmed / verified; "
-            f"pre-registered bar: >= {SURVIVAL_BAR:.2f} per family, a family below it dropped from M2's labels). "
-            "The human part is the team's, on `human_check.md`.\n\n" + table(fam)
-            + "\n\n`g_m1.csv` as returned (`candidates` and `passed_checks` include recent; the rest is "
-              "calibration):\n\n" + csv_table(folder / "g_m1.csv")
-            + f"\n\nCalibration problems by number of families with a selected variant (a label needs "
-              f"{P.MIN_FAMILIES}, `pipeline.MIN_FAMILIES`):\n\n" + table(spread))
+    def survival(by: list[str]) -> pd.DataFrame:
+        out = v.groupby(by, observed=True).agg(verified=("verified", "sum"), confirmed=("survived", "sum")).reset_index()
+        return out.assign(survival=out.confirmed / out.verified)
+
+    pooled = survival(["family"])
+    pooled["verdict"] = pooled.survival.map(lambda s: "pass" if s >= SURVIVAL_BAR else "**below the bar**")
+    per_group = survival(["family", "group"]).pivot(index="family", columns="group", values="survival").reset_index()
+    per_group.columns = [str(c) for c in per_group.columns]
+    return (f"**G-M1, machine part** (survival = confirmed / verified, from `variants.parquet`, over the accepted "
+            f"groups; pre-registered bar >= {SURVIVAL_BAR:.2f} per family, a family below it dropped from M2's "
+            "labels; the human part is the team's, on `human_check.md`):\n\n" + table(pooled)
+            + "\n\nSurvival per accepted group:\n\n" + table(per_group))
 
 
-def variant_phase() -> str:
-    """Response 4: the variant summary, records per split, and the labels by split and cell."""
+def variant_labels() -> str:
+    """Response 4: the variant phase per cell and group, and the labels per group and cell."""
+    from pipeline import MIN_FAMILIES  # noqa: PLC0415  (scripts/ is on the path from main())
+    heading = "## Response 4 (variant phase and labels)"
     folder = RESPONSES / "response_4"
-    labels_path = folder / "labels.parquet"
-    if not labels_path.exists():
-        return "## Response 4 (variant phase, M2)\n\n" + NOT_RETURNED
-    sys.path.insert(0, str(ROOT / "scripts"))
-    import pipeline as P  # noqa: E402
-
-    order = ["calibration", "recent", "pool"]
-    labels = pd.read_parquet(labels_path)
-    labels["split"] = pd.Categorical(labels.split, order, ordered=True)
-    enough = labels.families_present.ge(P.MIN_FAMILIES)
-    labels = labels.assign(any_family=labels.families_present.ge(1), enough=enough,
-                           robust=labels.label_official_cuts.eq(True), spurious=labels.label_official_cuts.eq(False),
-                           between=enough & labels.max_drop.notna() & labels.label_official_cuts.isna())
-
-    def counts(frame: pd.DataFrame, by: list[str]) -> pd.DataFrame:
-        out = frame.groupby(by, observed=True).agg(
-            pairs=("problem_id", "size"), problems=("problem_id", "nunique"), at_least_1_family=("any_family", "sum"),
-            at_least_3_families=("enough", "sum"), robust=("robust", "sum"), spurious=("spurious", "sum"),
-            in_between=("between", "sum")).reset_index()
-        return out
-
-    calibration = labels[labels.split == "calibration"]
-    per_cell = counts(calibration, ["model_key"])
-    per_cell.loc[len(per_cell)] = ["all", *counts(calibration.assign(all="all"), ["all"]).iloc[0, 1:]]
-    families = calibration.families_present.value_counts().sort_index().rename_axis("families_present") \
-        .reset_index(name="calibration_pairs")
-
-    graded = pd.read_parquet(folder / "graded_variant_phase.parquet", columns=["problem_id", "model_key", "family"])
-    split = pd.read_json(ROOT / "data/inputs/problems.jsonl", lines=True).set_index("problem_id").split
-    graded["split"] = pd.Categorical(graded.problem_id.map(split), order, ordered=True)
-    records = graded.pivot_table(index="split", columns="family", values="problem_id", aggfunc="size",
-                                 fill_value=0, observed=True).reset_index()
-    records.columns.name = None
-    return ("## Response 4 (variant phase, M2; partial)\n\nFrom `Response_for_experiments/response_4/`. "
-            f"A pair is labelled only with >= {P.MIN_FAMILIES} variant families (`pipeline.MIN_FAMILIES`), by "
-            "`label_official_cuts` on `max_drop`: robust <= 0.10, spurious >= 0.25, unlabelled in between. "
-            "`pipeline.py labels`' own `labelled` column counts pairs with any family, so it is not a label "
-            "count; the tables below split it.\n\n"
-            "Variant summary over every record so far (`variant_summary.csv`):\n\n"
-            + csv_table(folder / "variant_summary.csv")
-            + "\n\nRecords with an error-free completion (`graded_variant_phase.parquet`), by split and family:\n\n"
-            + table(records)
-            + "\n\nLabels by split (`labels.parquet`):\n\n" + table(counts(labels, ["split"]))
-            + "\n\nCalibration labels per cell:\n\n" + table(per_cell)
-            + "\n\nCalibration pairs by number of variant families present:\n\n" + table(families))
+    if not (folder / "labels.parquet").exists():
+        return f"{heading}\n\n{NOT_RETURNED}"
+    graded = pd.read_parquet(folder / "graded_variant_phase.parquet", columns=["model_key", "problem_id"])
+    graded["group"] = grouped(graded)
+    records = graded.groupby(["model_key", "group"], observed=True).size().unstack(fill_value=0).reset_index()
+    records.columns = [str(c) for c in records.columns]
+    labels = pd.read_parquet(folder / "labels.parquet")
+    labels["group"] = grouped(labels)
+    label = labels.label_official_cuts
+    labels["enough"] = labels.families_present.ge(MIN_FAMILIES)
+    labels["robust"], labels["spurious"] = label.eq(True), label.eq(False)
+    labels["labelled"] = labels.robust | labels.spurious
+    labels["in_between"] = labels.enough & ~labels.labelled
+    counts = dict(rows=("problem_id", "size"), families_ok=("enough", "sum"), labelled=("labelled", "sum"),
+                  robust=("robust", "sum"), spurious=("spurious", "sum"), in_between=("in_between", "sum"))
+    by_group = labels.groupby("group", observed=True).agg(**counts).reset_index()
+    labelled = [str(g) for g in by_group.group[by_group.labelled > 0]]
+    by_cell = labels[labels.group.isin(labelled)].groupby("model_key").agg(**counts).reset_index()
+    return (f"{heading}\n\nFrom `Response_for_experiments/response_4/`. Labels so far: {', '.join(labelled)}. "
+            "Labels are `label_official_cuts` "
+            f"(robust <= 0.10, spurious >= 0.25, in between unlabelled; at least {MIN_FAMILIES} families, "
+            "`families_ok`). Groups as in Response 3.\n\n"
+            "Variant phase (`variant_summary.csv`: every group recorded so far, in proportions that differ by cell, "
+            "so per-group values come from the records table below):\n\n" + csv_table(folder / "variant_summary.csv")
+            + "\n\nVariant-phase records per cell and group (`graded_variant_phase.parquet`):\n\n" + table(records)
+            + "\n\nLabels per group (`labels.parquet`):\n\n" + table(by_group)
+            + "\n\nLabels per cell, over the groups with labels:\n\n"
+            + table(by_cell))
 
 
 def forward_features() -> str:
@@ -422,19 +433,74 @@ def budget_audit() -> str:
               "validation sample (`run_local.log`):\n\n" + m11a)
 
 
+def previous(prefix: str) -> str | None:
+    """The section of the RESULTS.md being replaced whose heading starts with `prefix`, if it holds values."""
+    text = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
+    for part in re.split(r"(?m)^(?=## )", text):
+        heading, _, body = part.partition("\n")
+        if heading.startswith(prefix) and not body.lstrip().startswith("Not run"):
+            return part.rstrip("\n")
+    return None
+
+
+def m3_not_here(m3_gate) -> str:
+    found = next((p for p in m3_gate.LABELS if p.exists()), None)
+    labels = (f" On the team's machine `python scripts/m3_gate.py` reads `{found.relative_to(ROOT).as_posix()}` "
+              f"(sha256 `{hashlib.sha256(found.read_bytes()).hexdigest()}`).") if found else ""
+    return (f"{m3_gate.HEADING}\n\nNot run on this machine: the official labels "
+            f"(`{m3_gate.OFFICIAL.relative_to(ROOT).as_posix()}`) are not here, by the leakage guard (the GPU side "
+            "never sees official labels)." + labels)
+
+
 def main() -> None:
     sys.path.insert(0, str(ROOT / "scripts"))
     import board_probes  # noqa: E402  (team-side analyses keep their own section() next to their code)
     import familiarity_check  # noqa: E402
     import m3_gate  # noqa: E402
 
-    sections = [labels(), reference(), items(), probes(), panel_runs(), panel_coverage(), panel_answers(),
-                smoke(), base_phase(), rewrites(), variant_phase(), forward_features(), budget_audit(),
-                familiarity_check.section(), m3_gate.section(), board_probes.section()]
+    # data/inputs/ is git-ignored (pipeline.py inputs builds it): a fresh clone carries these sections too
+    problems = ROOT / "data/inputs/problems.jsonl"
+    full = HF / "aimo-interp-challenge-sample-full/data/validation-00000-of-00001.parquet"
+    train = HF / "train-main-v2/data/train-00000-of-00001.parquet"
+    panel = ROOT / "data/panel/items.jsonl"
+    # heading prefix, builder, the inputs it needs, what to write when they are absent and nothing is kept
+    plan = [
+        ("## Official labels: `train-main-v2`", labels, [train], None),
+        ("## Official reference problems:", reference, [full], None),
+        ("## Panel items", items, [panel], None),
+        ("## L0:", probes, [RUNS], None),
+        ("## L1: panel run health", panel_runs, [RUNS], None),
+        ("## L1: panel coverage", panel_coverage, [RUNS, panel], None),
+        ("## L1: answer stability", panel_answers, [RUNS, full], None),
+        ("## Response 1", smoke, [], None),
+        ("## Response 2", base_phase, [problems], None),
+        ("## Response 3", panel_programme, [problems], None),
+        ("## Response 4", variant_labels, [problems], None),
+        ("## Response 5", forward_features, [], None),
+        ("## Response 6", budget_audit, [], None),
+        ("## Familiarity against the official labels", familiarity_check.section, [familiarity_check.TRAIN],
+         familiarity_check.section),
+        (m3_gate.HEADING, m3_gate.section, [m3_gate.OFFICIAL], lambda: m3_not_here(m3_gate)),
+        ("## Main-Track board probes", board_probes.section, [], None),
+    ]
+    sections, kept = [], []
+    for prefix, build, needs, fallback in plan:
+        missing = [p.relative_to(ROOT).as_posix() for p in needs if not p.exists()]
+        if not missing:
+            sections.append(build())
+        elif (old := previous(prefix)) is not None:
+            sections.append(old)
+            kept.append(old.partition("\n")[0].removeprefix("## "))
+        else:
+            sections.append(fallback() if fallback else f"{prefix}\n\nNot run on this machine: {', '.join(missing)} absent.")
     header = ("# Results: Large Models (Main) Track\n\nGenerated by `scripts/write_results.py`; "
               "do not hand-edit. Narrative and interpretation live in `PROGRESS.md`.\n")
+    if kept:
+        header += ("\nCarried over unchanged from the previous `RESULTS.md`, because their inputs (the official "
+                   "files, `runs/`, `data/panel/`, `data/inputs/`) are not on the machine that last ran this: "
+                   + "; ".join(kept) + ".\n")
     OUT.write_text("\n\n".join([header, *sections]) + "\n", encoding="utf-8")
-    print(f"wrote {OUT}")
+    print(f"wrote {OUT}" + (f" ({len(kept)} sections carried over)" if kept else ""))
 
 
 if __name__ == "__main__":
