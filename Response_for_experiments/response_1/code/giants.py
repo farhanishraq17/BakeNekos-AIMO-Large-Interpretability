@@ -313,6 +313,12 @@ FILES = {"smoke": "smoke.jsonl", "panel_originals": "panel_originals.jsonl", "ge
 # steps before pool). The pool steps stay listed and are skipped; a later run drops MAX_SPLIT to 2.
 MAX_SPLIT = 1
 DEFERRED = {"pv-pool-glm", "pv-pool-deepseek", "pv-pool-qwen"}
+# User decision, 19 Oct 22:50 (relayed by the GPU watching orchestration session): "Please complete chunk 4.
+# No need to do 5,6. Then end the experiments". Recent chunks 5 and 6 are deferred like the pool, records
+# already made kept as they are (pv-rec5-glm 171 of 1,116; pv-rec5/6-qwen complete); accept-final too,
+# whose deps would otherwise all be settled and which would accept over unfinished splits.
+DEFERRED |= {n for c in (5, 6) for n in (f"pv-rec{c}-glm", f"pv-rec{c}-deepseek-r", f"pv-rec{c}-deepseek-h",
+                                         f"pv-rec{c}-qwen", f"accept-rec{c}")} | {"accept-final"}
 
 
 def requests_for(model_key: str, parts, part: str | None = None,
