@@ -1,0 +1,22 @@
+Sun Oct 18 03:23:38 MDT 2026
+34676095251	$AIMO_TESTWORK/glm-trunc
+33G	$AIMO_TESTWORK/glm-trunc
+total 33863376
+drwxr-xr-x 2 $USER kmarino       4096 Oct 18 03:19 .
+drwxr-xr-x 2 $USER kmarino       4096 Oct 18 03:17 ..
+-rw-r--r-- 1 $USER kmarino       1065 Oct 18 03:19 LICENSE
+-rw-r--r-- 1 $USER kmarino      10776 Oct 18 03:19 README.md
+-rw-r--r-- 1 $USER kmarino       4672 Oct 18 03:19 chat_template.jinja
+-rw-r--r-- 1 $USER kmarino      35870 Oct 18 03:19 config.json
+-rw-r--r-- 1 $USER kmarino        193 Oct 18 03:19 generation_config.json
+-rw-r--r-- 1 $USER kmarino 5362393016 Oct 18 03:18 model-00001-of-00007.safetensors
+-rw-r--r-- 1 $USER kmarino 5361735872 Oct 18 03:18 model-00002-of-00007.safetensors
+-rw-r--r-- 1 $USER kmarino 5363338296 Oct 18 03:18 model-00003-of-00007.safetensors
+-rw-r--r-- 1 $USER kmarino 5361735872 Oct 18 03:19 model-00004-of-00007.safetensors
+-rw-r--r-- 1 $USER kmarino 5363338296 Oct 18 03:19 model-00005-of-00007.safetensors
+-rw-r--r-- 1 $USER kmarino 5361735744 Oct 18 03:19 model-00006-of-00007.safetensors
+-rw-r--r-- 1 $USER kmarino 2481090536 Oct 18 03:19 model-00007-of-00007.safetensors
+-rw-r--r-- 1 $USER kmarino     452745 Oct 18 03:19 model.safetensors.index.json
+-rw-r--r-- 1 $USER kmarino   20217442 Oct 18 03:19 tokenizer.json
+-rw-r--r-- 1 $USER kmarino        760 Oct 18 03:19 tokenizer_config.json
+index total_size {'total_size': 34654771968}

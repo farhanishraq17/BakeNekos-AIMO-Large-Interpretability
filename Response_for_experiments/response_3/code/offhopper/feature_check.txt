@@ -1,0 +1,6 @@
+flashinfer 0.6.18.post1
+sm120 sparse mla api: True True True
+sm90 nope mla ckv_scale_arr kw-only: True
+trtllm mla params: ['query', 'kv_cache', 'workspace_buffer', 'qk_nope_head_dim', 'kv_lora_rank', 'qk_rope_head_dim', 'block_tables', 'seq_lens', 'max_seq_len', 'sparse_mla_top_k', 'out', 'bmm1_scale', 'bmm2_scale', 'sinks', 'skip_softmax_threshold_scale_factor', 'enable_pdl', 'backend', 'is_var_seq', 'uses_shared_paged_kv_idx', 'lse', 'return_lse', 'cute_dsl_impl', 'kv_scale_format', 'cum_seq_lens_q', 'max_q_len', 'multi_ctas_kv_counter_buffer', 'sparse_mla_top_k_lens', 'enable_dcp', 'cp_world', 'cp_rank', 'causal_seqlens_kv_global', 'use_fp16_softmax']
+deep_gemm import: ModuleNotFoundError No module named 'deep_gemm'
+vllm.vllm_flash_attn.flash_attn_interface importable

@@ -1,0 +1,3 @@
+{"n": 32, "ok": 32, "wall_s": 13.137, "output_tok_s": 1247.200478876361, "per_seq_tok_s_mean": 43.8496183927443, "per_seq_tok_s_median": 44.52379466857095, "ttft_s_mean": 1.452679879963398, "first_error": null}
+{"n": 128, "ok": 128, "wall_s": 30.225, "output_tok_s": 2168.2799769927715, "per_seq_tok_s_mean": 19.929045887040264, "per_seq_tok_s_median": 20.21305211729539, "ttft_s_mean": 4.4514619670808315, "first_error": null}
+{"n": 512, "ok": 512, "wall_s": 37.509, "output_tok_s": 6979.600396762248, "per_seq_tok_s_mean": 13.938591253430957, "per_seq_tok_s_median": 13.971963820903, "ttft_s_mean": 0.6505410638637841, "first_error": null}

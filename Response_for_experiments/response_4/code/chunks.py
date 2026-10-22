@@ -15,6 +15,7 @@ placeholder. Nothing is written: sys.dont_write_bytecode keeps the runner's code
 from __future__ import annotations
 
 import importlib.metadata
+import re
 import sys
 from pathlib import Path
 
@@ -25,8 +26,28 @@ RUNNER_CODE = ROOT / "Response_for_experiments" / "response_1" / "code"
 
 # The recent chunks accepted when this response was updated (accept-rec<c> on grn030, in
 # data/fleet/logs/grn030-2063860-giants.log): chunk 1 17 Oct 00:58:53-00:59:44, chunk 2 17 Oct
-# 20:49:55-20:50:38, chunk 3 18 Oct 18:54:48-18:55:42.
-ACCEPTED_CHUNKS = (1, 2, 3)
+# 20:49:55-20:50:38, chunk 3 18 Oct 18:54:48-18:55:42. Chunk 4 21 Oct 00:45:58-00:47:02 on granite2
+# (ACCEPT_LOGS), without hmmt-nov-2025:27 (giants.UNCHECKED, user decision of 21 Oct ~00:42). Chunks 5
+# and 6 are deferred (user decision of 19 Oct 22:50): this is the last accept.
+ACCEPTED_CHUNKS = (1, 2, 3, 4)
+
+LOGS = ROOT / "data" / "fleet" / "logs"
+# The giants log that holds each accept's run. accept-rec4 ran with no giants node alive, through
+# response_1/code/cpu_step.py, whose output was copied unchanged to the log name a giants node on
+# granite2 would have had; its step line carries a "(cpu_step.py, lease ...)" suffix (STEP_LINE).
+ACCEPT_LOGS = {"accept-rec4": LOGS / "granite2-nojob-giants.log"}
+GRN030_LOG = LOGS / "grn030-2063860-giants.log"
+STEP_LINE = re.compile(r"=== step (\S+)(?: \(.*\))?$")
+
+
+def accept_log(step: str) -> Path:
+    return ACCEPT_LOGS.get(step, GRN030_LOG)
+
+
+def step_of(text: str) -> str | None:
+    """The step a giants log line starts ("=== step <name>", with or without cpu_step.py's suffix)."""
+    m = STEP_LINE.search(text)
+    return m.group(1) if m else None
 
 
 def _import_giants():

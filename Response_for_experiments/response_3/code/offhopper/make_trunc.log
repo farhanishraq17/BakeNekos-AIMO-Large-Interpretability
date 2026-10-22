@@ -1,0 +1,10 @@
+N=6 keep 4779/119028 tensors from 11 shards
+planned 7 shards, 34654771968 bytes (32.27 GiB)
+model-00001-of-00007.safetensors: 140 tensors 4.99 GiB 17s
+model-00002-of-00007.safetensors: 852 tensors 4.99 GiB 19s
+model-00003-of-00007.safetensors: 847 tensors 4.99 GiB 16s
+model-00004-of-00007.safetensors: 852 tensors 4.99 GiB 17s
+model-00005-of-00007.safetensors: 847 tensors 4.99 GiB 18s
+model-00006-of-00007.safetensors: 852 tensors 4.99 GiB 25s
+model-00007-of-00007.safetensors: 389 tensors 2.31 GiB 9s
+done

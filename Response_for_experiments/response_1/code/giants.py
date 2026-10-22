@@ -159,6 +159,8 @@ def panel_records_through(split: int, chunk: int | None = None) -> Path:
                 if not line.strip():
                     continue
                 r = json.loads(line)
+                if r["problem_id"] in UNCHECKED:
+                    continue
                 if int(r["priority"]) <= split and (chunk is None or int(r["priority"]) != 1
                                                     or chunk_of(r["problem_id"]) <= chunk):
                     dst.write(line)
@@ -319,6 +321,18 @@ DEFERRED = {"pv-pool-glm", "pv-pool-deepseek", "pv-pool-qwen"}
 # whose deps would otherwise all be settled and which would accept over unfinished splits.
 DEFERRED |= {n for c in (5, 6) for n in (f"pv-rec{c}-glm", f"pv-rec{c}-deepseek-r", f"pv-rec{c}-deepseek-h",
                                          f"pv-rec{c}-qwen", f"accept-rec{c}")} | {"accept-final"}
+# User decision, 21 Oct ~00:42 (runner session): "Close chunk 4 now". pv-rec4-deepseek-h2's last 59
+# requests, all hmmt-nov-2025:27's, had run on no host since the 16-stage rtxray set lost grn075 on 20 Oct
+# 02:57. The decision was put to the user as "no DeepSeek host before ~27 Oct", which was wrong: the held
+# cards (7 x RTX PRO 6000 + 16 x 4000) could again make that 16-stage layout. Told so at ~01:40, the user
+# kept the decision ("Keep it closed, push now"; observations.md, 21 Oct). So the step is deferred and
+# that problem's rewrites go to no accept unchecked: panel_confirms takes each panel model's modal answer
+# over the samples present, and five of its 16 rewrites have one DeepSeek sample of 4. Every accept view
+# leaves the problem's panel records out (they stay in the part files), so none of its rewrites counts
+# as verified or confirmed, and survival counts only fully checked rewrites. accept-final reads every
+# record without a view: it is deferred, and would have to drop UNCHECKED too.
+DEFERRED |= {"pv-rec4-deepseek-h2"}
+UNCHECKED = frozenset({"hmmt-nov-2025:27"})
 
 
 def requests_for(model_key: str, parts, part: str | None = None,

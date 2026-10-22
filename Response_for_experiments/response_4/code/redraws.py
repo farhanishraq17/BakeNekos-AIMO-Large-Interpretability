@@ -93,7 +93,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from chunks import ACCEPTED_CHUNKS, CAL, LABELLED_GROUPS, chunk_of, group_of  # noqa: E402  (same directory)
+from chunks import ACCEPTED_CHUNKS, CAL, LABELLED_GROUPS, accept_log, chunk_of, group_of, step_of  # noqa: E402  (same directory)
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "Response_for_experiments" / "response_2" / "code"))
@@ -109,7 +109,6 @@ KEYED = FLEET / "early_typos" / "variant_phase_typos_keyed_1_oldgrader.jsonl"
 KEYED_REBUILT = FLEET / "early_typos" / "variant_phase_typos_keyed.jsonl"
 SPEC = FLEET / "spec" / "variant_spec.jsonl"
 PROMOTED = FLEET / "spec" / "promoted.tsv"
-GIANTS_LOG = LOGS / "grn030-2063860-giants.log"
 OBSERVATIONS = FLEET / "observations.md"
 FLEET_PY = ROOT / "Response_for_experiments" / "response_1" / "code" / "fleet.py"
 GRADED = ROOT / "Response_for_experiments" / "response_4" / "graded_variant_phase.parquet"
@@ -185,13 +184,13 @@ def unit_of(phase: str, r: dict, buckets: dict) -> str:
 
 def accept_time(name: str) -> datetime:
     """When an accept step's variant-requests rewrote data/requests/variant_phase.jsonl (naive UTC);
-    the step's last run in the giants log."""
+    the step's last run in its giants log (chunks.accept_log)."""
     step, found = None, None
-    for raw in open(GIANTS_LOG, encoding="utf-8", errors="replace"):
+    for raw in open(accept_log(name), encoding="utf-8", errors="replace"):
         m = LINE.match(raw.rstrip("\n"))
         if not m:
             continue
-        if m.group(2) == f"=== step {name}":
+        if step_of(m.group(2)) == name:
             step = m.group(1)
         elif step and m.group(2).startswith("cpu: variant-requests"):
             found, step = C.utc_of_local(m.group(1)), None

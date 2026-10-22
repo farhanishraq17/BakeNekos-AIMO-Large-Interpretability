@@ -1,0 +1,80 @@
+{
+ "utc": "2026-10-19T21:23:05Z",
+ "model_key": "panel-deepseek",
+ "hf_id": "deepseek-ai/DeepSeek-R1-0528",
+ "requests_file": "$AIMO_REPO/data/requests/panel_variants.jsonl",
+ "requests_sha256": "3cfa6492e682cd6cccf27b53039f03c252966d8e8a339900e71a1d66a378700e",
+ "long_source": [
+  "$AIMO_REPO/data/fleet/parts/panel_originals/panel-deepseek/grn030-2063860-giants.jsonl"
+ ],
+ "n_short": 24,
+ "short_distinct": true,
+ "chunks": [
+  5,
+  6
+ ],
+ "n_long": 8,
+ "min_tokens": 3000,
+ "max_tokens": 12000,
+ "short_prompt_tokens": [
+  525,
+  523,
+  529,
+  520,
+  523,
+  510,
+  533,
+  560,
+  500,
+  500,
+  491,
+  491,
+  491,
+  481,
+  280,
+  281,
+  277,
+  287,
+  280,
+  255,
+  255,
+  221,
+  236,
+  234
+ ],
+ "long_tokens": [
+  [
+   124,
+   10478
+  ],
+  [
+   83,
+   10657
+  ],
+  [
+   47,
+   7133
+  ],
+  [
+   127,
+   10532
+  ],
+  [
+   98,
+   7689
+  ],
+  [
+   82,
+   5962
+  ],
+  [
+   63,
+   8683
+  ],
+  [
+   90,
+   8805
+  ]
+ ],
+ "prompts_sha256": "490a1e2d0e9716024d63cc9168ea67a6f8c64809e27782d305f33674882326fb"
+}

@@ -1,0 +1,2 @@
+{"n": 32, "ok": 32, "wall_s": 84.379, "output_tok_s": 776.6859671943128, "per_seq_tok_s_mean": 24.295801134988224, "per_seq_tok_s_median": 24.296458094807164, "ttft_s_mean": 0.1141662523150444, "first_error": null}
+{"n": 128, "ok": 128, "wall_s": 346.72, "output_tok_s": 756.0684894867774, "per_seq_tok_s_mean": 23.74199718922253, "per_seq_tok_s_median": 23.805703655276133, "ttft_s_mean": 131.45949211716652, "first_error": null}

@@ -30,7 +30,8 @@ What it reads (nothing is written):
 - data/fleet/parts/variants_spec/: the source lines of promoted records (checked byte for byte).
 - data/fleet/early_typos/variant_phase_typos_early.jsonl and variant_phase_typos_keyed.jsonl: the
   early typo files (12 Oct, and the 13 Oct --add-keyed superset).
-- data/fleet/logs/grn030-2063860-giants.log: when each accept step's variant-requests ran.
+- data/fleet/logs/grn030-2063860-giants.log (granite2-nojob-giants.log for accept-rec4, chunks.accept_log):
+  when each accept step's variant-requests ran.
 - data/fleet/logs/<worker>.server.log ("=== <utc> ... vllm serve ..." lines): the engine command in
   force when a record's request was sent (record utc minus its seconds): tensor/pipeline parallel
   size, max-num-seqs, max-model-len, revision. <worker>.worker.log: vram per worker start, unit lines.
@@ -51,7 +52,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from chunks import ACCEPTS, CAL, LABELLED_GROUPS, group_of  # noqa: E402  (same directory)
+from chunks import ACCEPTS, CAL, LABELLED_GROUPS, accept_log, group_of, step_of  # noqa: E402  (same directory)
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "Response_for_experiments" / "response_2" / "code"))
@@ -65,7 +66,6 @@ REQUESTS = DATA / "requests" / "variant_phase.jsonl"
 EARLY = FLEET / "early_typos"
 PROMOTED = FLEET / "spec" / "promoted.tsv"
 LOGS = FLEET / "logs"
-GIANTS_LOG = LOGS / "grn030-2063860-giants.log"
 GRADED = ROOT / "Response_for_experiments" / "response_4" / "graded_variant_phase.parquet"
 MAX_TOKENS_FILE = ROOT / "Response_for_experiments" / "response_1" / "max_tokens.json"
 CELLS = C.CELLS
@@ -175,9 +175,10 @@ def promoted_rows() -> dict[str, tuple]:
 
 def accept_window(step: str) -> tuple[datetime | None, datetime | None, str]:
     """From the giants log: when an accept step's variant-requests started, and the next step's start (by
-    then the final variant_phase.jsonl was written), both as naive UTC, plus its printed line."""
-    lines = GIANTS_LOG.read_text(encoding="utf-8", errors="replace").splitlines()
-    hits = [k for k, line in enumerate(lines) if line.endswith(f"=== step {step}")]
+    then the final variant_phase.jsonl was written), both as naive UTC, plus its printed line. The log is
+    the step's own (chunks.accept_log); accept-rec4's ends with no next step, so its end is None."""
+    lines = accept_log(step).read_text(encoding="utf-8", errors="replace").splitlines()
+    hits = [k for k, line in enumerate(lines) if step_of(line) == step]
     if not hits:
         return None, None, ""
     start = end = None
@@ -295,12 +296,12 @@ def main() -> None:
             r = json.loads(line)
             all_groups[r["request_id"]] = group_of(r["priority"], r["problem_id"])
 
-    print("# Sources of the labelled variant records (Instruction 4, partial response)\n")
+    print("# Sources of the labelled variant records (Instruction 4)\n")
     print(f"- `data/requests/variant_phase.jsonl` sha256 `{sha256(REQUESTS)}`; requests of the labelled groups: "
           + ", ".join(f"{g} {sum(1 for r in reqs.values() if r['_group'] == g)}" for g in LABELLED_GROUPS))
     for s in ACCEPTS:
         st, en, line = windows[s]
-        print(f"- {s} (giants log `data/fleet/logs/{GIANTS_LOG.name}`): variant-requests started {t_mdt(st)}, "
+        print(f"- {s} (giants log `data/fleet/logs/{accept_log(s).name}`): variant-requests started {t_mdt(st)}, "
               f"next step at {t_mdt(en)}; it printed: \"{line}\"")
     print(f"- early typo files: `data/fleet/early_typos/variant_phase_typos_early.jsonl` {len(early12)} requests "
           f"(sha256 `{sha256(EARLY / 'variant_phase_typos_early.jsonl')}`), "
