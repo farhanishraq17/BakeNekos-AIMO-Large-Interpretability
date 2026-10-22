@@ -370,6 +370,52 @@ Labels per cell, over the groups with labels:
 | qwen35-4b | 127 | 96 | 80 | 68 | 12 | 16 |
 | skywork-7b | 127 | 78 | 58 | 38 | 20 | 20 |
 
+## Our labels across cells (LF-12 on Response 4)
+
+From `Response_for_experiments/response_4/labels.parquet`: the labelled pairs (`label_official_cuts`), all from calibration and recent chunks 1-4. LF-12 found all 11 official problems labelled for two or more models agreeing. Here a problem is unanimous when every cell that labels it gives the same label.
+
+Coverage per split:
+
+| split | problems | pairs | robust_pairs | two_or_more_cells | all_robust | all_spurious | unanimous |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| calibration | 28 | 148 | 97 | 28 | 6 | 2 | 8 |
+| recent | 67 | 356 | 270 | 67 | 25 | 3 | 28 |
+| all | 95 | 504 | 367 | 95 | 31 | 5 | 36 |
+
+Per-problem rules scored on the labelled pairs:
+
+| rule | pairs | accuracy |
+| --- | --- | --- |
+| always robust | 504 | 0.728 |
+| majority of the problem's labelled cells, own cell included | 504 | 0.825 |
+| majority of the problem's other labelled cells | 504 | 0.756 |
+
+Agreement per pair of cells, over the problems both label:
+
+| cells | shared_problems | agreement |
+| --- | --- | --- |
+| dsr1-qwen3-8b vs gptoss-120b-high | 67 | 0.642 |
+| dsr1-qwen3-8b vs gptoss-120b-low | 51 | 0.667 |
+| dsr1-qwen3-8b vs gptoss-120b-medium | 57 | 0.719 |
+| dsr1-qwen3-8b vs olmo3-7b-think | 57 | 0.667 |
+| dsr1-qwen3-8b vs qwen35-4b | 64 | 0.750 |
+| dsr1-qwen3-8b vs skywork-7b | 49 | 0.796 |
+| gptoss-120b-high vs gptoss-120b-low | 57 | 0.649 |
+| gptoss-120b-high vs gptoss-120b-medium | 70 | 0.814 |
+| gptoss-120b-high vs olmo3-7b-think | 63 | 0.698 |
+| gptoss-120b-high vs qwen35-4b | 72 | 0.847 |
+| gptoss-120b-high vs skywork-7b | 56 | 0.625 |
+| gptoss-120b-low vs gptoss-120b-medium | 49 | 0.796 |
+| gptoss-120b-low vs olmo3-7b-think | 49 | 0.714 |
+| gptoss-120b-low vs qwen35-4b | 55 | 0.655 |
+| gptoss-120b-low vs skywork-7b | 47 | 0.681 |
+| gptoss-120b-medium vs olmo3-7b-think | 54 | 0.778 |
+| gptoss-120b-medium vs qwen35-4b | 60 | 0.783 |
+| gptoss-120b-medium vs skywork-7b | 49 | 0.735 |
+| olmo3-7b-think vs qwen35-4b | 62 | 0.758 |
+| olmo3-7b-think vs skywork-7b | 45 | 0.800 |
+| qwen35-4b vs skywork-7b | 52 | 0.769 |
+
 ## Response 5 (forward-pass features)
 
 From each `Response_for_experiments/response_5/<model-key>/meta.json` and `index.jsonl.gz`. `rows` is `meta.json`'s, `index_rows` the lines of `index.jsonl.gz`; `hidden_shape` is per row, as in `meta.json`. The statistics are over the index rows (gpt-oss has one row per effort).

@@ -4,16 +4,16 @@ Narrative log of what was built and measured. Findings are numbered **LF-n**, se
 the small track's `PROGRESS.md`. Every number comes from a script in this folder; the tables
 behind them are in `RESULTS.md` (regenerate with `scripts/write_results.py`).
 
-## 1. What exists (14 Oct 2026)
+## 1. What exists (21 Oct 2026)
 
 | Piece | What it does |
 | --- | --- |
 | `scripts/pipeline.py` | The labelling programme on CPU: pinned inputs (672 problems, typos rewrites, generator exemplars), every request file the GPU side runs, grading, panel keys, candidate checks and acceptance, variant-phase requests, labels. `scripts/test_pipeline.py` checks it end to end |
 | `jobs/forward.py` | Forward-pass features (familiarity, hidden states, gpt-oss router statistics) and the evaluation-container budget audit, loading models exactly as a submission does |
-| `Instructions_for_experiments/` | What the friend's GPUs run (Instructions 1–6); answers land in `Response_for_experiments/` (Responses 1, 2, 5, 6 in) |
-| `scripts/m3_gate.py` | Gate G-M3 as `protocols/M3_PROTOCOL.md` pre-registers it, waiting for Instruction 4's calibration labels; `scripts/test_m3_gate.py` checks it on synthetic data |
+| `Instructions_for_experiments/` | What the friend's GPUs run (Instructions 1–6); answers land in `Response_for_experiments/` (all six in; Responses 3 and 4 final on 21 Oct, and every GPU run has ended) |
+| `scripts/m3_gate.py` | Gate G-M3 as `protocols/M3_PROTOCOL.md` pre-registers it. Response 4's labels are in, but it has not run: it needs the official labels, which only the team machine holds. `scripts/test_m3_gate.py` checks it on synthetic data |
 | `scripts/familiarity_check.py` | Response 5's familiarity scores against the 71 official labels (LF-22) |
-| `scripts/download_data.py`, `scripts/build_items.py`, `scripts/write_results.py` | The `aimo-interp` mirror, the L1 panel item list, and `RESULTS.md`, which now carries every response's values |
+| `scripts/download_data.py`, `scripts/build_items.py`, `scripts/write_results.py` | The `aimo-interp` mirror, the L1 panel item list, and `RESULTS.md`, which carries every response's values and the cross-cell check of our labels (LF-25) |
 | `submission/make_m11a.py`, `submission/test_m11a.py` | The first Main-Track ZIP and its CPU test |
 
 The Kaggle-era launcher and jobs (`scripts/klarge.py`, `jobs/ollama_panel.py`, `jobs/probe.py`)
@@ -330,3 +330,51 @@ tokens of pool typos could never become a label. Labels will therefore cover the
 and 141 recent problems at most. The recent split's checks are the long pole: estimated at ~19
 days on the H200 node alone, they now run in 6 chunks across two nodes with an fp8 KV cache, and
 whatever chunks are accepted by 25 Oct are what M4 gets.
+
+**LF-24. G-M1's machine part fails on all four LLM families, and its pre-registered consequence
+would leave no labels at all.**
+- **Survival** (confirmed / verified, the committed `g_m1.csv` over calibration and recent chunks
+  1–4): rephrase 0.885, distract 0.819, rename 0.777, domain 0.743. The bar of 0.90 was written on
+  10 Oct, before any check ran.
+- **What the rule does.** `PLAN.md` drops a family below the bar from M2's labels. Dropping all four
+  leaves only typos, and a label needs 3 families, so no pair could be labelled. Instruction 3 left
+  the decision to the team, and nothing was dropped: Response 4's labels use all five families.
+- **Much of the shortfall looks like the panel, not the rewrites.** On calibration, 112 verified
+  candidates were not confirmed (Response 3 §6.4–6.5):
+  - in 75 of them, no panel model's modal answer is a different integer: every miss is "no answer"
+    or a tie;
+  - 44 fail only because panel-qwen's modal answer is "no answer" or a tie, while panel-deepseek's
+    and panel-glm's equal the key;
+  - 91 of panel-qwen's 95 unanswered samples on those 44 have no `\boxed{}` at all.
+- **Domain is the weakest family**, under 0.90 on every split.
+- **The human half of the gate** (≥ 45 of 50 variants in `response_3/human_check.md`) has not been
+  read.
+
+The team decides among three options:
+1. apply the rule, which leaves no labels, so M11a ships;
+2. keep the families and report the miss;
+3. pre-register a grader change for panel-qwen's format, then score survival again.
+
+**LF-25. Our labels cover 95 problems, and on them robustness is mostly not a property of the
+problem.**
+- **Coverage.** Response 4 labels 504 (problem, cell) pairs, 367 robust and 137 spurious, over 95
+  problems: 28 calibration and 67 recent. Of the 127 problems with label rows in the five finished
+  groups, those 95 get at least one label. Recent chunks 5–6 (47 problems) were deferred, so the
+  177 of LF-23 became 95.
+- **Agreement across cells.** Every one of the 95 is labelled by at least two cells, but only 36
+  get the same label from all of them (31 all robust, 5 all spurious).
+  - Agreement per pair of cells runs 0.625–0.847. Only two pairs are above 0.8:
+    gptoss-120b-high vs qwen35-4b (0.847) and gptoss-120b-high vs gptoss-120b-medium (0.814).
+  - LF-12's per-problem oracle (each problem's majority label, own cell included) scores 0.825
+    here, against 0.986 on the official labels.
+  - Taken from a problem's other cells only, the majority scores 0.756, against 0.728 for
+    always-robust.
+- **For G-M4.** On these labels, G-M4's bar (cross-model agreement, CI lower bound > 0.8) cannot
+  pass as written.
+- **Two readings remain, and G-M3 separates them.**
+  - Our labels may be noisier than the official ones: with 8 base samples and at most 16 per family,
+    many `max_drop` values sit near the 0.10 and 0.25 cuts.
+  - Or LF-12's 11 of 11 was a small-sample accident.
+
+Until G-M3 runs, our labels support neither the broadcast architecture (LF-12) nor a per-pair one.
+Tables: `RESULTS.md`, "Our labels across cells".

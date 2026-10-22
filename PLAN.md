@@ -29,9 +29,9 @@ the small track's board has our `e27k` at 0.86 (12/14), now #2 among several 0.8
 | **11 Oct 2026** | **Kaggle retired. GPU work moves to a friend's very high-end GPUs, driven by instruction files we write and forward** (§1). Inputs, prompts, seeds, grading and labelling built and tested on CPU (`scripts/pipeline.py`, `jobs/forward.py`). **Objective set: #1 on the Main Track board** |
 | 13 Oct 2026 | Responses 1, 2, 5, 6 in (batch 1 closed: G-M0 passed). **Pool rewrite checks and pool variants dropped** (user decision): labels cover at most the 177 calibration + recent problems (LF-23) |
 | 14 Oct 2026 | Grader reads gpt-oss's equation boxes (M3 Amendment 2); familiarity checked against the official labels (LF-22); `scripts/m3_gate.py` written |
-| 19 Oct 2026, 13:23 MDT | The friend's H200 allocation ends (it runs the panel's rewrite checks) |
-| 22 Oct 2026 | Calibration labels due back (Instruction 4, partial) → G-M3 decided |
-| 25 Oct 2026 | All responses due back |
+| 19 Oct 2026, 13:23 MDT | The friend's H200 allocation reached its wall. **Recent chunks 5–6 deferred** (user decision, 22:50) |
+| **21 Oct 2026** | **GPU runs end.** Chunk 4 accepted without `hmmt-nov-2025:27` (user decision); Responses 3 and 4 final. Labels: 504 pairs over 95 problems. G-M1's machine part fails on all four LLM families (LF-24), and the labels mostly disagree across cells (LF-25). G-M3 not run: the official labels are not on the CHPC machine |
+| 22 Oct 2026 | G-M3 to be decided on the team machine (`scripts/m3_gate.py`) |
 | **27 Oct 2026** | **Freeze**: final method chosen; Instruction 7 tests the ZIP in the evaluation container |
 | 1 Nov 2026, 12:55 UTC | Codabench submissions close |
 | 15 Nov 2026 | Technical report and open-source code due (no Main-Track paper content until the team lifts the rule in `CLAUDE.md`) |
@@ -58,13 +58,17 @@ Ten lines of state, for whoever picks this up.
 4. **Robustness is a property of the problem, not the model** (LF-12: 11 of 11 shared problems
    agree; a per-problem oracle scores 0.986 against 0.732 for always-robust).
 5. **Effort barely matters** (LF-13: 2 flips in 22 comparisons, both at `low`).
-6. **The bottleneck is labels: 33 labelled problems.** The programme makes up to **177** more
-   problems' worth (36 calibration + 141 recent; the pool was dropped on 13 Oct, LF-23), by the
-   organizers' own procedure, on the friend's GPUs (Instructions 3–4, running). The base phase is
-   done (LF-20).
+6. **Our labels are in: 504 pairs over 95 problems** (28 calibration, 67 recent; LF-25), made by
+   the organizers' own procedure on the friend's GPUs. Every GPU run ended on 21 Oct; recent
+   chunks 5–6 and the pool are deferred.
+   - **Two results cut against using them as they stand.** G-M1's machine part fails on all four
+     LLM families (LF-24). On these labels, only 36 of the 95 problems get one label from every
+     cell (LF-25).
+   - **Both wait on team decisions**, listed in §7.
 7. **Only 16 of the 36 official problems have a published answer** (LF-17), so the gate that can
    kill the programme, **G-M3**, is scored on those 16; the other 20 get a model-consensus key and
-   are reported, not gated (M3 protocol, Amendment 1).
+   are reported, not gated (M3 protocol, Amendment 1). **G-M3 has not run yet:** it needs the
+   official labels, so it runs on the team machine.
 8. **The test budget has not moved:** one GPU, 3600 s, all five models, every problem. The four
    small models run every candidate shape in at most 69 s (Response 6). **gpt-oss-120b does not
    load on one card in the pinned image** (no `kernels`, bf16, 217.6 GiB; LF-21), so nothing that
@@ -74,10 +78,15 @@ Ten lines of state, for whoever picks this up.
    and experiment; `scripts/pipeline.py` makes the inputs, every prompt, seed, grade, acceptance
    and label; the friend executes the request files and decides only GPU usage. Re-running the
    pipeline on the returned records regenerates every table.
-10. **Next for the team:** upload M11a; ask the organizers the §7 questions; read `human_check.md`
-    when Response 3 lands; run `scripts/m3_gate.py` the day the calibration labels land; build
-    the predictor scripts while the runs are in flight. Familiarity in `e27k`'s direction fails on
-    the official rows (LF-22), so the predictor must not assume it.
+10. **Next for the team:**
+    - run `scripts/m3_gate.py` on the team machine, then `write_results.py`;
+    - decide what G-M1's failure means for the labels (LF-24);
+    - read `human_check.md`;
+    - upload M11a;
+    - ask the organizers the §7 questions.
+
+    Only if G-M3 passes do M4–M7 run on the 95 problems. Familiarity in `e27k`'s direction fails
+    on the official rows (LF-22), so the predictor must not assume it.
 
 ---
 
@@ -202,10 +211,10 @@ The test-time shapes, cheapest first, as Instruction 6 measured them (LF-21):
 | ID | Question | Instruction | Gate | Status |
 | --- | --- | --- | --- | --- |
 | **M0** | Do the models give usable answers at the chosen settings? | 1 | G-M0 | **done, passed** (LF-19) |
-| **M1** | Rewrites in the five official families, answer-preserving | 3 | G-M1 | running; pool dropped |
-| **M2** | Labels for up to 177 problems × 7 cells, official procedure | 2 + 4 | — | base done (LF-20); variants running |
-| **M3** | **Do our labels agree with the official ones?** | team, on 4 | **G-M3** | protocol amended twice; `scripts/m3_gate.py` ready, waiting for labels |
-| **M4** | Problem-level predictor at n ≤ 177; does the invariance hold? | team, on 4 + 5 | G-M4 | after 4 |
+| **M1** | Rewrites in the five official families, answer-preserving | 3 | G-M1 | **done** (Response 3, final): calibration + recent chunks 1–4; chunks 5–6 and pool deferred. **Machine part fails on all four LLM families** (LF-24); team decision and human check open |
+| **M2** | Labels for up to 177 problems × 7 cells, official procedure | 2 + 4 | — | **done** (Responses 2, 4): 504 labelled pairs over 95 problems (LF-25) |
+| **M3** | **Do our labels agree with the official ones?** | team, on 4 | **G-M3** | labels in; **not run yet**, team machine only (official labels) |
+| **M4** | Problem-level predictor at n ≤ 177; does the invariance hold? | team, on 4 + 5 | G-M4 | after G-M3; descriptive cross-cell agreement 0.625–0.847 per pair of cells (LF-25) |
 | **M5** | Is conditioning on effort worth anything? | team, on 4 | — | after 4 |
 | **M6** | gpt-oss-120b internals: layer probes, MoE router statistics | team, on 5 | G-M6 | features in; report-only while gpt-oss cannot load at test time (LF-21) |
 | **M7** | Do internals move under `typos` rewrites, and does that predict? | team, on 5 | G-M7 | features in; analysis after 4 |
@@ -312,24 +321,25 @@ Fixed before the runs they judge. A gate that fails is a result, not a setback.
 | Window | GPU side | Team |
 | --- | --- | --- |
 | 10–13 Oct | **Done:** Instructions 1, 2, 5, 6 (all ran at once from 10 Oct) | **Done 14 Oct:** responses read, grading amended, M3 gate script, familiarity check. **Still open: upload M11a** |
-| 13–19 Oct | Instruction 3's rewrite checks (calibration, then recent in 6 chunks); Instruction 4's typos | Read `human_check.md` (G-M1); predictor scripts on Response 5's features |
-| 17–22 Oct | Instruction 4, calibration first | **G-M3 decided** on the partial response (`scripts/m3_gate.py`) |
-| 22–25 Oct | Instruction 4, recent (the pool is dropped) | M4–M7 on the labels that exist; build M11b |
+| 13–21 Oct | **Done:** Instruction 3's rewrite checks (calibration, recent chunks 1–4; chunks 5–6 deferred 19 Oct); Instruction 4 on every accepted group. Runs ended 21 Oct | Read `human_check.md` (G-M1); predictor scripts on Response 5's features |
+| 21–22 Oct | — | **G-M3 decided** on the team machine (`scripts/m3_gate.py`); G-M1's consequence decided (LF-24) |
+| 22–25 Oct | — | If G-M3 passes: M4–M7 on the 95 labelled problems; build M11b |
 | **25–27 Oct** | Instruction 7: candidate ZIPs in the evaluation container | **Freeze 27 Oct** |
 | 28–31 Oct | Re-runs only if Instruction 7 fails | Final uploads by 31 Oct; record the Main-Track task id |
 | 1–15 Nov | — | Report (Small track; Main Track only if the team lifts the rule) |
 
 If time runs short, the order of sacrifice is: recent chunks not yet accepted, then M6/M7 report
-figures, never the calibration labels. The pool's labels were already given up on 13 Oct.
+figures, never the calibration labels. The pool's labels were given up on 13 Oct, and recent
+chunks 5–6 on 19 Oct.
 
 ---
 
 ## 7. Needs a human
 
 1. **Upload M11a to the Main-Track task** (no `small.txt`) and record the task id and the score;
-   the score's denominator is the case count. Still not done on 14 Oct.
-2. **Read the 50 variants** in `Response_for_experiments/response_3/human_check.md` (G-M1) when
-   Response 3 lands. Half an hour; the only human-verified link in the label chain.
+   the score's denominator is the case count. Still not done on 21 Oct.
+2. **Read the 50 variants** in `Response_for_experiments/response_3/human_check.md` (G-M1).
+   Response 3 has landed. Half an hour; the only human-verified link in the label chain.
 3. **Ask the organizers** (Discord or aimo.interp@gmail.com) two questions, ready to paste:
    - "In the evaluation image, does `openai/gpt-oss-120b` load in MXFP4 on the one RTX PRO 6000? With
      getting-started's `Dockerfile.competition` (transformers 5.13.0, no `kernels` package),
@@ -339,6 +349,13 @@ figures, never the calibration labels. The pool's labels were already given up o
      example, score a gpt-oss-120b batch with a small model's forward pass)?"
    The first decides whether any gpt-oss white-box method can ship (LF-21); the second decides
    whether the one-model-for-all predictor LF-12 suggests is allowed.
+4. **Run G-M3 on the team machine:** `python scripts/m3_gate.py`, then
+   `python scripts/write_results.py`. The official labels exist only there (leakage guard); on
+   21 Oct the user chose not to run it on CHPC.
+5. **Decide G-M1's consequence** (LF-24). All four LLM families are below 0.90. The rule as written
+   ("drop the family") leaves no pair with 3 families, so no labels. The alternatives are to keep
+   the families and report the miss, or to pre-register a grader change for panel-qwen's format
+   and score survival again.
 
 ---
 

@@ -3,9 +3,10 @@
 One line per experiment, then the detail for each finished one. Numbers come from `RESULTS.md`
 (regenerate with `scripts/write_results.py`); interpretation lives in `PROGRESS.md`.
 
-Last updated: 14 October 2026. **Instructions 3 and 4 are running** on the friend's GPUs
-(§2); Responses 1, 2, 5 and 6 are in. GPU work runs from `Instructions_for_experiments/` and
-comes back in `Response_for_experiments/`; Kaggle is retired.
+Last updated: 21 October 2026. **All six responses are in, and every GPU run has ended** (§2).
+Responses 3 and 4 are final as run: calibration and recent chunks 1–4 are labelled; recent chunks
+5–6 and the pool are deferred by the user's decisions. GPU work runs from
+`Instructions_for_experiments/` and comes back in `Response_for_experiments/`; Kaggle is retired.
 
 ---
 
@@ -36,14 +37,14 @@ comes back in `Response_for_experiments/`; Kaggle is retired.
 | --- | --- | --- | --- | --- | --- |
 | M0 | Do the models answer usably at the chosen settings? | Instruction 1 | 520 completions | **Done** (Response 1, final) | **G-M0 passed**: gpt-oss at 65,536; the four small models at their ceilings (LF-19) |
 | M2 base | Base accuracy: 672 problems × 7 cells × 8 samples | Instruction 2 | 37,632 completions | **Done** (Response 2) | 37,632 / 37,632, 0 errors; accuracy 0.70 (gpt-oss low) to 0.90 (gpt-oss high) (LF-20) |
-| M1 | Rewrites in the five official families, panel-verified | Instruction 3 | 21,504 + ≤ 161,280 completions | **Running**; pool checks deferred (13 Oct) | G-M1 pending; 17 of 20 unkeyed calibration problems keyed |
-| M2 variants | Variant-phase sampling and labels | Instruction 4 | calibration + recent only | **Running** (typos started early); pool skipped (13 Oct) | — |
-| M3 | **Do our labels agree with the official ones?** | team, on response 4 | CPU | Protocol amended 11 and 14 Oct; `scripts/m3_gate.py` ready (`test_m3_gate.py` ok), waiting for labels | **G-M3** |
-| M4, M5 | Problem-level predictor; is effort worth conditioning on? | team, on responses 4, 5 | CPU | After 4 | G-M4 |
+| M1 | Rewrites in the five official families, panel-verified | Instruction 3 | 3,540 candidates; panel checks on calibration + recent chunks 1–4 | **Done** (Response 3, final): chunk 4 without `hmmt-nov-2025:27`; chunks 5–6 and the pool deferred | **G-M1's machine part fails on all four LLM families**: survival rephrase 0.885, rename 0.777, distract 0.819, domain 0.743 (bar 0.90); nothing dropped, the team decides; human part not read (LF-24) |
+| M2 variants | Variant-phase sampling and labels | Instruction 4 | 99,296 requests; every calibration and chunk 1–4 request recorded | **Done** (Response 4, final); pool and chunks 5–6 typos only | **504 labelled pairs** (367 robust, 137 spurious) over **95 problems** (28 calibration, 67 recent); only 36 of the 95 get one label from every cell (LF-25) |
+| M3 | **Do our labels agree with the official ones?** | team, on response 4 | CPU | Labels in; **not run**: the official labels are kept off the CHPC machine (leakage guard), and the user skipped it there on 21 Oct. Run `scripts/m3_gate.py` on the team machine | **G-M3** pending |
+| M4, M5 | Problem-level predictor; is effort worth conditioning on? | team, on responses 4, 5 | CPU | Labels in; not started. Descriptive cross-cell agreement 0.625–0.847 per pair of cells (`RESULTS.md`, "Our labels across cells") | G-M4 (after G-M3) |
 | M6, M7 | gpt-oss internals and router; drift under typos | Instruction 5 + team | forward passes | **Features done** (Response 5); analysis after 4 | G-M6, G-M7 |
 | M10 | Test-time budget on one evaluation card | Instruction 6 | small | **Done** (Response 6) | **G-M10: small models pass** (worst 68.62 s of 1,800); **gpt-oss undecided**: it does not load on one card in the pinned image (LF-21) |
 | T1 | Does familiarity separate the 71 official labels? | team, on Response 5 | CPU, seconds | **Done** (`scripts/familiarity_check.py`) | No for `e27k`'s direction: its median split scores 0.521 against 0.732 always-robust; the consensus score leans the reverse way (LF-22) |
-| M11a | Constants ZIP: small-track policy + `True` for gpt-oss-120b | CPU | — | **Built 27 Sep, awaiting upload** | G-L3 passed (LF-16); re-checked on the current harness in Response 6: coverage 1.0, 0 invalid, 0.65 s |
+| M11a | Constants ZIP: small-track policy + `True` for gpt-oss-120b | CPU | — | **Built 27 Sep, still not uploaded** (21 Oct) | G-L3 passed (LF-16); re-checked on the current harness in Response 6: coverage 1.0, 0 invalid, 0.65 s |
 | M11b | The problem-level predictor as a ZIP, tested by Instruction 7 | team + Instruction 7 | — | After G-M3, G-M4 | G-L3, G-M10 |
 | M12 | Technical report | — | — | 15 Nov | — |
 | M8, M9 | Sparse features; cross-scale transfer | — | — | **Deferred** (cannot change the submission before 1 Nov) | — |
@@ -52,25 +53,27 @@ comes back in `Response_for_experiments/`; Kaggle is retired.
 
 ## 2. Running now
 
-As of the friend's last commit (13 Oct 16:25 MDT), on CHPC:
+**Nothing is running.** The last accept, chunk 4's, ran on 21 Oct at 00:45:58–00:47:02, and the
+user ended the experiments ("Keep it closed, push now", ~01:41). The fleet's dispatchers and
+workers were stopped on 21 Oct at 20:39. Every GPU holder job was left allocated.
 
-- **Instruction 3 (rewrite checks).** The panel ran on every original, and `keys.json` holds 17
-  consensus answers for the 20 unkeyed calibration problems. The panel models are re-checking
-  candidate rewrites on two 8-card nodes (H200 and RTX PRO 6000). The recent split runs in 6
-  chunks, so a cut-off still leaves whole chunks accepted. **The pool's checks are deferred**
-  (user decision, 13 Oct). The H200 allocation ends 19 Oct 13:23.
-- **Instruction 4 (variant phase).** The typo variants started early (approved deviation) for
-  calibration and recent; the LLM-written families follow as Instruction 3 accepts them. **Pool
-  variants are skipped** (user decision, 13 Oct): without rewrite checks a pool pair can only
-  reach the typos family, and a label needs 3 families. So labels will cover at most **177
-  problems** (36 calibration + 141 recent).
-- **For the friend's next `git pull`** (14 Oct): `pipeline.py`'s grader now reads gpt-oss's
-  equation boxes (M3 Amendment 2). Step A of Instruction 4 re-grades base with it automatically,
-  and may add variant requests for gpt-oss pairs that it now counts as solved at least once.
+- **Instruction 3 (Response 3, final).** Calibration and recent chunks 1–4 went through all four
+  steps. Chunk 4 was accepted without `hmmt-nov-2025:27`: its last 59 DeepSeek checks never ran
+  after the H200 job reached its wall on 19 Oct 13:23 (user decision, 21 Oct). **Deferred:**
+  recent chunks 5–6 (user decision, 19 Oct 22:50) and the pool (13 Oct).
+- **Instruction 4 (Response 4, final).** Every calibration and chunk 1–4 request has an error-free
+  record, and those five groups are labelled for all 7 cells. Chunks 5–6, `hmmt-nov-2025:27` and
+  the pool have the typos family only, so they cannot be labelled.
+- **Open on the team side:**
+  - G-M3: `python scripts/m3_gate.py` on the machine that holds the official labels, then
+    `write_results.py`;
+  - G-M1's consequence for four families below the bar (LF-24);
+  - the 50-variant human check in `response_3/human_check.md`;
+  - uploading M11a.
 
-**No Main-Track submission exists yet** (leaderboard feed, 13 Oct 22:22 UTC). M11a is built and
-waiting to be uploaded: `dist/solution-m11a-constant-gptoss-main.zip`, rebuildable with
-`python submission/make_m11a.py` (no GPU).
+**No Main-Track submission exists yet** (last read of the leaderboard feed: 13 Oct 22:22 UTC). M11a
+is built and still waiting to be uploaded: `dist/solution-m11a-constant-gptoss-main.zip`,
+rebuildable with `python submission/make_m11a.py` (no GPU).
 
 ---
 
@@ -198,6 +201,45 @@ over templates: familiar problems lean spurious here, the reverse of what `e27k`
 at this n; the recent split's labels test it properly. Tables: `RESULTS.md`, "Familiarity against
 the official labels".
 
+### Instruction 3 / M1: rewrites, panel checks, accept (CHPC, 10–21 Oct; `response_3.md`, final)
+
+- **Steps A and B.** The generator wrote 3,540 candidates (177 problems × 4 families × 5).
+  `keys.json` holds 17 consensus answers for the 20 unkeyed calibration problems. The panel solved
+  128 of 672 originals: 28 of 36 calibration and 100 of 141 recent.
+- **Step C.** The panel (Qwen3.5-397B-FP8, DeepSeek-R1-0528, GLM-5.1-FP8, k = 4) checked
+  calibration, then the recent split in 6 chunks. GLM's and DeepSeek's checks on the H200 node ran
+  with an fp8 KV cache (user decisions, 13 Oct), guarded by an NLL check on every start. Later
+  steps also ran on A100 and RTX PRO 6000/4000 nodes, some as pipelines over Ray (Response 3 §7).
+- **Accepts.** Calibration (15 Oct) and recent chunks 1–4 (17, 17, 18 and 21 Oct) were accepted.
+  Chunk 4 was accepted without `hmmt-nov-2025:27`, whose last 59 DeepSeek checks never ran
+  (`giants.UNCHECKED`).
+- **Selected variants** over those groups: rephrase 345, distract 337, rename 280, domain 242.
+- **G-M1 (`g_m1.csv`).** Survival is under the 0.90 bar for every LLM family: rephrase 0.885,
+  distract 0.819, rename 0.777, domain 0.743. Nothing was dropped or patched; the team decides
+  (LF-24).
+- **Deferred:** recent chunks 5–6 (user decision, 19 Oct) and the pool (13 Oct).
+
+Tables: `RESULTS.md`, "Response 3".
+
+### Instruction 4 / M2 variants: sample every cell on the accepted rewrites, and label (CHPC, 12–21 Oct; `response_4.md`, final)
+
+- **Requests.** Step A at the last accept wrote 99,296 requests. 4,218 of the 4,704 (problem,
+  model) pairs were solved at least once. Every calibration and chunk 1–4 request has an
+  error-free record, with 0 duplicates.
+- **Labels** (`label_official_cuts`, ≥ 3 families): **504 labelled pairs**, 367 robust and 137
+  spurious, over **95 problems** (28 calibration, 67 recent). Another 126 pairs fall between the
+  cuts.
+- **Across cells, robustness is mostly not shared** (`RESULTS.md`, "Our labels across cells"):
+  - only 36 of the 95 problems are unanimous (31 all robust, 5 all spurious);
+  - per pair of cells, agreement is 0.625–0.847;
+  - the majority of a problem's other labelled cells scores 0.756 on the 504 pairs, against
+    0.728 for always-robust (LF-25).
+- **Deviations** (all in Response 4 §6): typos started early (approved); a speculative variant
+  phase promoted only on byte-identical requests; 5.0–10.4% of each group's requests re-drawn after
+  interruptions.
+
+Tables: `RESULTS.md`, "Response 4".
+
 ---
 
 ## 4. Failures worth remembering
@@ -205,6 +247,9 @@ the official labels".
 | What went wrong | Where | The fix |
 | --- | --- | --- |
 | vLLM answered requests in flight at a server stop with `finish_reason: "abort"`, recorded as completions (559) | Instruction 2, 10 Oct | Relabelled as errors and re-run; the runner refuses any finish reason but `stop`/`length` |
+| A GLM runtime OOM made vLLM answer every queued request with HTTP 500, and the step was marked done with 388 of 444 errored | Instruction 3, 12 Oct | Markers moved to `data/fleet/invalid/`; `giants.py` now counts a dead server as a death and resends (`dead_after_run`) |
+| The H200 job reached its wall with chunk 4's last DeepSeek requests in flight, and no other host could hold DeepSeek in time | Instruction 3, 19–21 Oct | Chunk 4 accepted without that problem (user decision); check a long step's remaining time against the job's wall |
+| A decision was put to the user on a `squeue` listing cut at 40 lines, which hid two running jobs | Instruction 3, 21 Oct | Corrected and asked again before anything was committed; read `squeue -t RUNNING` in full |
 | DeepSeek's `AutoTokenizer` is lossy under transformers 5, and vLLM's detokenizer inherits it | Instruction 1 | Prompts built and completions decoded with the round-trip-checked tokenizer |
 | The pinned image has no `kernels`, so gpt-oss-120b dequantizes to 217.6 GiB and OOMs on one card | Instructions 5, 6 | Open: ask the organizers what the evaluation image holds; no shipped method loads gpt-oss until then |
 | torch 2.12.1's `ldexp` has no device guard, so every multi-card gpt-oss load crashed | Instruction 5 | A startup hook runs `ldexp` under its input's device (approved deviation, features only) |
