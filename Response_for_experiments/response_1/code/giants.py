@@ -644,13 +644,21 @@ def rtx_placements(model_key: str) -> list[dict]:
     heads x KV splits x 513 fp32 for logits: 32 GiB at 128 sequences ran out of memory, ~8 GiB at 32
     fits, with 780,672 tokens of KV cache and ~270 tok/s at 32 running (measured 12 Oct). With an fp8
     cache (kv_for; checked by Node.load) the first placement runs 40 sequences: ~2 GiB more buffer,
-    ~0.98M tokens of cache where 32 used ~0.49M on average (18 Oct). GLM-5.1 and Kimi-K2 have none."""
+    ~0.98M tokens of cache where 32 used ~0.49M on average (18 Oct). GLM-5.1 and Kimi-K2 have none.
+    NCCL's peer-to-peer copies are off: on grn072 (23 Oct; 8 x RTX PRO 6000 Max-Q over PCIe, two
+    sockets) DeepSeek died at its first batch three times with them on (an illegal memory access in
+    deepgemm_moe_permute, a CUBLAS internal error), and with NCCL_P2P_DISABLE=1 alone the same
+    command answered 32 of 32 test prompts (aimo_logs/ds_grn072_test.sh). The Ray nodes run without
+    them already (ray_rtx_node.sh)."""
     good, _ = node_gpus()
+    nop2p = {"NCCL_P2P_DISABLE": "1"}
     if model_key == "panel-qwen":
-        return [dict(gpus=good, tp=1, pp=len(good), seqs=512, mem=0.90, extra=["--max-num-batched-tokens", "4096"]),
-                dict(gpus=good, tp=1, pp=len(good), seqs=256, mem=0.85, extra=["--max-num-batched-tokens", "2048"])]
+        return [dict(gpus=good, tp=1, pp=len(good), seqs=512, mem=0.90, env=nop2p,
+                     extra=["--max-num-batched-tokens", "4096"]),
+                dict(gpus=good, tp=1, pp=len(good), seqs=256, mem=0.85, env=nop2p,
+                     extra=["--max-num-batched-tokens", "2048"])]
     if model_key == "panel-deepseek":
-        bf16 = dict(gpus=good, tp=len(good), pp=1, seqs=32, mem=0.94,
+        bf16 = dict(gpus=good, tp=len(good), pp=1, seqs=32, mem=0.94, env=nop2p,
                     extra=["--decode-context-parallel-size", str(len(good)), "--max-num-batched-tokens", "2048"])
         fp8 = dict(bf16, seqs=40, kv="fp8", extra=[*bf16["extra"], "--kv-cache-dtype", "fp8"])
         return ([] if kv_dropped(model_key, RTX) else [fp8]) + [bf16]
