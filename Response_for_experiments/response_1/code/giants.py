@@ -94,8 +94,9 @@ FATAL = re.compile(rb"OutOfMemoryError|CUDA out of memory|WorkerProc hit an exce
 # either node may take (pv-rec4-deepseek-h2) and lets grn030 take chunk 5's GLM checks before its
 # DeepSeek ones. Every other step is the same in all four. The rtxray role (18 Oct) only lets one
 # more role run GLM's recent checks and the recent accepts: no step's name or requests change, so
-# nodes with and without it run the same step list, version 4.
-STEPS_VERSION = 4
+# nodes with and without it run the same step list, version 4. Version 5 (23 Oct) adds accept-rec4b,
+# chunk 4's second accept once h2 is done, before accept-rec5.
+STEPS_VERSION = 5
 
 
 class Abandon(RuntimeError):
@@ -153,13 +154,14 @@ def panel_records_through(split: int, chunk: int | None = None) -> Path:
     view = STATE / f".accept-view-{split}-{chunk}-{HOST}-{os.getpid()}"
     shutil.rmtree(view, ignore_errors=True)
     view.mkdir(parents=True)
+    skip = unchecked()
     for path in sorted((DATA / "records" / "panel_variants").glob("*.jsonl")):
         with open(path, encoding="utf-8") as src, open(view / path.name, "w", encoding="utf-8") as dst:
             for line in src:
                 if not line.strip():
                     continue
                 r = json.loads(line)
-                if r["problem_id"] in UNCHECKED:
+                if r["problem_id"] in skip:
                     continue
                 if int(r["priority"]) <= split and (chunk is None or int(r["priority"]) != 1
                                                     or chunk_of(r["problem_id"]) <= chunk):
@@ -202,6 +204,9 @@ H_SHARE = 60
 # part r can also take some of part h). Scheduling only: the requests are the same.
 H2_PROBLEMS = frozenset({"hmmt-nov-2025:27", "hmmt-nov-2025:5"})
 H2_CHUNK = 4
+# accept-rec4 ran on 21 Oct without part h2's last problem (UNCHECKED); this second accept of chunk 4
+# runs once h2 is done (STEPS_VERSION 5), and the next chunk's accept waits for it
+REACCEPT = f"accept-rec{H2_CHUNK}b"
 
 
 def part_of(problem_id: str) -> str:
@@ -262,9 +267,13 @@ def rec_chunk(c: int) -> list[dict]:
                                                PV, roles=(H200, RTX, RTXRAY), prefer=(H200, RTX), part="h2", chunk=c))
     if c == 5:             # GLM has no other host: grn030's last hours go to it first (version 4);
         steps = [qwen, glm, dsr, dsh]   # DeepSeek's two parts after it share one load, as before
-    prev = "accept-cal" if c == 1 else f"accept-rec{c - 1}"
-    return steps + [cpu(f"accept-rec{c}", accept_and_request(1, chunk=c), deps=[prev] + [s["name"] for s in steps],
-                        roles=(H200, RTX, RTXRAY))]
+    prev = {1: "accept-cal", H2_CHUNK + 1: REACCEPT}.get(c, f"accept-rec{c - 1}")
+    deps = [prev] + [s["name"] for s in steps if not (c == H2_CHUNK and s["part"] == "h2")]
+    accepts = [cpu(f"accept-rec{c}", accept_and_request(1, chunk=c), deps=deps, roles=(H200, RTX, RTXRAY))]
+    if c == H2_CHUNK:      # accept-rec4 ran without h2 (21 Oct); its re-accept judges h2's problem too (23 Oct)
+        accepts.append(cpu(REACCEPT, accept_and_request(1, chunk=c), deps=[f"accept-rec{c}", f"pv-rec{c}-deepseek-h2"],
+                           roles=(H200, RTX, RTXRAY)))
+    return steps + accepts
 
 
 # In order of preference on h200. DeepSeek's calibration checks stay whole and go to h200 (~12 h
@@ -297,14 +306,15 @@ ORDER = {H200: [s["name"] for s in STEPS],
                *[n for c in range(1, REC_CHUNKS + 1)
                  for n in ((f"pv-rec{c}-qwen", f"pv-rec{c}-deepseek-r") if c % 2 else
                            (f"pv-rec{c}-deepseek-r",) + ((f"pv-rec{c}-deepseek-h2",) if c == H2_CHUNK else ())
-                           + (f"pv-rec{c}-qwen",)) + (f"pv-rec{c}-deepseek-h", f"accept-rec{c}")],
+                           + (f"pv-rec{c}-qwen",)) + (f"pv-rec{c}-deepseek-h", f"accept-rec{c}")
+                 + ((REACCEPT,) if c == H2_CHUNK else ())],
                "pv-pool-qwen", "pv-pool-deepseek", "accept-final"],
          A100: ["pv-cal-qwen", *[f"pv-rec{c}-qwen" for c in range(1, REC_CHUNKS + 1)]],
          RTXRAY: [n for c in range(1, REC_CHUNKS + 1)
                   for n in ((f"pv-rec{c}-deepseek-r", f"pv-rec{c}-deepseek-h", f"pv-rec{c}-glm") if c % 2 else
                             (f"pv-rec{c}-glm", f"pv-rec{c}-deepseek-r")
                             + ((f"pv-rec{c}-deepseek-h2",) if c == H2_CHUNK else ()) + (f"pv-rec{c}-deepseek-h",))
-                  + (f"accept-rec{c}",)]}
+                  + (f"accept-rec{c}",) + ((REACCEPT,) if c == H2_CHUNK else ())]}
 assert all(s["name"] in ORDER[r] for s in STEPS for r in s["roles"])
 assert all(r in s["roles"] for r, names in ORDER.items() for s in STEPS if s["name"] in names)  # and no other
 FILES = {"smoke": "smoke.jsonl", "panel_originals": "panel_originals.jsonl", "generation": "generation.jsonl",
@@ -333,6 +343,19 @@ DEFERRED |= {n for c in (5, 6) for n in (f"pv-rec{c}-glm", f"pv-rec{c}-deepseek-
 # record without a view: it is deferred, and would have to drop UNCHECKED too.
 DEFERRED |= {"pv-rec4-deepseek-h2"}
 UNCHECKED = frozenset({"hmmt-nov-2025:27"})
+# 23 Oct ~16:10 (runner session): the user asked to "run on all gpus using /gpu_use" and, asked what to
+# run, gave no preference. The runner re-opened the work deferred on 19 and 21 Oct: chunk 4's last
+# DeepSeek checks (pv-rec4-deepseek-h2, then accept-rec4b, which judges hmmt-nov-2025:27 with them) and
+# recent chunks 5-6. The pool and accept-final stay deferred: they come after chunk 6, whose GLM and
+# DeepSeek checks cannot end before 1 Nov on the cards held (no H200 node since 19 Oct).
+DEFERRED -= {"pv-rec4-deepseek-h2"} | {n for c in (5, 6) for n in (
+    f"pv-rec{c}-glm", f"pv-rec{c}-deepseek-r", f"pv-rec{c}-deepseek-h", f"pv-rec{c}-qwen", f"accept-rec{c}")}
+
+
+def unchecked() -> frozenset[str]:
+    """The problems every accept view leaves out: UNCHECKED until pv-rec4-deepseek-h2 has finished, then
+    none, since that problem's rewrites are then checked by all three panel models."""
+    return frozenset() if done("pv-rec4-deepseek-h2") else UNCHECKED
 
 
 def requests_for(model_key: str, parts, part: str | None = None,

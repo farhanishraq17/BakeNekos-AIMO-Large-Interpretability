@@ -199,7 +199,10 @@ def open_for(u: dict) -> bool:
 # deferred (giants.py MAX_SPLIT), a pool pair has the typos family only, and pipeline.py labels a pair
 # only from 3 families (MIN_FAMILIES): its typo requests can never become a label. Units running then
 # finish; none is claimed or helped after. The request file is unchanged.
-SKIPPED = {("variants", 2)}
+# 23 Oct (runner session): the user asked to "run on all gpus" with no preference on what. The pool's
+# 8,579 typo requests without a record run again, on the cards no giant can use; ordered below every
+# calibration and recent unit, so the variant phase of chunks 5-6 still goes first.
+SKIPPED: set[tuple[str, int]] = set()
 
 
 def skipped(u: dict) -> bool:

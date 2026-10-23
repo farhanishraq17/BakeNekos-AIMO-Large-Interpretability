@@ -50,7 +50,7 @@ def dry_run(chunk: int) -> None:
         for line in open(path, encoding="utf-8"):
             if line.strip():
                 r = json.loads(line)
-                if r["problem_id"] in giants.UNCHECKED:
+                if r["problem_id"] in giants.unchecked():
                     left[(path.stem, r["problem_id"], r.get("error") is None)] += 1
     for k, n in sorted(left.items()):
         print("left out (model, problem, error-free)", *k, n)
