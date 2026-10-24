@@ -177,6 +177,7 @@ python scripts/test_pipeline.py                                    # must print:
 python scripts/m3_gate.py [labels.parquet]                         # gate G-M3; "Not run" until labels exist
 python scripts/test_m3_gate.py                                     # must print: m3_gate: ok
 python scripts/familiarity_check.py                                # Response 5's NLL against the official labels
+python scripts/generalisation_check.py                             # PLAN §6's label check for every K ranking (LF-31)
 
 # Forward-pass features and the budget audit (GPU side, inside the competition image)
 python jobs/forward.py features --model-key <key> --offline
@@ -200,7 +201,7 @@ Instructions_for_experiments/   instruction_<n>.md, forwarded to the friend; REA
 Response_for_experiments/       response_<n>.md + response_<n>/ small files from the friend (no raw records)
 model_weights/                  fine-tuned weights, one folder per set + meta.json (local only, git-ignored)
 protocols/                      pre-registrations, frozen before the run they judge
-scripts/                        pipeline (+ test), m3_gate (+ test), familiarity_check, board_probes, download_data, build_items, write_results
+scripts/                        pipeline (+ test), m3_gate (+ test), familiarity_check, generalisation_check, board_probes, download_data, build_items, write_results
 jobs/                           forward.py: features and the budget audit, run in the competition image
 submission/                     make_m11a.py (+ test), make_probes.py, make_k.py; board.csv, every Main-Track upload's score
 dist/                           built submission ZIPs: M11a, probes/, k/ (committed: the rules require open source)

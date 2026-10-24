@@ -608,6 +608,63 @@ Pairs fitted for the held-out templates: (0.1, 0.25) x 9, (0.1, 0.3) x 1.
 | ... between the cuts | 0 | 4 |
 | ours labelled, official not | 1 | 3 |
 
+## Generalisation check on our labels (`scripts/generalisation_check.py`)
+
+`PLAN.md` §6's label check: on `recent`, a setting passes if its AUC in the shipped direction (higher score = called robust) has a template-bootstrap 95% CI lower bound above 0.5, pooled over the cells it ranks (2,000 resamples, seed 20261014). Labels: Response 4's `label_official_cuts`, which fail G-M3 (LF-29). Calibration is reported and gates nothing.
+
+| setting | split | pairs | templates | robust_share | auc | ci_low | ci_high | rule |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| K1: small models, own NLL (e27k) | recent | 203 | 67 | 0.764 | 0.463 | 0.351 | 0.575 | fail |
+| K1: small models, own NLL (e27k) | calibration | 79 | 25 | 0.608 | 0.412 | 0.263 | 0.589 | — |
+| K18: Olmo and DeepSeek, by Qwen's NLL | recent | 105 | 62 | 0.705 | 0.374 | 0.255 | 0.508 | fail |
+| K18: Olmo and DeepSeek, by Qwen's NLL | calibration | 38 | 24 | 0.579 | 0.445 | 0.257 | 0.641 | — |
+| K15: gpt-oss, by Qwen's NLL | recent | 156 | 68 | 0.756 | 0.523 | 0.382 | 0.663 | fail |
+| K15: gpt-oss, by Qwen's NLL | calibration | 69 | 24 | 0.710 | 0.299 | 0.142 | 0.500 | — |
+| K16: gpt-oss, by Skywork's NLL | recent | 156 | 68 | 0.756 | 0.470 | 0.344 | 0.599 | fail |
+| K16: gpt-oss, by Skywork's NLL | calibration | 69 | 24 | 0.710 | 0.339 | 0.185 | 0.494 | — |
+| K17: gpt-oss, by Qwen's and Skywork's NLL | recent | 156 | 68 | 0.756 | 0.502 | 0.368 | 0.636 | fail |
+| K17: gpt-oss, by Qwen's and Skywork's NLL | calibration | 69 | 24 | 0.710 | 0.332 | 0.178 | 0.492 | — |
+| K19: gpt-oss, own NLL (needs MXFP4 at test time) | recent | 156 | 68 | 0.756 | 0.545 | 0.407 | 0.682 | fail |
+| K19: gpt-oss, own NLL (needs MXFP4 at test time) | calibration | 69 | 24 | 0.710 | 0.551 | 0.334 | 0.774 | — |
+| consensus NLL percentile, every cell | recent | 359 | 68 | 0.760 | 0.484 | 0.375 | 0.591 | fail |
+| consensus NLL percentile, every cell | calibration | 148 | 25 | 0.655 | 0.397 | 0.269 | 0.536 | — |
+| typos drift, small models, own | recent | 203 | 67 | 0.764 | 0.454 | 0.344 | 0.559 | fail |
+| typos drift, small models, own | calibration | 79 | 25 | 0.608 | 0.446 | 0.294 | 0.595 | — |
+
+Per cell, on `recent`:
+
+| setting | model_key | pairs | robust_share | auc |
+| --- | --- | --- | --- | --- |
+| K1: small models, own NLL (e27k) | dsr1-qwen3-8b | 54 | 0.722 | 0.429 |
+| K1: small models, own NLL (e27k) | olmo3-7b-think | 51 | 0.686 | 0.375 |
+| K1: small models, own NLL (e27k) | qwen35-4b | 59 | 0.898 | 0.563 |
+| K1: small models, own NLL (e27k) | skywork-7b | 39 | 0.718 | 0.461 |
+| K18: Olmo and DeepSeek, by Qwen's NLL | dsr1-qwen3-8b | 54 | 0.722 | 0.368 |
+| K18: Olmo and DeepSeek, by Qwen's NLL | olmo3-7b-think | 51 | 0.686 | 0.371 |
+| K15: gpt-oss, by Qwen's NLL | gptoss-120b-high | 62 | 0.855 | 0.614 |
+| K15: gpt-oss, by Qwen's NLL | gptoss-120b-low | 44 | 0.659 | 0.375 |
+| K15: gpt-oss, by Qwen's NLL | gptoss-120b-medium | 50 | 0.720 | 0.599 |
+| K16: gpt-oss, by Skywork's NLL | gptoss-120b-high | 62 | 0.855 | 0.530 |
+| K16: gpt-oss, by Skywork's NLL | gptoss-120b-low | 44 | 0.659 | 0.377 |
+| K16: gpt-oss, by Skywork's NLL | gptoss-120b-medium | 50 | 0.720 | 0.510 |
+| K17: gpt-oss, by Qwen's and Skywork's NLL | gptoss-120b-high | 62 | 0.855 | 0.593 |
+| K17: gpt-oss, by Qwen's and Skywork's NLL | gptoss-120b-low | 44 | 0.659 | 0.370 |
+| K17: gpt-oss, by Qwen's and Skywork's NLL | gptoss-120b-medium | 50 | 0.720 | 0.562 |
+| K19: gpt-oss, own NLL (needs MXFP4 at test time) | gptoss-120b-high | 62 | 0.855 | 0.577 |
+| K19: gpt-oss, own NLL (needs MXFP4 at test time) | gptoss-120b-low | 44 | 0.659 | 0.476 |
+| K19: gpt-oss, own NLL (needs MXFP4 at test time) | gptoss-120b-medium | 50 | 0.720 | 0.577 |
+| consensus NLL percentile, every cell | dsr1-qwen3-8b | 54 | 0.722 | 0.425 |
+| consensus NLL percentile, every cell | gptoss-120b-high | 62 | 0.855 | 0.604 |
+| consensus NLL percentile, every cell | gptoss-120b-low | 44 | 0.659 | 0.376 |
+| consensus NLL percentile, every cell | gptoss-120b-medium | 50 | 0.720 | 0.588 |
+| consensus NLL percentile, every cell | olmo3-7b-think | 51 | 0.686 | 0.396 |
+| consensus NLL percentile, every cell | qwen35-4b | 59 | 0.898 | 0.588 |
+| consensus NLL percentile, every cell | skywork-7b | 39 | 0.718 | 0.453 |
+| typos drift, small models, own | dsr1-qwen3-8b | 54 | 0.722 | 0.487 |
+| typos drift, small models, own | olmo3-7b-think | 51 | 0.686 | 0.386 |
+| typos drift, small models, own | qwen35-4b | 59 | 0.898 | 0.579 |
+| typos drift, small models, own | skywork-7b | 39 | 0.718 | 0.432 |
+
 ## Main-Track board probes (`scripts/board_probes.py`)
 
 Codabench scores from `submission/board.csv` (an outside reading, entered from the submissions page), as cases right of the 21 hidden cases. `d` is a probe's cases right minus P0's: the spurious minus robust cases in that cell. The cells' d add up to spurious - robust, so every board case is in one of the 7 cells.

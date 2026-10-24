@@ -504,6 +504,7 @@ def main() -> None:
     sys.path.insert(0, str(ROOT / "scripts"))
     import board_probes  # noqa: E402  (team-side analyses keep their own section() next to their code)
     import familiarity_check  # noqa: E402
+    import generalisation_check  # noqa: E402
     import m3_gate  # noqa: E402
 
     # data/inputs/ is git-ignored (pipeline.py inputs builds it): a fresh clone carries these sections too
@@ -530,6 +531,7 @@ def main() -> None:
         ("## Familiarity against the official labels", familiarity_check.section, [familiarity_check.TRAIN],
          familiarity_check.section),
         (m3_gate.HEADING, m3_gate.section, [m3_gate.OFFICIAL], lambda: m3_not_here(m3_gate)),
+        (generalisation_check.HEADING, generalisation_check.section, [], None),
         ("## Main-Track board probes", board_probes.section, [], None),
     ]
     sections, kept = [], []

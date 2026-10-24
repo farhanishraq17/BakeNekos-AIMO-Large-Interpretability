@@ -17,6 +17,7 @@ is LF-29. `FINDINGS.md`, written on `main`, uses `main`'s numbers.
 | `Instructions_for_experiments/` | What the friend's GPUs run (Instructions 1–6); answers land in `Response_for_experiments/` (all six in; Responses 3 and 4 final on 21 Oct and updated on 23 Oct after a short re-run the user stopped; every GPU run has ended) |
 | `scripts/m3_gate.py` | Gate G-M3 as `protocols/M3_PROTOCOL.md` pre-registers it, run on the team machine on Response 4's `labels.parquet` (LF-29); `scripts/test_m3_gate.py` checks it on synthetic data |
 | `scripts/familiarity_check.py` | Response 5's familiarity scores against the 71 official labels (LF-22) |
+| `scripts/generalisation_check.py` | The generalisation rule's label check (`PLAN.md` §6) for every K-series ranking, on our labels (LF-31) |
 | `scripts/download_data.py`, `scripts/build_items.py`, `scripts/write_results.py` | The `aimo-interp` mirror, the L1 panel item list, and `RESULTS.md`, which carries every response's values, G-M1, G-M3 and the cross-cell check of our labels (LF-30) |
 | `submission/make_m11a.py`, `submission/test_m11a.py` | The first Main-Track ZIP and its CPU test |
 | `submission/make_probes.py`, `submission/make_k.py`, `submission/board.csv`, `scripts/board_probes.py` | The 8 constant board probes and the K-series ZIPs (`dist/probes/`, `dist/k/`), every upload's score, and their reading as cases of 21 (LF-24 to LF-27) |
@@ -494,3 +495,33 @@ problem.**
   official ones and 6 of our 8 spurious labels do not. At 24 rows that is a lean, not a proof.
 
 Tables: `RESULTS.md`, "Our labels across cells".
+
+**LF-31. No ranking the K-series ships or proposes passes the generalisation rule's label check.**
+`scripts/generalisation_check.py` scores eight settings on Response 4's labels (`RESULTS.md`,
+"Generalisation check on our labels", 24 Oct). The settings, the split and the bootstrap were
+written before any AUC was computed.
+
+- **On `recent`, all eight fail.** No 95% CI lower bound is above 0.5, and none is above 0.41.
+  - Point AUCs run from 0.374 (K18) to 0.545 (K19).
+  - K1, what ships, scores 0.463 [0.351, 0.575] over 203 pairs on the four small models.
+  - The best gpt-oss rankings are K19 (own NLL) at 0.545 [0.407, 0.682] and K15 (Qwen's NLL) at
+    0.523 [0.382, 0.663].
+- **On calibration, the small-model familiarity rankings of gpt-oss run reversed**, as LF-22 found
+  on the official rows: K15 0.299, K16 0.339, K17 0.332, and the consensus 0.397. K19 alone is
+  above 0.5 (0.551).
+- **Per cell on `recent`, the direction splits along the board's lines.**
+  - Familiar = robust holds weakly for Qwen (K1 0.563), where the board supports it (LF-25).
+  - It runs reversed for Olmo (0.375) and DeepSeek (0.429), whose direction the board leaves open.
+  - For gpt-oss, K15 gives high 0.614 and medium 0.599 but low 0.375. Low is the cell the board
+    already answers spurious (LF-24).
+- **What it licenses: nothing beyond K1.**
+  - If the team accepts G-M3's consequence (stop using our labels), the rule falls back to its
+    pre-label clause: only settings the board supports in at least two cases ship. That clause
+    keeps K1.
+  - If the team keeps the labels, the rule as written fails every setting, K1 included. Then
+    nothing licensed by labels exists, and the board's 15/21 is the only evidence that tells
+    settings apart.
+  - Either way, a fail on labels that fail G-M3 and agree across cells as little as LF-30 shows
+    can be label noise as much as absent signal. Reversing Olmo's and DeepSeek's direction because
+    of these numbers would be a post-hoc choice, and it would still fail (K18 reversed:
+    lower bound 1 − 0.508 = 0.492).

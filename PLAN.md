@@ -77,6 +77,9 @@ Ten lines of state, for whoever picks this up.
 7. **G-M3's pre-registered consequence is "stop using our labels; ship M11a"** (§5), and G-M1's
    ("drop the family") would leave no labels at all. Both are the team's call (§7). They must not
    be settled by trying families or cut points against the official labels (leakage guard).
+   **The generalisation rule's label check fails every K-series ranking** (LF-31, 24 Oct): on
+   `recent`, no CI lower bound reaches 0.5, K1's AUC is 0.463, and the best gpt-oss ranking (K19)
+   is 0.545. Our labels license nothing beyond K1, whichever way the gates are decided.
 8. **The test budget has not moved:** one GPU, 3600 s, all five models, every problem. The four
    small models run every candidate shape in at most 69 s (Response 6). **gpt-oss-120b does not
    load on one card in the pinned image** (no `kernels`, bf16, 217.6 GiB; LF-21), so nothing that
@@ -330,7 +333,7 @@ Fixed before the runs they judge. A gate that fails is a result, not a setback.
 | --- | --- | --- |
 | 10–13 Oct | **Done:** Instructions 1, 2, 5, 6 (all ran at once from 10 Oct) | **Done 13–14 Oct:** responses read, grading amended, M3 gate script, familiarity check; **M11a uploaded (0.67) and 8 board probes read** (LF-24) |
 | 13–23 Oct | **Done:** Instruction 3's rewrite checks (calibration, recent chunks 1–4; chunks 5–6 deferred 19 Oct, re-opened and stopped with no accept 23 Oct); Instruction 4 on every accepted group. Runs ended 21 Oct; a short re-run on 23 Oct finished chunk 4 | **Done:** G-M1's machine part (fails, LF-28); G-M3 (fails, LF-29). **Open:** read `human_check.md`; decide both gates |
-| 24–27 Oct | — | The generalisation rule's label check, if the gate decision keeps our labels; build M11b; **freeze 27 Oct** |
+| 24–27 Oct | — | **Done 24 Oct:** the generalisation rule's label check (every setting fails, LF-31). Build M11b from K1 and whatever K14–K18 show on the board; **freeze 27 Oct** |
 | 28–31 Oct | — | Final uploads by 31 Oct (the last upload is the final pick) |
 | 1–15 Nov | — | Report (Small track; Main Track only if the team lifts the rule) |
 
@@ -396,7 +399,10 @@ the board is that test.
    with them whether M11b uses our labels at all. For G-M1 the rule as written ("drop the
    family") leaves no pair with 3 families, so no labels; the alternatives are to keep the
    families and report the miss, or to pre-register a grader change for panel-qwen's format and
-   score survival again. G-M3 ran on the team machine (17 and 24 Oct) and fails.
+   score survival again. G-M3 ran on the team machine (17 and 24 Oct) and fails. The
+   generalisation check (LF-31) fails every ranking on these labels, so keeping them changes
+   nothing that ships unless the team also rewrites the rule. The decision is mostly about what
+   the November report may claim.
 4. **Ask the organizers** (Discord or aimo.interp@gmail.com) two questions, ready to paste:
    - "In the evaluation image, does `openai/gpt-oss-120b` load in MXFP4 on the one RTX PRO 6000? With
      getting-started's `Dockerfile.competition` (transformers 5.13.0, no `kernels` package),
