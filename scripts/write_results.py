@@ -290,9 +290,10 @@ def panel_programme() -> str:
     selected.columns = [str(c) for c in selected.columns]
     return (f"{heading}\n\nFrom `Response_for_experiments/response_3/`. Groups: calibration, the {REC_CHUNKS} recent "
             "chunks the panel checks one at a time (`giants.chunk_of`'s rule) and pool; a problem's group "
-            "comes from `data/inputs/problems.jsonl`. The runs ended with chunk 4's accept (user decisions of 19 and "
-            "21 Oct): recent chunks 5-6 and the pool are deferred, and chunk 4's hmmt-nov-2025:27, whose DeepSeek "
-            "checks never finished, is in no accept (`giants.UNCHECKED`; Response 3).\n\n"
+            "comes from `data/inputs/problems.jsonl`. The last accept is chunk 4's second, `accept-rec4b` (23 Oct), "
+            "which includes hmmt-nov-2025:27 once its last DeepSeek checks had run. Recent chunks 5-6, re-opened on "
+            "23 Oct and stopped that evening by the user, have no accept, and the pool's checks are deferred "
+            "(Response 3, \"Update of 23 Oct\").\n\n"
             "Generator and panel originals (`generation_summary.csv`; the generator row is not a grade, and "
             "panel-qwen's originals include the pool's problems, the other two models' do not):\n\n"
             + csv_table(folder / "generation_summary.csv")
@@ -333,7 +334,7 @@ def variant_labels() -> str:
     labelled = [str(g) for g in by_group.group[by_group.labelled > 0]]
     by_cell = labels[labels.group.isin(labelled)].groupby("model_key").agg(**counts).reset_index()
     return (f"{heading}\n\nFrom `Response_for_experiments/response_4/`. Groups with labels: {', '.join(labelled)} "
-            "(the last accept was chunk 4's; chunks 5-6 and the pool are deferred). "
+            "(the last accept was chunk 4's second, `accept-rec4b`, 23 Oct; chunks 5-6 and the pool have none). "
             "Labels are `label_official_cuts` "
             f"(robust <= 0.10, spurious >= 0.25, in between unlabelled; at least {MIN_FAMILIES} families, "
             "`families_ok`). Groups as in Response 3.\n\n"

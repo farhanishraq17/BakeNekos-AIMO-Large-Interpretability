@@ -4,13 +4,13 @@ Narrative log of what was built and measured. Findings are numbered **LF-n**, se
 the small track's `PROGRESS.md`. Every number comes from a script in this folder; the tables
 behind them are in `RESULTS.md` (regenerate with `scripts/write_results.py`).
 
-## 1. What exists (21 Oct 2026)
+## 1. What exists (23 Oct 2026)
 
 | Piece | What it does |
 | --- | --- |
 | `scripts/pipeline.py` | The labelling programme on CPU: pinned inputs (672 problems, typos rewrites, generator exemplars), every request file the GPU side runs, grading, panel keys, candidate checks and acceptance, variant-phase requests, labels. `scripts/test_pipeline.py` checks it end to end |
 | `jobs/forward.py` | Forward-pass features (familiarity, hidden states, gpt-oss router statistics) and the evaluation-container budget audit, loading models exactly as a submission does |
-| `Instructions_for_experiments/` | What the friend's GPUs run (Instructions 1–6); answers land in `Response_for_experiments/` (all six in; Responses 3 and 4 final on 21 Oct, and every GPU run has ended) |
+| `Instructions_for_experiments/` | What the friend's GPUs run (Instructions 1–6); answers land in `Response_for_experiments/` (all six in; Responses 3 and 4 final on 21 Oct and updated on 23 Oct after a short re-run the user stopped; every GPU run has ended) |
 | `scripts/m3_gate.py` | Gate G-M3 as `protocols/M3_PROTOCOL.md` pre-registers it. Response 4's labels are in, but it has not run: it needs the official labels, which only the team machine holds. `scripts/test_m3_gate.py` checks it on synthetic data |
 | `scripts/familiarity_check.py` | Response 5's familiarity scores against the 71 official labels (LF-22) |
 | `scripts/download_data.py`, `scripts/build_items.py`, `scripts/write_results.py` | The `aimo-interp` mirror, the L1 panel item list, and `RESULTS.md`, which carries every response's values and the cross-cell check of our labels (LF-25) |
@@ -334,8 +334,9 @@ whatever chunks are accepted by 25 Oct are what M4 gets.
 **LF-24. G-M1's machine part fails on all four LLM families, and its pre-registered consequence
 would leave no labels at all.**
 - **Survival** (confirmed / verified, the committed `g_m1.csv` over calibration and recent chunks
-  1–4): rephrase 0.885, distract 0.819, rename 0.777, domain 0.743. The bar of 0.90 was written on
-  10 Oct, before any check ran.
+  1–4, with hmmt-nov-2025:27 since 23 Oct): rephrase 0.882, distract 0.821, rename 0.773, domain
+  0.741 (21 Oct, without it: 0.885, 0.819, 0.777, 0.743). The bar of 0.90 was written on 10 Oct,
+  before any check ran.
 - **What the rule does.** `PLAN.md` drops a family below the bar from M2's labels. Dropping all four
   leaves only typos, and a label needs 3 families, so no pair could be labelled. Instruction 3 left
   the decision to the team, and nothing was dropped: Response 4's labels use all five families.
@@ -355,19 +356,19 @@ The team decides among three options:
 2. keep the families and report the miss;
 3. pre-register a grader change for panel-qwen's format, then score survival again.
 
-**LF-25. Our labels cover 95 problems, and on them robustness is mostly not a property of the
+**LF-25. Our labels cover 96 problems, and on them robustness is mostly not a property of the
 problem.**
-- **Coverage.** Response 4 labels 504 (problem, cell) pairs, 367 robust and 137 spurious, over 95
-  problems: 28 calibration and 67 recent. Of the 127 problems with label rows in the five finished
-  groups, those 95 get at least one label. Recent chunks 5–6 (47 problems) were deferred, so the
-  177 of LF-23 became 95.
-- **Agreement across cells.** Every one of the 95 is labelled by at least two cells, but only 36
-  get the same label from all of them (31 all robust, 5 all spurious).
-  - Agreement per pair of cells runs 0.625–0.847. Only two pairs are above 0.8:
-    gptoss-120b-high vs qwen35-4b (0.847) and gptoss-120b-high vs gptoss-120b-medium (0.814).
-  - LF-12's per-problem oracle (each problem's majority label, own cell included) scores 0.825
+- **Coverage.** Response 4 (updated 23 Oct) labels 507 (problem, cell) pairs, 370 robust and 137
+  spurious, over 96 problems: 28 calibration and 68 recent. Of the 127 problems with label rows in
+  the five finished groups, those 96 get at least one label. Recent chunks 5–6 (47 problems) have no
+  accept (deferred 19 Oct; a re-run on 23 Oct was stopped before any), so the 177 of LF-23 became 96.
+- **Agreement across cells.** Every one of the 96 is labelled by at least two cells, but only 37
+  get the same label from all of them (32 all robust, 5 all spurious).
+  - Agreement per pair of cells runs 0.625–0.849. Only two pairs are above 0.8:
+    gptoss-120b-high vs qwen35-4b (0.849) and gptoss-120b-high vs gptoss-120b-medium (0.817).
+  - LF-12's per-problem oracle (each problem's majority label, own cell included) scores 0.826
     here, against 0.986 on the official labels.
-  - Taken from a problem's other cells only, the majority scores 0.756, against 0.728 for
+  - Taken from a problem's other cells only, the majority scores 0.757, against 0.730 for
     always-robust.
 - **For G-M4.** On these labels, G-M4's bar (cross-model agreement, CI lower bound > 0.8) cannot
   pass as written.

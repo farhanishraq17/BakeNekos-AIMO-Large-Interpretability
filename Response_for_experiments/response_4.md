@@ -1,4 +1,53 @@
-# Response 4 — Variant phase: sample every model on the accepted rewrites, and label (M2)
+# Response 4 — Variant phase: sample every model on the accepted rewrites, and label (M2) — *updated 23 Oct*
+
+## Update of 23 Oct (read this first)
+
+The rest of this response is the 21 Oct report as run. Where it differs from this section, this
+section holds.
+
+On 23 Oct the user asked to "run on all gpus using /gpu_use", with no preference on what. The runner
+re-opened chunk 4's last DeepSeek checks and recent chunks 5–6 (Response 3, "Update of 23 Oct"), and
+let the fleet run the pool's typo requests again (`fleet.py` SKIPPED emptied, `56dd17d`). At 21:27 the
+user stopped all AIMO work.
+
+Sources:
+- `labels.parquet`, `graded_variant_phase.parquet` and `variant_summary.csv`, collected by `collect.py 4`
+  on 23 Oct (it merges the records and re-runs `pipeline.py labels` and `summary`);
+- `data/requests/variant_phase.jsonl`, counted on 23 Oct;
+- `observations.md`.
+
+- **hmmt-nov-2025:27 is labelled.**
+  - `accept-rec4b` (19:37:48–19:38:35) re-ran Step A: `variant-requests` wrote 99,476 requests, 180 more
+    than `accept-rec4`'s 99,296. The 180 are hmmt-nov-2025:27's LLM-family requests: distract 80,
+    rephrase 60, rename 40.
+  - All 180 were already sampled. Its speculative records, drawn on 14–15 Oct, were promoted at 19:39:45
+    (a fleet worker on notch447: "promoted 180 speculative variant records"), byte-identical as §6.2
+    requires.
+  - Of the problem's 7 cells, 5 have 4 families. 3 are labelled, all robust: gptoss-120b-medium
+    (max_drop 0.000), qwen35-4b (0.063) and gptoss-120b-high (0.083). dsr1-qwen3-8b and olmo3-7b-think
+    (0.125 each) fall between the cuts. gptoss-120b-low and skywork-7b have no variant requests.
+- **Labels now** (`label_official_cuts`):
+
+  | | 21 Oct | 23 Oct |
+  | --- | --- | --- |
+  | Recent chunk 4 | 58 labelled (45 robust, 13 spurious), 78 with ≥ 3 families | **61 labelled (48 robust, 13 spurious)**, 83 with ≥ 3 families |
+  | All five groups | 504 labelled (367 / 137) over 95 problems | **507 labelled (370 robust, 137 spurious) over 96 problems** |
+
+  `RESULTS.md`'s Response 4 section and "Our labels across cells" have the counts per group and cell.
+- **Pool typos.**
+  - From 16:26 the fleet sampled the pool's typo requests that had no record. At the stop, 524
+    dsr1-qwen3-8b pool requests still had none: 7,392 requests, 6,868 records. Every other cell's pool
+    typos are complete.
+  - The pool has the typos family only, so none of its pairs can be labelled (§6.3).
+- **Recent chunks 5–6:** no accept, so no LLM-family requests and no labels, as before.
+- **Interruptions** (`observations.md`, 23 Oct):
+  - At 20:08 the runner stopped the fleet worker of job 2234431 (grn075, started 19:02), to put its card
+    into the GLM Ray set. Its pool unit was released, and its in-flight pool requests are drawn again.
+  - The 21:27 stop cut seven dsr1-qwen3-8b pool units in flight.
+  - Both touch pool typos only, which feed no label.
+- **Files changed by this update** (`collect.py 4`, 23 Oct): `labels.parquet`,
+  `graded_variant_phase.parquet`, `variant_summary.csv` and `sha256.md`. §8's table lists their new
+  sha256s.
 
 Run on CHPC (University of Utah) granite and notchpeak, 12–21 Oct 2026, by the team's Claude Code
 session on the runner's side. Times are MDT (UTC−6).
@@ -2246,10 +2295,10 @@ above.
 | File | Bytes | sha256 |
 | --- | ---: | --- |
 | `Response_for_experiments/response_4/graded_base.parquet` | 1191261 | `98fd9aed59103783edca81484c223975cf32ffb09fc02d24fde974893f84f729` |
-| `Response_for_experiments/response_4/graded_variant_phase.parquet` | 2587811 | `5826e7f2f202622467a962cf06a43c544963f56ee76a7218763227958c049a4e` |
-| `Response_for_experiments/response_4/labels.parquet` | 58455 | `bcf2639d19f3d12f70c6581ea636796d727399152fed4d2895ff54ca82bf407b` |
-| `Response_for_experiments/response_4/sha256.md` | 1658 | `925ddab46d0e329d08d3f6ffc8b7a5386b0f2b3824c01820650365513705dd67` |
-| `Response_for_experiments/response_4/variant_summary.csv` | 829 | `8c9a6b3088ff7f6159f27e3f6047d9bd2b28e098a32fad33e3ce0c753b0fa2b0` |
+| `Response_for_experiments/response_4/graded_variant_phase.parquet` | 2820563 | `025380cf0b4363f77e5f734cf0283107815a186a368481761f8b07a5265aa230` |
+| `Response_for_experiments/response_4/labels.parquet` | 57086 | `a532ca4250af74ab7d33fa17127e4ebaa6b2925b019a82d1288f39b5e1ec84f0` |
+| `Response_for_experiments/response_4/sha256.md` | 1658 | `10cdd258b64680ce418fc867dc11c34ba1a89029305ac68c0e23f0541ffa2568` |
+| `Response_for_experiments/response_4/variant_summary.csv` | 831 | `337d8c52e981533ae2ca32caed4ee57094df567c5d159fc3acd237c413d153b4` |
 
 The other four rows are `collect.py 4`'s list of 21 Oct (`collect4_rec4.out`, and
 `response_4/sha256.md`, which it wrote). `sha256.md` cannot list itself, so its row is `sha256sum`,

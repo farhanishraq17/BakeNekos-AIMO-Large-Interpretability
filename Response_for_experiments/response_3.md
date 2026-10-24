@@ -1,4 +1,75 @@
-# Response 3 — Rewritten problems: generate, verify, accept (experiment M1, gate G-M1) — *final, as run*
+# Response 3 — Rewritten problems: generate, verify, accept (experiment M1, gate G-M1) — *final, as run; updated 23 Oct*
+
+## Update of 23 Oct (read this first)
+
+The rest of this response is the 21 Oct report as run. Where it differs from this section, this
+section holds.
+
+On 23 Oct at about 16:10 the user asked to "run on all gpus using /gpu_use" and gave no preference on
+what. The runner re-opened the work deferred on 19 and 21 Oct (`giants.py` STEPS_VERSION 5, `56dd17d`).
+At 21:27 the same evening the user stopped all AIMO work ("kill all the AIMO work"), and Slurm cancelled
+the steps at 21:27:50–53.
+
+Sources:
+- `code/stepc_status.py chunks`, run on 23 Oct after the stop (output kept in
+  `data/response_runs/20261023/stepc_status_chunks.txt`);
+- the committed `g_m1.csv` and `variants.parquet`, collected by `collect.py 3` on 23 Oct;
+- `observations.md`, 23 Oct entries.
+
+- **Chunk 4 is complete, hmmt-nov-2025:27 included.**
+  - `pv-rec4-deepseek-h2`'s last 59 requests ran on grn072, job 2063874 (8× RTX PRO 6000 Blackwell
+    Max-Q, rtx role: DeepSeek-R1 tp8 + dcp8, bf16 KV cache, 32 sequences). Sent at 17:01:57; at 19:37:47
+    `{'sent': 59, 'retried': 0, 'errors': 0}`.
+  - All 144 of the step's requests now have an error-free record: 85 from grn030 on 19 Oct (fp8 KV
+    cache, §7.3) and 59 from grn072 (bf16; the records' `kv_cache_dtype` is "auto").
+  - `accept-rec4b` is a new step (deps `accept-rec4` and h2). It ran on grn072 at 19:37:48–19:38:35 over
+    calibration and chunks 1–4, with hmmt-nov-2025:27: `giants.unchecked()` is empty once h2 is done.
+- **G-M1 (`g_m1.csv`: calibration + chunks 1–4, hmmt-nov-2025:27 included).** All four LLM families stay
+  below 0.90, so §6.3's verdict is unchanged:
+
+  | family | confirmed / verified | survival | 21 Oct |
+  | --- | ---: | ---: | ---: |
+  | rephrase | 410 / 465 | 0.882 | 0.885 |
+  | distract | 394 / 480 | 0.821 | 0.819 |
+  | rename | 326 / 422 | 0.773 | 0.777 |
+  | domain | 260 / 351 | 0.741 | 0.743 |
+
+  - Selected variants in chunk 4: distract 49, rephrase 43, rename 34, domain 31 (21 Oct: 45, 40, 32, 31).
+  - `human_check.md`, `keys.json` and `candidates.parquet` are unchanged.
+- **Recent chunks 5–6 were re-opened, then stopped with no accept.** At the stop:
+  - `pv-rec5-deepseek-r` had 43 of 444 records (grn072);
+  - `pv-rec5-glm` had 176 of 1,116: 35 + 136 from 19 Oct and 5 from 23 Oct, on a 23-stage Ray set of
+    16 RTX PRO 4000 then 7 RTX PRO 6000, fp8 KV cache, `kv_check` passed;
+  - `pv-rec5-deepseek-h` and chunk 6's GLM and DeepSeek steps had not started. Qwen's chunk 5–6 checks
+    have been complete since 16 and 19 Oct.
+
+  No accept judged them. The pool's checks and `accept-final` stayed deferred.
+- **New deviations and interruptions** (`observations.md`, 23 Oct):
+  - **DeepSeek on grn072.**
+    - The fp8 KV start failed in CUDA-graph capture: Triton needed 102,400 bytes of shared memory
+      against a limit of 101,376. `giants.py` dropped fp8 on rtx.
+    - Two bf16 starts died at their first batch, with an illegal memory access in
+      `deepgemm_moe_permute`. All 59 requests errored and no token was generated.
+    - Hand tests (`aimo_logs/ds_grn072_test.sh`, made-up prompts): fresh compile caches gave the same
+      death (a CUBLAS internal error); `NCCL_P2P_DISABLE=1` answered 32 of 32. Every rtx placement has
+      set it since `3de430c`.
+    - With P2P off, one more first-batch death happened at 19:38:36: rec5-r's first send, all 444
+      errored, no token generated.
+  - **GLM.** The 23-stage set's fp8 cache held 761,152 tokens and filled about 22 min after each send.
+    - grn077 (job 2150318, 1× RTX PRO 6000, stage 22) was preempted at 20:03:45. Every request in the
+      engine was cut and is drawn again on a later server: a preemption.
+    - The set was rebuilt with job 2234431 (grn075). GLM resent 940 requests at 20:32:30, and none of
+      them had finished by the stop.
+  - **The stop at 21:27 was deliberate** (the user's order). The requests in the engines were cut:
+    rec5-r had 32 running and 16 waiting, GLM up to 768. The records kept are the first to finish, the
+    short ones: a short-draw bias on rec5-r's 43 and GLM's 5 records of 23 Oct, none judged by any
+    accept.
+- **Files changed by this update** (`collect.py 3`, 23 Oct): `g_m1.csv`, `variants.parquet`,
+  `graded_panel_variants.parquet`, `panel_summary.csv` and `sha256.md`. §9's table lists their new
+  sha256s.
+  - `panel_summary.csv` counts every panel record line merged, error lines included. Its DeepSeek row now
+    has 401 error lines, left by the grn072 servers that died on 23 Oct; their requests were sent again
+    or are still open.
 
 Run on CHPC (University of Utah), 10–21 Oct 2026, by the team's Claude Code session on the runner's
 side. Granite node grn030 (8× H200) ran everything except Qwen3.5-397B's rewrite checks and the
@@ -3123,17 +3194,17 @@ no `code/__pycache__/` (§9, "Side effects").
 | File | Bytes | sha256 |
 | --- | ---: | --- |
 | `Response_for_experiments/response_3/candidates.parquet` | 459426 | `5d0e00fcf33ce60e26df7c152fe312bb6589a4a8d838503057123c39398349b9` |
-| `Response_for_experiments/response_3/g_m1.csv` | 318 | `52c7ab769555aca25a8db759a14b75936f8d30f23d3b16e010205811f3fe510c` |
+| `Response_for_experiments/response_3/g_m1.csv` | 318 | `9c042d372c5364578d37eff2d4036871b64b763407ffbd278629d19d3a5458fb` |
 | `Response_for_experiments/response_3/generation_summary.csv` | 488 | `e0f66f3ede22e84a1a9ba3178a7a1400ac0a49544c4b8b713f569e77fe6a1ad7` |
 | `Response_for_experiments/response_3/graded_panel_originals.parquet` | 166875 | `905cdc2a9b5eb4b8f6b5d08601a01f13fe75dbbd459cb70e87381dcdaa465431` |
-| `Response_for_experiments/response_3/graded_panel_variants.parquet` | 715389 | `2db6d72a95f790afa6e6b573eeafacff299038b3dd05998ccdd5086a67d463d0` |
+| `Response_for_experiments/response_3/graded_panel_variants.parquet` | 722131 | `00c0a9bfe5bf540e83947ec403bf054c1408ffdabd0464fcc5deb6198c75a57c` |
 | `Response_for_experiments/response_3/human_check.md` | 37694 | `933d20741c97d102e1fef1ff51161aeb8088d266c9bef9f0c5e14507bc5c97da` |
 | `Response_for_experiments/response_3/keys.json` | 447 | `f58ff6a55952b5905b276e7ff847b34d43656a5b2c24e59b90fca50db5c9ba55` |
-| `Response_for_experiments/response_3/panel_summary.csv` | 444 | `a600d0f7e87fb2bd0cf97bccb7a820ae17af21111ccb699d37777eb9615c7890` |
-| `Response_for_experiments/response_3/sha256.md` | 2351 | `5e71e90cd10d2e252c218e957d69983deb9d32d12db35c81831d084eabaa7126` |
-| `Response_for_experiments/response_3/variants.parquet` | 606908 | `5e2385f44b02e77b51bddee1eda3c016b798cb33a21076755a797413fa026327` |
+| `Response_for_experiments/response_3/panel_summary.csv` | 446 | `9f6a9fbcb6f28515e846bedd5b4bbfbc6e917bb0b19d1c8f0b40dd810df81c55` |
+| `Response_for_experiments/response_3/sha256.md` | 2351 | `d91a4a885d3f2b7cf28c7a4597d01893938f2f36847f38abeb5214db4c598197` |
+| `Response_for_experiments/response_3/variants.parquet` | 606914 | `63ca6c8a838f26da42844ebc8df41e74c3ba4f0cec0f01199b0c258fc9910699` |
 | `Response_for_experiments/response_3/code/gm1_calibration.py` | 65189 | `f3166eecab551e29cf19510b9853c3738a4b04b6fe4fb87ff1b976fa7f4f0c4f` |
-| `Response_for_experiments/response_3/code/stepc_status.py` | 89645 | `731a13127df28cd4f1e0b710649a2ae50d9a7e068bb83df102c8fc9c23264b86` |
+| `Response_for_experiments/response_3/code/stepc_status.py` | 90020 | `d63729e0138519bcf14f291fa4cea0efe2f864d1d51b170e25c75d64ee254bf0` |
 | `Response_for_experiments/response_3/code/steps.py` | 42666 | `bebb363afe7d97affa3649bb552ddf0b9a1a1745968c103844eafb3ee59f6199` |
 | `Response_for_experiments/response_3/code/offhopper/README.md` | 11022 | `ca417d3467c132ffb2a5f0968680cef7752340a51e70fd80877909365ae297e0` |
 | `Response_for_experiments/response_3/code/offhopper/sha256.md` | 6146 | `22ea24472f6ba0318837c3ad778be78772288d062571f1bcb3172aab51a25f5f` |

@@ -3,9 +3,10 @@
 One line per experiment, then the detail for each finished one. Numbers come from `RESULTS.md`
 (regenerate with `scripts/write_results.py`); interpretation lives in `PROGRESS.md`.
 
-Last updated: 21 October 2026. **All six responses are in, and every GPU run has ended** (§2).
-Responses 3 and 4 are final as run: calibration and recent chunks 1–4 are labelled; recent chunks
-5–6 and the pool are deferred by the user's decisions. GPU work runs from
+Last updated: 23 October 2026. **All six responses are in, and every GPU run has ended** (§2).
+A short re-run on 23 Oct finished chunk 4 and was stopped by the user that evening. In Responses 3
+and 4 (updated 23 Oct), calibration and recent chunks 1–4 are labelled, `hmmt-nov-2025:27` included;
+recent chunks 5–6 have no accept, and the pool has no checked rewrites. GPU work runs from
 `Instructions_for_experiments/` and comes back in `Response_for_experiments/`; Kaggle is retired.
 
 ---
@@ -37,10 +38,10 @@ Responses 3 and 4 are final as run: calibration and recent chunks 1–4 are labe
 | --- | --- | --- | --- | --- | --- |
 | M0 | Do the models answer usably at the chosen settings? | Instruction 1 | 520 completions | **Done** (Response 1, final) | **G-M0 passed**: gpt-oss at 65,536; the four small models at their ceilings (LF-19) |
 | M2 base | Base accuracy: 672 problems × 7 cells × 8 samples | Instruction 2 | 37,632 completions | **Done** (Response 2) | 37,632 / 37,632, 0 errors; accuracy 0.70 (gpt-oss low) to 0.90 (gpt-oss high) (LF-20) |
-| M1 | Rewrites in the five official families, panel-verified | Instruction 3 | 3,540 candidates; panel checks on calibration + recent chunks 1–4 | **Done** (Response 3, final): chunk 4 without `hmmt-nov-2025:27`; chunks 5–6 and the pool deferred | **G-M1's machine part fails on all four LLM families**: survival rephrase 0.885, rename 0.777, distract 0.819, domain 0.743 (bar 0.90); nothing dropped, the team decides; human part not read (LF-24) |
-| M2 variants | Variant-phase sampling and labels | Instruction 4 | 99,296 requests; every calibration and chunk 1–4 request recorded | **Done** (Response 4, final); pool and chunks 5–6 typos only | **504 labelled pairs** (367 robust, 137 spurious) over **95 problems** (28 calibration, 67 recent); only 36 of the 95 get one label from every cell (LF-25) |
+| M1 | Rewrites in the five official families, panel-verified | Instruction 3 | 3,540 candidates; panel checks on calibration + recent chunks 1–4 | **Done** (Response 3, updated 23 Oct): chunk 4 complete (`accept-rec4b`); chunks 5–6 partly checked, no accept; pool deferred | **G-M1's machine part fails on all four LLM families**: survival rephrase 0.882, rename 0.773, distract 0.821, domain 0.741 (bar 0.90); nothing dropped, the team decides; human part not read (LF-24) |
+| M2 variants | Variant-phase sampling and labels | Instruction 4 | 99,476 requests; every calibration and chunk 1–4 request recorded | **Done** (Response 4, updated 23 Oct); pool and chunks 5–6 typos only | **507 labelled pairs** (370 robust, 137 spurious) over **96 problems** (28 calibration, 68 recent); only 37 of the 96 get one label from every cell (LF-25) |
 | M3 | **Do our labels agree with the official ones?** | team, on response 4 | CPU | Labels in; **not run**: the official labels are kept off the CHPC machine (leakage guard), and the user skipped it there on 21 Oct. Run `scripts/m3_gate.py` on the team machine | **G-M3** pending |
-| M4, M5 | Problem-level predictor; is effort worth conditioning on? | team, on responses 4, 5 | CPU | Labels in; not started. Descriptive cross-cell agreement 0.625–0.847 per pair of cells (`RESULTS.md`, "Our labels across cells") | G-M4 (after G-M3) |
+| M4, M5 | Problem-level predictor; is effort worth conditioning on? | team, on responses 4, 5 | CPU | Labels in; not started. Descriptive cross-cell agreement 0.625–0.849 per pair of cells (`RESULTS.md`, "Our labels across cells") | G-M4 (after G-M3) |
 | M6, M7 | gpt-oss internals and router; drift under typos | Instruction 5 + team | forward passes | **Features done** (Response 5); analysis after 4 | G-M6, G-M7 |
 | M10 | Test-time budget on one evaluation card | Instruction 6 | small | **Done** (Response 6) | **G-M10: small models pass** (worst 68.62 s of 1,800); **gpt-oss undecided**: it does not load on one card in the pinned image (LF-21) |
 | T1 | Does familiarity separate the 71 official labels? | team, on Response 5 | CPU, seconds | **Done** (`scripts/familiarity_check.py`) | No for `e27k`'s direction: its median split scores 0.521 against 0.732 always-robust; the consensus score leans the reverse way (LF-22) |
@@ -53,17 +54,18 @@ Responses 3 and 4 are final as run: calibration and recent chunks 1–4 are labe
 
 ## 2. Running now
 
-**Nothing is running.** The last accept, chunk 4's, ran on 21 Oct at 00:45:58–00:47:02, and the
-user ended the experiments ("Keep it closed, push now", ~01:41). The fleet's dispatchers and
-workers were stopped on 21 Oct at 20:39. Every GPU holder job was left allocated.
+**Nothing is running.** The user ended the experiments on 21 Oct ("Keep it closed, push now",
+~01:41), and the fleet was stopped at 20:39 that day. On 23 Oct the user asked to "run on all gpus";
+the runner re-opened chunk 4's last DeepSeek checks, recent chunks 5–6 and the pool's typos, and at
+21:27 the user stopped all AIMO work. Every GPU holder job was left allocated.
 
-- **Instruction 3 (Response 3, final).** Calibration and recent chunks 1–4 went through all four
-  steps. Chunk 4 was accepted without `hmmt-nov-2025:27`: its last 59 DeepSeek checks never ran
-  after the H200 job reached its wall on 19 Oct 13:23 (user decision, 21 Oct). **Deferred:**
-  recent chunks 5–6 (user decision, 19 Oct 22:50) and the pool (13 Oct).
-- **Instruction 4 (Response 4, final).** Every calibration and chunk 1–4 request has an error-free
-  record, and those five groups are labelled for all 7 cells. Chunks 5–6, `hmmt-nov-2025:27` and
-  the pool have the typos family only, so they cannot be labelled.
+- **Instruction 3 (Response 3, updated 23 Oct).** Calibration and recent chunks 1–4 went through all
+  four steps. Chunk 4 was accepted without `hmmt-nov-2025:27` on 21 Oct, and with it on 23 Oct
+  (`accept-rec4b`), once its last 59 DeepSeek checks had run on grn072. Recent chunks 5–6 were
+  re-opened on 23 Oct and stopped that evening with no accept; the pool's checks stay deferred.
+- **Instruction 4 (Response 4, updated 23 Oct).** Every calibration and chunk 1–4 request has an
+  error-free record, and those five groups are labelled for all 7 cells. Chunks 5–6 and the pool
+  have the typos family only, so they cannot be labelled.
 - **Open on the team side:**
   - G-M3: `python scripts/m3_gate.py` on the machine that holds the official labels, then
     `write_results.py`;
@@ -201,7 +203,7 @@ over templates: familiar problems lean spurious here, the reverse of what `e27k`
 at this n; the recent split's labels test it properly. Tables: `RESULTS.md`, "Familiarity against
 the official labels".
 
-### Instruction 3 / M1: rewrites, panel checks, accept (CHPC, 10–21 Oct; `response_3.md`, final)
+### Instruction 3 / M1: rewrites, panel checks, accept (CHPC, 10–23 Oct; `response_3.md`, updated 23 Oct)
 
 - **Steps A and B.** The generator wrote 3,540 candidates (177 problems × 4 families × 5).
   `keys.json` holds 17 consensus answers for the 20 unkeyed calibration problems. The panel solved
@@ -211,29 +213,30 @@ the official labels".
   with an fp8 KV cache (user decisions, 13 Oct), guarded by an NLL check on every start. Later
   steps also ran on A100 and RTX PRO 6000/4000 nodes, some as pipelines over Ray (Response 3 §7).
 - **Accepts.** Calibration (15 Oct) and recent chunks 1–4 (17, 17, 18 and 21 Oct) were accepted.
-  Chunk 4 was accepted without `hmmt-nov-2025:27`, whose last 59 DeepSeek checks never ran
-  (`giants.UNCHECKED`).
-- **Selected variants** over those groups: rephrase 345, distract 337, rename 280, domain 242.
-- **G-M1 (`g_m1.csv`).** Survival is under the 0.90 bar for every LLM family: rephrase 0.885,
-  distract 0.819, rename 0.777, domain 0.743. Nothing was dropped or patched; the team decides
+  Chunk 4 was accepted without `hmmt-nov-2025:27` on 21 Oct, and again with it on 23 Oct
+  (`accept-rec4b`), once its last 59 DeepSeek checks had run.
+- **Selected variants** over those groups: rephrase 348, distract 341, rename 282, domain 242.
+- **G-M1 (`g_m1.csv`).** Survival is under the 0.90 bar for every LLM family: rephrase 0.882,
+  distract 0.821, rename 0.773, domain 0.741. Nothing was dropped or patched; the team decides
   (LF-24).
-- **Deferred:** recent chunks 5–6 (user decision, 19 Oct) and the pool (13 Oct).
+- **Not accepted:** recent chunks 5–6 (deferred 19 Oct; re-opened 23 Oct and stopped that evening
+  at 43 of 444 DeepSeek and 176 of 1,116 GLM chunk-5 checks) and the pool (deferred 13 Oct).
 
 Tables: `RESULTS.md`, "Response 3".
 
-### Instruction 4 / M2 variants: sample every cell on the accepted rewrites, and label (CHPC, 12–21 Oct; `response_4.md`, final)
+### Instruction 4 / M2 variants: sample every cell on the accepted rewrites, and label (CHPC, 12–23 Oct; `response_4.md`, updated 23 Oct)
 
-- **Requests.** Step A at the last accept wrote 99,296 requests. 4,218 of the 4,704 (problem,
+- **Requests.** Step A at the last accept wrote 99,476 requests. 4,218 of the 4,704 (problem,
   model) pairs were solved at least once. Every calibration and chunk 1–4 request has an
   error-free record, with 0 duplicates.
-- **Labels** (`label_official_cuts`, ≥ 3 families): **504 labelled pairs**, 367 robust and 137
-  spurious, over **95 problems** (28 calibration, 67 recent). Another 126 pairs fall between the
+- **Labels** (`label_official_cuts`, ≥ 3 families): **507 labelled pairs**, 370 robust and 137
+  spurious, over **96 problems** (28 calibration, 68 recent). Another 128 pairs fall between the
   cuts.
 - **Across cells, robustness is mostly not shared** (`RESULTS.md`, "Our labels across cells"):
-  - only 36 of the 95 problems are unanimous (31 all robust, 5 all spurious);
-  - per pair of cells, agreement is 0.625–0.847;
-  - the majority of a problem's other labelled cells scores 0.756 on the 504 pairs, against
-    0.728 for always-robust (LF-25).
+  - only 37 of the 96 problems are unanimous (32 all robust, 5 all spurious);
+  - per pair of cells, agreement is 0.625–0.849;
+  - the majority of a problem's other labelled cells scores 0.757 on the 507 pairs, against
+    0.730 for always-robust (LF-25).
 - **Deviations** (all in Response 4 §6): typos started early (approved); a speculative variant
   phase promoted only on byte-identical requests; 5.0–10.4% of each group's requests re-drawn after
   interruptions.

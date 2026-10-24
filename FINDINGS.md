@@ -21,6 +21,12 @@ beside each one. The sources are under the git-ignored `data/` (not on GitHub), 
 - the TimeWarp GPU claims folder;
 - Slurm's `sacct`.
 
+**Update, 23 Oct after this file was written:** the runner session re-collected Responses 3 and 4 from `data/`
+(`collect.py 3` and `4`) and regenerated `RESULTS.md`, so the values of section 2 (h2, `accept-rec4b`'s G-M1, the
+99,476-row request file, the hmmt-27 variants, now merged and labelled: 3 labels, all robust) are saved there.
+Each response has an "Update of 23 Oct" section. The stale statements listed in section 6 were corrected in
+experiments.md, PLAN.md and PROGRESS.md (LF-24, LF-25).
+
 ## 1. The stop
 
 - **Stopped:** both use-gpu dispatchers, the 23-stage Ray GLM set and its giants runner.
