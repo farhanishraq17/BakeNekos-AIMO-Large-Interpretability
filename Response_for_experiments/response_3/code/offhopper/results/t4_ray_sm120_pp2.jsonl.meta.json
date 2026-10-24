@@ -1,0 +1,46 @@
+{
+ "utc": "2026-10-18T19:27:03Z",
+ "label": "ray-sm120-pp2",
+ "url": "http://127.0.0.1:18104",
+ "host": "grn082",
+ "job": "2184874",
+ "cuda_visible_devices": "0,1,2,3",
+ "model": "zai-org/GLM-5.1-FP8",
+ "served": {
+  "object": "list",
+  "data": [
+   {
+    "id": "zai-org/GLM-5.1-FP8",
+    "object": "model",
+    "created": 1792351593,
+    "owned_by": "vllm",
+    "root": "$AIMO_TESTWORK/glm-trunc",
+    "parent": null,
+    "max_model_len": 73728,
+    "permission": [
+     {
+      "id": "modelperm-bebc120694886149",
+      "object": "model_permission",
+      "created": 1792351593,
+      "allow_create_engine": false,
+      "allow_sampling": true,
+      "allow_logprobs": true,
+      "allow_search_indices": false,
+      "allow_view": true,
+      "allow_fine_tuning": false,
+      "organization": "*",
+      "group": null,
+      "is_blocking": false
+     }
+    ]
+   }
+  ]
+ },
+ "prompts": "$AIMO_TEST/prompts.jsonl",
+ "prompts_sha256": "034ba15a7c7a629673574b007fe7a77ce4c2b7c681ee27b4bd7a3de55d9a1a19",
+ "repeat": 2,
+ "items": 64,
+ "errors": 0,
+ "seconds": 29.7,
+ "out_sha256": "eda1b9e874f89d8eda1ffe6dd2f96a0b361e01cab1bd261d1d4904d1cca86244"
+}

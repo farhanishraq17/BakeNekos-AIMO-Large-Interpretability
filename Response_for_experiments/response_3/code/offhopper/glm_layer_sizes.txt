@@ -1,0 +1,5 @@
+GLM-5.1-FP8 f396cf80, tensor bytes from the 142 safetensors headers
+total 756162687872 B = 704.231 GiB
+layers 0-2 (dense) 1.121 GiB; layers 3-77 (MoE, 75) 690.222 GiB, each 9.203; layer 78 (MTP, not loaded) 9.344
+embed+lm_head+norm 3.545 GiB
+served model (layers 0-77 + embed/head/norm) 694.888 GiB

@@ -1,0 +1,17 @@
+N 6 nextn 0 first_k_dense 3
+orig tensors 119028 expected kept 4779 index entries 4779
+missing [] 0
+extra [] 0
+config keys changed: ['num_hidden_layers', 'num_nextn_predict_layers']
+quantization_config identical: True
+tensors in shards 4779 index==shards True
+per layer counts {'-': 3, '0': 27, '1': 27, '2': 27, '3': 1565, '4': 1565, '5': 1565}
+model-00001-of-00007.safetensors checked 140
+model-00002-of-00007.safetensors checked 852
+model-00003-of-00007.safetensors checked 847
+model-00004-of-00007.safetensors checked 852
+model-00005-of-00007.safetensors checked 847
+model-00006-of-00007.safetensors checked 852
+model-00007-of-00007.safetensors checked 389
+dtypes {'BF16': 48, 'F8_E4M3': 2364, 'F32': 2367}
+byte-identical mismatches 0 bytes compared 34654771968

@@ -1,4 +1,4 @@
-"""Response 3 (partial): the numbers it quotes about Steps A-C, read from what the run left.
+"""Response 3: the numbers it quotes about Steps A-C, read from what the run left.
 
 CPU only, the repository's .venv, any working directory. It changes nothing in the repository: the
 one section that re-runs a pipeline.py command (`stepb`) writes into a temporary directory, compares

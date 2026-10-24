@@ -17,6 +17,7 @@ Run: python scripts/write_results.py   (with .venv; see CLAUDE.md)
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import re
 import sys
@@ -288,8 +289,11 @@ def panel_programme() -> str:
                 .unstack(fill_value=0).reset_index())
     selected.columns = [str(c) for c in selected.columns]
     return (f"{heading}\n\nFrom `Response_for_experiments/response_3/`. Groups: calibration, the {REC_CHUNKS} recent "
-            "chunks the panel checks one at a time (`giants.chunk_of`'s rule) and pool (deferred); a problem's group "
-            "comes from `data/inputs/problems.jsonl`.\n\n"
+            "chunks the panel checks one at a time (`giants.chunk_of`'s rule) and pool; a problem's group "
+            "comes from `data/inputs/problems.jsonl`. The last accept is chunk 4's second, `accept-rec4b` (23 Oct), "
+            "which includes hmmt-nov-2025:27 once its last DeepSeek checks had run. Recent chunks 5-6, re-opened on "
+            "23 Oct and stopped that evening by the user, have no accept, and the pool's checks are deferred "
+            "(Response 3, \"Update of 23 Oct\").\n\n"
             "Generator and panel originals (`generation_summary.csv`; the generator row is not a grade, and "
             "panel-qwen's originals include the pool's problems, the other two models' do not):\n\n"
             + csv_table(folder / "generation_summary.csv")
@@ -360,16 +364,60 @@ def variant_labels() -> str:
     by_group = labels.groupby("group", observed=True).agg(**counts).reset_index()
     labelled = [str(g) for g in by_group.group[by_group.labelled > 0]]
     by_cell = labels[labels.group.isin(labelled)].groupby("model_key").agg(**counts).reset_index()
-    return (f"{heading}\n\nFrom `Response_for_experiments/response_4/`. Labels so far: {', '.join(labelled)}. "
+    return (f"{heading}\n\nFrom `Response_for_experiments/response_4/`. Groups with labels: {', '.join(labelled)} "
+            "(the last accept was chunk 4's second, `accept-rec4b`, 23 Oct; chunks 5-6 and the pool have none). "
             "Labels are `label_official_cuts` "
             f"(robust <= 0.10, spurious >= 0.25, in between unlabelled; at least {MIN_FAMILIES} families, "
             "`families_ok`). Groups as in Response 3.\n\n"
-            "Variant phase (`variant_summary.csv`: every group recorded so far, in proportions that differ by cell, "
+            "Variant phase (`variant_summary.csv`: every group recorded, in proportions that differ by cell, "
             "so per-group values come from the records table below):\n\n" + csv_table(folder / "variant_summary.csv")
             + "\n\nVariant-phase records per cell and group (`graded_variant_phase.parquet`):\n\n" + table(records)
             + "\n\nLabels per group (`labels.parquet`):\n\n" + table(by_group)
             + "\n\nLabels per cell, over the groups with labels:\n\n"
             + table(by_cell))
+
+
+def label_agreement() -> str:
+    """Response 4's labels across cells: does LF-12 (every model gives a problem the same label) hold on them?"""
+    heading = "## Our labels across cells (LF-12 on Response 4)"
+    path = RESPONSES / "response_4" / "labels.parquet"
+    if not path.exists():
+        return f"{heading}\n\n{NOT_RETURNED}"
+    labels = pd.read_parquet(path, columns=["problem_id", "model_key", "split", "label_official_cuts"])
+    labels = labels[labels.label_official_cuts.notna()].reset_index(drop=True)
+    labels["robust"] = labels.label_official_cuts.astype(bool).astype(int)
+    per_problem = labels.groupby(["split", "problem_id"]).robust.agg(cells="size", robust="sum").reset_index()
+    per_problem["two_or_more_cells"] = per_problem.cells.ge(2)
+    per_problem["all_robust"] = per_problem.two_or_more_cells & per_problem.robust.eq(per_problem.cells)
+    per_problem["all_spurious"] = per_problem.two_or_more_cells & per_problem.robust.eq(0)
+    counts = dict(problems=("problem_id", "size"), pairs=("cells", "sum"), robust_pairs=("robust", "sum"),
+                  two_or_more_cells=("two_or_more_cells", "sum"), all_robust=("all_robust", "sum"),
+                  all_spurious=("all_spurious", "sum"))
+    coverage = pd.concat([per_problem.groupby("split").agg(**counts).reset_index(),
+                          per_problem.assign(split="all").groupby("split").agg(**counts).reset_index()])
+    coverage["unanimous"] = coverage.all_robust + coverage.all_spurious
+    # why: a per-problem predictor broadcast to every cell can at best give a pair the label its problem gets
+    # from the other cells; that ceiling is what LF-12's 0.986 promised. Ties go robust, the default answer.
+    robust, cells = (labels.problem_id.map(per_problem.set_index("problem_id")[c]) for c in ("robust", "cells"))
+    rest_robust, rest = robust - labels.robust, cells - 1
+    scored = rest.gt(0)
+    scores = pd.DataFrame(dict(
+        rule=["always robust", "majority of the problem's labelled cells, own cell included",
+              "majority of the problem's other labelled cells"],
+        pairs=[len(labels), len(labels), int(scored.sum())],
+        accuracy=[labels.robust.mean(), (2 * robust >= cells).astype(int).eq(labels.robust).mean(),
+                  (2 * rest_robust >= rest).astype(int).eq(labels.robust)[scored].mean()]))
+    wide = labels.pivot(index="problem_id", columns="model_key", values="robust")
+    pairs = []
+    for a, b in itertools.combinations(sorted(wide.columns), 2):
+        both = wide[[a, b]].dropna()
+        pairs.append(dict(cells=f"{a} vs {b}", shared_problems=len(both), agreement=float(both[a].eq(both[b]).mean())))
+    return (f"{heading}\n\nFrom `Response_for_experiments/response_4/labels.parquet`: the labelled pairs "
+            "(`label_official_cuts`), all from calibration and recent chunks 1-4. LF-12 found all 11 official problems "
+            "labelled for two or more models agreeing. Here a problem is unanimous when every cell that labels it "
+            "gives the same label.\n\nCoverage per split:\n\n" + table(coverage)
+            + "\n\nPer-problem rules scored on the labelled pairs:\n\n" + table(scores)
+            + "\n\nAgreement per pair of cells, over the problems both label:\n\n" + table(pd.DataFrame(pairs)))
 
 
 def forward_features() -> str:
@@ -476,6 +524,7 @@ def main() -> None:
         ("## Response 2", base_phase, [problems], None),
         ("## Response 3", panel_programme, [problems], None),
         ("## Response 4", variant_labels, [problems], None),
+        ("## Our labels across cells", label_agreement, [], None),
         ("## Response 5", forward_features, [], None),
         ("## Response 6", budget_audit, [], None),
         ("## Familiarity against the official labels", familiarity_check.section, [familiarity_check.TRAIN],

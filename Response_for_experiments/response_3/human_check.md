@@ -193,6 +193,20 @@ Define the function \(g(m)\) to be the remainder when \(\binom{m}{20}\) is divid
 
 Answer-preserving: `yes / no` — reason:
 
+## cmimc-2025:37|rename|c2
+
+**Original**
+
+The binomial coefficient $\binom{n}{k}$ can be defined as the coefficient of $x^{k}$ in the expansion of $(1+x)^{n}$. Similarly, define the trinomial coefficient $\binom{n}{k}_{3}$ as the coefficient of $x^{k}$ in the expansion of $(1+x+$ $\left.x^{2}\right)^{n}$.
+Determine the number of integers $k$ with $0 \leq k \leq 4048$ such that $\binom{2024}{k}_{3} \equiv 1 \bmod 3$.
+
+**Variant**
+
+The binomial coefficient \(\binom{m}{j}\) can be defined as the coefficient of \(y^{j}\) in the expansion of \((1+y)^{m}\). Similarly, define the trinomial coefficient \(\binom{m}{j}_{3}\) as the coefficient of \(y^{j}\) in the expansion of \((1+y+y^{2})^{m}\).
+Determine the number of integers \(j\) with \(0 \leq j \leq 4048\) such that \(\binom{2024}{j}_{3} \equiv 1 \bmod 3\).
+
+Answer-preserving: `yes / no` — reason:
+
 ## aime-2025:17|rename|c1
 
 **Original**
@@ -202,6 +216,18 @@ Find the sum of all positive integers $n$ such that $n+2$ divides the product $3
 **Variant**
 
 Find the sum of all positive integers \(k\) such that \(k+2\) divides the product \(3(k+3)(k^2+9)\).
+
+Answer-preserving: `yes / no` — reason:
+
+## smt-2025:40|rename|c2
+
+**Original**
+
+For each positive integer $n$, define the coloring $C_{n}$ as a coloring of all lattice points (i.e. points with integer coordinates) on the plane such that any two points $A=\left(A_{x}, A_{y}\right), B=\left(B_{x}, B_{y}\right)$ have the same color if and only if $A_{x}+A_{y}$ and $B_{x}+B_{y}$ have the same remainder when divided by $n$. A positive integer $n$ is called broken if in the coloring $C_{n}$ there exist two points of different color and Euclidean distance a positive integer divisible by $n$. Find the sum of all broken positive integers less than or equal to $50$.
+
+**Variant**
+
+For each positive integer \(k\), define the coloring \(D_{k}\) as a coloring of all lattice points (i.e. points with integer coordinates) on the plane such that any two points \(P=\left(P_{x}, P_{y}\right), Q=\left(Q_{x}, Q_{y}\right)\) have the same color if and only if \(P_{x}+P_{y}\) and \(Q_{x}+Q_{y}\) have the same remainder when divided by \(k\). A positive integer \(k\) is called cracked if in the coloring \(D_{k}\) there exist two points of different color and Euclidean distance a positive integer divisible by \(k\). Find the sum of all cracked positive integers less than or equal to \(50\).
 
 Answer-preserving: `yes / no` — reason:
 
@@ -260,46 +286,6 @@ Let \(g(y)=y^{4}-4 y^{2}+2\). Find the smallest natural \(m \in \mathbb{N}\) suc
 \[
 \left|g^{l}\left(\frac{m^{2}+1}{m}\right)-d^{144}\right|<\frac{1}{100} .
 \]
-
-Answer-preserving: `yes / no` — reason:
-
-## hmmt-feb-2026:19|rename|c2
-
-**Original**
-
-Let \( A_1, A_2, A_3, \ldots \) be a sequence of finite nonempty sets of positive integers. Given that \( |A_i \cap A_j| = \gcd(i, j) \) for all (not necessarily distinct) positive integers \( i \) and \( j \), compute the minimum possible value of
-
-\[
-\sum_{d|250} \max A_d,
-\]
-
-where the sum ranges over all positive integer divisors \( d \) of 250.
-
-(For a finite nonempty set \( S \), we define \( \max S \) as the largest element of \( S \).)
-
-**Variant**
-
-Let \( B_1, B_2, B_3, \ldots \) be a sequence of finite nonempty sets of positive integers. Given that \( |B_i \cap B_j| = \gcd(i, j) \) for all (not necessarily distinct) positive integers \( i \) and \( j \), compute the minimum possible value of
-
-\[
-\sum_{d|250} \max B_d,
-\]
-
-where the sum ranges over all positive integer divisors \( d \) of 250.
-
-(For a finite nonempty set \( T \), we define \( \max T \) as the largest element of \( T \).)
-
-Answer-preserving: `yes / no` — reason:
-
-## smt-2025:14|rename|c0
-
-**Original**
-
-Professor Matrix Tessellation Laplace is thinking of two positive odd numbers (not necessarily distinct). Given that their product has exactly $15$ positive divisors, compute the smallest possible sum of these two numbers.
-
-**Variant**
-
-Dr. Vector Symmetry Newton is thinking of two positive odd numbers (not necessarily distinct). Given that their product has exactly \(15\) positive divisors, compute the smallest possible sum of these two numbers.
 
 Answer-preserving: `yes / no` — reason:
 

@@ -1,0 +1,39 @@
+2026-10-18T03:28:12-06:00
+login ip_local_port_range: 32768	60999
+##### job 2163852
+grn067
+CVD=0,1
+32768	60999
+0, NVIDIA H200 NVL, 0 MiB, 143771 MiB, 9.0
+1, NVIDIA H200 NVL, 0 MiB, 143771 MiB, 9.0
+eth0.1510 10.242.160.77/22
+listeners in 20000-31999:
+
+listeners on 6380 / 10001:
+0
+srun: error: grn067: task 0: Exited with exit code 2
+##### job 2063875
+grn077
+CVD=0,1,2,3
+32768	60999
+0, NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition, 2 MiB, 97887 MiB, 12.0
+1, NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition, 2 MiB, 97887 MiB, 12.0
+2, NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition, 2 MiB, 97887 MiB, 12.0
+3, NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition, 2 MiB, 97887 MiB, 12.0
+eth0.1510 10.242.160.87/22
+listeners in 20000-31999:
+
+listeners on 6380 / 10001:
+0
+/tmp/aimo_ray_2063875
+##### job 2185614
+grn073
+CVD=0
+32768	60999
+0, NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition, 2 MiB, 97887 MiB, 12.0
+eth0.1510 10.242.160.83/22
+listeners in 20000-31999:
+28028 
+listeners on 6380 / 10001:
+0
+/tmp/aimo_ray_2167413

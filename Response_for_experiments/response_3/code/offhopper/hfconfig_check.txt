@@ -1,0 +1,1 @@
+GlmMoeDsaConfig 6 0 2048 ['dense', 'dense', 'dense', 'sparse', 'sparse', 'sparse'] ['indexed_attention', 'indexed_attention', 'indexed_attention', 'indexed_attention', 'indexed_attention', 'indexed_attention']

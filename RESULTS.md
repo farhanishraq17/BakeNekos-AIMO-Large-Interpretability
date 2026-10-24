@@ -256,7 +256,7 @@ Problems with a key, solved at least once and solved in all 8 samples:
 
 ## Response 3 (generator, panel and G-M1)
 
-From `Response_for_experiments/response_3/`. Groups: calibration, the 6 recent chunks the panel checks one at a time (`giants.chunk_of`'s rule) and pool (deferred); a problem's group comes from `data/inputs/problems.jsonl`.
+From `Response_for_experiments/response_3/`. Groups: calibration, the 6 recent chunks the panel checks one at a time (`giants.chunk_of`'s rule) and pool; a problem's group comes from `data/inputs/problems.jsonl`. The last accept is chunk 4's second, `accept-rec4b` (23 Oct), which includes hmmt-nov-2025:27 once its last DeepSeek checks had run. Recent chunks 5-6, re-opened on 23 Oct and stopped that evening by the user, have no accept, and the pool's checks are deferred (Response 3, "Update of 23 Oct").
 
 Generator and panel originals (`generation_summary.csv`; the generator row is not a grade, and panel-qwen's originals include the pool's problems, the other two models' do not):
 
@@ -271,37 +271,37 @@ Panel checks of the rewrites (`panel_summary.csv`: `pipeline.py summary` over ev
 
 | phase | model_key | completions | errors | answered | truncated | keyed | accuracy | mean_completion_tokens |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| panel_variants | panel-deepseek | 6552 | 551 | 0.899 | 0.002 | 6552 | 0.804 | 20010.445 |
-| panel_variants | panel-glm | 5968 | 0 | 0.951 | 0.029 | 5968 | 0.912 | 20368.478 |
-| panel_variants | panel-qwen | 8861 | 0 | 0.901 | 0.006 | 8861 | 0.846 | 18830.407 |
+| panel_variants | panel-deepseek | 7316 | 401 | 0.928 | 0.002 | 7316 | 0.827 | 20073.577 |
+| panel_variants | panel-glm | 7988 | 940 | 0.842 | 0.025 | 7988 | 0.802 | 20336.193 |
+| panel_variants | panel-qwen | 9032 | 0 | 0.902 | 0.006 | 9032 | 0.847 | 18813.479 |
 
 G-M1 as of the last accept (`g_m1.csv`; Response 3 §6.2). For the four rewrite families, `candidates` and `passed_checks` cover calibration and recent (the pool is deferred) and `verified` to `problems_with_4` the accepted groups; the `typos` row covers all problems in every column:
 
 | family | candidates | passed_checks | verified | confirmed | selected | survival | problems_with_4 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| distract | 885 | 625 | 419 | 337 | 292 | 0.804 | 63 |
-| domain | 885 | 463 | 306 | 226 | 211 | 0.739 | 32 |
-| rename | 885 | 557 | 357 | 288 | 248 | 0.807 | 58 |
-| rephrase | 885 | 613 | 410 | 361 | 305 | 0.880 | 69 |
+| distract | 885 | 625 | 480 | 394 | 341 | 0.821 | 74 |
+| domain | 885 | 463 | 351 | 260 | 242 | 0.741 | 36 |
+| rename | 885 | 557 | 422 | 326 | 282 | 0.773 | 63 |
+| rephrase | 885 | 613 | 465 | 410 | 348 | 0.882 | 78 |
 | typos | 2688 | 2688 | 0 | 2688 | 2688 | nan | 672 |
 
 **G-M1, machine part** (survival = confirmed / verified, from `variants.parquet`, over the accepted groups; pre-registered bar >= 0.90 per family, a family below it dropped from M2's labels; the human part is the team's, on `human_check.md`):
 
 | family | verified | confirmed | survival | verdict |
 | --- | --- | --- | --- | --- |
-| distract | 419 | 337 | 0.804 | **below the bar** |
-| domain | 306 | 226 | 0.739 | **below the bar** |
-| rename | 357 | 288 | 0.807 | **below the bar** |
-| rephrase | 410 | 361 | 0.880 | **below the bar** |
+| distract | 480 | 394 | 0.821 | **below the bar** |
+| domain | 351 | 260 | 0.741 | **below the bar** |
+| rename | 422 | 326 | 0.773 | **below the bar** |
+| rephrase | 465 | 410 | 0.882 | **below the bar** |
 
 Survival per accepted group:
 
-| family | calibration | recent chunk 1 | recent chunk 2 | recent chunk 3 |
-| --- | --- | --- | --- | --- |
-| distract | 0.779 | 0.745 | 0.905 | 0.824 |
-| domain | 0.658 | 0.783 | 0.782 | 0.804 |
-| rename | 0.815 | 0.744 | 0.771 | 0.904 |
-| rephrase | 0.870 | 0.809 | 0.962 | 0.917 |
+| family | calibration | recent chunk 1 | recent chunk 2 | recent chunk 3 | recent chunk 4 |
+| --- | --- | --- | --- | --- | --- |
+| distract | 0.779 | 0.745 | 0.905 | 0.824 | 0.934 |
+| domain | 0.658 | 0.783 | 0.782 | 0.804 | 0.756 |
+| rename | 0.815 | 0.744 | 0.771 | 0.904 | 0.585 |
+| rephrase | 0.870 | 0.809 | 0.962 | 0.917 | 0.891 |
 
 Panel check records per group and panel model (`graded_panel_variants.parquet`; `accuracy` over keyed rows):
 
@@ -319,44 +319,47 @@ Panel check records per group and panel model (`graded_panel_variants.parquet`; 
 | recent chunk 3 | panel-deepseek | 1172 | 0 | 0.998 | 0.000 | 0.887 |
 | recent chunk 3 | panel-glm | 1172 | 0 | 0.993 | 0.004 | 0.962 |
 | recent chunk 3 | panel-qwen | 1172 | 0 | 0.933 | 0.002 | 0.880 |
+| recent chunk 4 | panel-deepseek | 904 | 0 | 0.985 | 0.000 | 0.838 |
+| recent chunk 4 | panel-glm | 904 | 0 | 0.968 | 0.022 | 0.877 |
+| recent chunk 4 | panel-qwen | 904 | 0 | 0.906 | 0.011 | 0.815 |
 
 Selected variants per family and group (`variants.parquet`, `selected`):
 
 | family | calibration | recent chunk 1 | recent chunk 2 | recent chunk 3 | recent chunk 4 | recent chunk 5 | recent chunk 6 | pool |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| distract | 95 | 70 | 65 | 62 | 0 | 0 | 0 | 0 |
-| domain | 75 | 61 | 39 | 36 | 0 | 0 | 0 | 0 |
-| rename | 88 | 57 | 45 | 58 | 0 | 0 | 0 | 0 |
-| rephrase | 104 | 75 | 62 | 64 | 0 | 0 | 0 | 0 |
+| distract | 95 | 70 | 65 | 62 | 49 | 0 | 0 | 0 |
+| domain | 75 | 61 | 39 | 36 | 31 | 0 | 0 | 0 |
+| rename | 88 | 57 | 45 | 58 | 34 | 0 | 0 | 0 |
+| rephrase | 104 | 75 | 62 | 64 | 43 | 0 | 0 | 0 |
 | typos | 144 | 96 | 92 | 96 | 92 | 96 | 92 | 1980 |
 
 ## Response 4 (variant phase and labels)
 
-From `Response_for_experiments/response_4/`. Labels so far: calibration, recent chunk 1, recent chunk 2, recent chunk 3. Labels are `label_official_cuts` (robust <= 0.10, spurious >= 0.25, in between unlabelled; at least 3 families, `families_ok`). Groups as in Response 3.
+From `Response_for_experiments/response_4/`. Groups with labels: calibration, recent chunk 1, recent chunk 2, recent chunk 3, recent chunk 4 (the last accept was chunk 4's second, `accept-rec4b`, 23 Oct; chunks 5-6 and the pool have none). Labels are `label_official_cuts` (robust <= 0.10, spurious >= 0.25, in between unlabelled; at least 3 families, `families_ok`). Groups as in Response 3.
 
-Variant phase (`variant_summary.csv`: every group recorded so far, in proportions that differ by cell, so per-group values come from the records table below):
+Variant phase (`variant_summary.csv`: every group recorded, in proportions that differ by cell, so per-group values come from the records table below):
 
 | phase | model_key | completions | errors | answered | truncated | keyed | accuracy | mean_completion_tokens |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| variants | dsr1-qwen3-8b | 12102 | 0 | 0.979 | 0.015 | 12102 | 0.888 | 36017.049 |
-| variants | gptoss-120b-high | 8032 | 0 | 0.977 | 0.010 | 8032 | 0.953 | 12885.700 |
-| variants | gptoss-120b-low | 12704 | 0 | 0.975 | 0.000 | 12704 | 0.783 | 1493.669 |
-| variants | gptoss-120b-medium | 14272 | 0 | 0.974 | 0.000 | 14272 | 0.880 | 3864.989 |
-| variants | olmo3-7b-think | 13111 | 0 | 0.978 | 0.009 | 13111 | 0.849 | 14056.941 |
-| variants | qwen35-4b | 14288 | 0 | 0.971 | 0.022 | 14288 | 0.925 | 27721.764 |
-| variants | skywork-7b | 12384 | 0 | 0.977 | 0.012 | 12384 | 0.837 | 10689.500 |
+| variants | dsr1-qwen3-8b | 13972 | 0 | 0.980 | 0.014 | 13972 | 0.889 | 35343.960 |
+| variants | gptoss-120b-high | 15076 | 0 | 0.974 | 0.012 | 15076 | 0.950 | 11574.661 |
+| variants | gptoss-120b-low | 13152 | 0 | 0.975 | 0.000 | 13152 | 0.780 | 1507.720 |
+| variants | gptoss-120b-medium | 14900 | 0 | 0.974 | 0.000 | 14900 | 0.878 | 3948.969 |
+| variants | olmo3-7b-think | 14136 | 0 | 0.977 | 0.009 | 14136 | 0.836 | 14478.536 |
+| variants | qwen35-4b | 14916 | 0 | 0.972 | 0.021 | 14916 | 0.926 | 27897.115 |
+| variants | skywork-7b | 12800 | 0 | 0.977 | 0.012 | 12800 | 0.831 | 10781.621 |
 
 Variant-phase records per cell and group (`graded_variant_phase.parquet`):
 
 | model_key | calibration | recent chunk 1 | recent chunk 2 | recent chunk 3 | recent chunk 4 | recent chunk 5 | recent chunk 6 | pool |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| dsr1-qwen3-8b | 1976 | 1384 | 1148 | 1088 | 272 | 304 | 304 | 5626 |
-| gptoss-120b-high | 1976 | 1420 | 1180 | 1216 | 336 | 352 | 336 | 1216 |
-| gptoss-120b-low | 1616 | 1152 | 1164 | 1060 | 192 | 288 | 240 | 6992 |
-| gptoss-120b-medium | 1976 | 1420 | 1180 | 1216 | 336 | 320 | 336 | 7488 |
-| olmo3-7b-think | 1868 | 1276 | 1132 | 1088 | 224 | 288 | 256 | 6979 |
-| qwen35-4b | 1976 | 1420 | 1164 | 1200 | 320 | 320 | 320 | 7568 |
-| skywork-7b | 1636 | 1016 | 1096 | 1036 | 176 | 224 | 208 | 6992 |
+| dsr1-qwen3-8b | 1976 | 1384 | 1148 | 1088 | 900 | 304 | 304 | 6868 |
+| gptoss-120b-high | 1976 | 1420 | 1180 | 1216 | 964 | 352 | 336 | 7632 |
+| gptoss-120b-low | 1616 | 1152 | 1164 | 1060 | 640 | 288 | 240 | 6992 |
+| gptoss-120b-medium | 1976 | 1420 | 1180 | 1216 | 964 | 320 | 336 | 7488 |
+| olmo3-7b-think | 1868 | 1276 | 1132 | 1088 | 852 | 288 | 256 | 7376 |
+| qwen35-4b | 1976 | 1420 | 1164 | 1200 | 948 | 320 | 320 | 7568 |
+| skywork-7b | 1636 | 1016 | 1096 | 1036 | 592 | 224 | 208 | 6992 |
 
 Labels per group (`labels.parquet`):
 
@@ -366,7 +369,7 @@ Labels per group (`labels.parquet`):
 | recent chunk 1 | 168 | 139 | 104 | 67 | 37 | 35 |
 | recent chunk 2 | 161 | 118 | 105 | 86 | 19 | 13 |
 | recent chunk 3 | 168 | 111 | 89 | 72 | 17 | 22 |
-| recent chunk 4 | 161 | 0 | 0 | 0 | 0 | 0 |
+| recent chunk 4 | 161 | 83 | 61 | 48 | 13 | 22 |
 | recent chunk 5 | 168 | 0 | 0 | 0 | 0 | 0 |
 | recent chunk 6 | 161 | 0 | 0 | 0 | 0 | 0 |
 | pool | 3465 | 0 | 0 | 0 | 0 | 0 |
@@ -375,13 +378,59 @@ Labels per cell, over the groups with labels:
 
 | model_key | rows | families_ok | labelled | robust | spurious | in_between |
 | --- | --- | --- | --- | --- | --- | --- |
-| dsr1-qwen3-8b | 104 | 81 | 63 | 39 | 24 | 18 |
-| gptoss-120b-high | 104 | 84 | 77 | 65 | 12 | 7 |
-| gptoss-120b-low | 104 | 72 | 56 | 33 | 23 | 16 |
-| gptoss-120b-medium | 104 | 84 | 66 | 47 | 19 | 18 |
-| olmo3-7b-think | 104 | 78 | 61 | 44 | 17 | 17 |
-| qwen35-4b | 104 | 84 | 69 | 57 | 12 | 15 |
-| skywork-7b | 104 | 69 | 54 | 37 | 17 | 15 |
+| dsr1-qwen3-8b | 127 | 94 | 74 | 48 | 26 | 20 |
+| gptoss-120b-high | 127 | 97 | 87 | 75 | 12 | 10 |
+| gptoss-120b-low | 127 | 81 | 63 | 38 | 25 | 18 |
+| gptoss-120b-medium | 127 | 97 | 75 | 54 | 21 | 22 |
+| olmo3-7b-think | 127 | 91 | 69 | 48 | 21 | 22 |
+| qwen35-4b | 127 | 97 | 81 | 69 | 12 | 16 |
+| skywork-7b | 127 | 78 | 58 | 38 | 20 | 20 |
+
+## Our labels across cells (LF-12 on Response 4)
+
+From `Response_for_experiments/response_4/labels.parquet`: the labelled pairs (`label_official_cuts`), all from calibration and recent chunks 1-4. LF-12 found all 11 official problems labelled for two or more models agreeing. Here a problem is unanimous when every cell that labels it gives the same label.
+
+Coverage per split:
+
+| split | problems | pairs | robust_pairs | two_or_more_cells | all_robust | all_spurious | unanimous |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| calibration | 28 | 148 | 97 | 28 | 6 | 2 | 8 |
+| recent | 68 | 359 | 273 | 68 | 26 | 3 | 29 |
+| all | 96 | 507 | 370 | 96 | 32 | 5 | 37 |
+
+Per-problem rules scored on the labelled pairs:
+
+| rule | pairs | accuracy |
+| --- | --- | --- |
+| always robust | 507 | 0.730 |
+| majority of the problem's labelled cells, own cell included | 507 | 0.826 |
+| majority of the problem's other labelled cells | 507 | 0.757 |
+
+Agreement per pair of cells, over the problems both label:
+
+| cells | shared_problems | agreement |
+| --- | --- | --- |
+| dsr1-qwen3-8b vs gptoss-120b-high | 67 | 0.642 |
+| dsr1-qwen3-8b vs gptoss-120b-low | 51 | 0.667 |
+| dsr1-qwen3-8b vs gptoss-120b-medium | 57 | 0.719 |
+| dsr1-qwen3-8b vs olmo3-7b-think | 57 | 0.667 |
+| dsr1-qwen3-8b vs qwen35-4b | 64 | 0.750 |
+| dsr1-qwen3-8b vs skywork-7b | 49 | 0.796 |
+| gptoss-120b-high vs gptoss-120b-low | 57 | 0.649 |
+| gptoss-120b-high vs gptoss-120b-medium | 71 | 0.817 |
+| gptoss-120b-high vs olmo3-7b-think | 63 | 0.698 |
+| gptoss-120b-high vs qwen35-4b | 73 | 0.849 |
+| gptoss-120b-high vs skywork-7b | 56 | 0.625 |
+| gptoss-120b-low vs gptoss-120b-medium | 49 | 0.796 |
+| gptoss-120b-low vs olmo3-7b-think | 49 | 0.714 |
+| gptoss-120b-low vs qwen35-4b | 55 | 0.655 |
+| gptoss-120b-low vs skywork-7b | 47 | 0.681 |
+| gptoss-120b-medium vs olmo3-7b-think | 54 | 0.778 |
+| gptoss-120b-medium vs qwen35-4b | 61 | 0.787 |
+| gptoss-120b-medium vs skywork-7b | 49 | 0.735 |
+| olmo3-7b-think vs qwen35-4b | 62 | 0.758 |
+| olmo3-7b-think vs skywork-7b | 45 | 0.800 |
+| qwen35-4b vs skywork-7b | 52 | 0.769 |
 
 ## Response 5 (forward-pass features)
 
@@ -456,7 +505,7 @@ As a classifier on these rows:
 
 ## Gate G-M3 (our labels against `train-main-v2`)
 
-`scripts/m3_gate.py` on `Response_for_experiments/response_4/labels.parquet` (sha256 `358efcd60612e825`), against `train-main-v2` at `23791d9b`, as pre-registered in `protocols/M3_PROTOCOL.md` (frozen decision and Amendment 1). Our label: robust if `max_drop` <= robust_cut, spurious if >= spurious_cut; a row we leave between the cuts counts as a disagreement in kappa. Bootstraps resample templates, 2,000 times, seed 20260927.
+`scripts/m3_gate.py` on `Response_for_experiments/response_4/labels.parquet` (sha256 `a532ca4250af74ab`), against `train-main-v2` at `23791d9b`, as pre-registered in `protocols/M3_PROTOCOL.md` (frozen decision and Amendment 1). Our label: robust if `max_drop` <= robust_cut, spurious if >= spurious_cut; a row we leave between the cuts counts as a disagreement in kappa. Bootstraps resample templates, 2,000 times, seed 20260927.
 
 **G-M3: FAIL** (failed: 1: LOTO kappa >= 0.4; 2: LOTO kappa CI lower bound > 0; 3: Spearman > 0 with CI above 0)
 

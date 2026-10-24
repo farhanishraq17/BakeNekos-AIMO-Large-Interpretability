@@ -3,14 +3,15 @@ and why rewrites were not confirmed.
 
 Why this script exists. Each accept of `giants.py` runs Step D on a view of the panel records: accept-cal
 (grn030, 15 Oct 11:10) on calibration alone, accept-rec<c> on calibration plus recent chunks 1..c
-(accept-rec1 17 Oct 00:59, accept-rec2 17 Oct 20:50, accept-rec3 18 Oct 18:55). So in the g_m1.csv an
+(accept-rec1 17 Oct 00:59, accept-rec2 17 Oct 20:50, accept-rec3 18 Oct 18:55; accept-rec4 21 Oct 00:46 on
+granite2 through response_1/code/cpu_step.py, whose view leaves out hmmt-nov-2025:27, giants.UNCHECKED). So in the g_m1.csv an
 accept prints, `verified`, `confirmed`, `selected` and `survival` cover the records of its view, while
 `candidates` and `passed_checks` count every row of candidates.parquet (recent included) and the typos
 row counts all 672 problems. Every accept rewrites the same derived files, and collect.py 3 copies the
 latest into the response: the committed files are the last accept's (section `gm1` names which, by
 matching the committed g_m1.csv to the accepts' printouts). Earlier accepts' files survive in git where a
-commit took them (EARLIER: accept-cal's at 0225c41, accept-rec1's at 6691fcb; accept-rec2's were never
-committed) and as printouts in the giants logs. This script prints the tables as the accepts printed them,
+commit took them (EARLIER: accept-cal's at 0225c41, accept-rec1's at 6691fcb, accept-rec3's at 9819daa;
+accept-rec2's were never committed) and as printouts in the giants logs. This script prints the tables as the accepts printed them,
 checks each printout against what can be compared with it, then gives the same columns per split, the
 survival verdict against the pre-registered bar (a verdict only on the committed g_m1.csv's view; any
 split or chunk alone is compared with 0.90 descriptively), and the facts behind the verdict:
@@ -99,7 +100,8 @@ ACCEPT_CAL = "0225c41"  # the commit that holds accept-cal's g_m1.csv, variants.
 ACCEPT_REC1 = "6691fcb"  # the commit that holds accept-rec1's (17 Oct update)
 # Earlier accepts whose Step D files a commit took, in order. accept-rec2's never were: accept-rec3 rewrote
 # data/derived/ before collect.py 3 ran again. The latest accept's files are the working tree's.
-EARLIER = {"accept-cal": ACCEPT_CAL, "accept-rec1": ACCEPT_REC1}
+ACCEPT_REC3 = "9819daa"  # the commit that holds accept-rec3's (18 Oct update)
+EARLIER = {"accept-cal": ACCEPT_CAL, "accept-rec1": ACCEPT_REC1, "accept-rec3": ACCEPT_REC3}
 MDT = timezone(timedelta(hours=-6))  # October 2026, before the change to MST on 1 Nov
 BAR = 0.90  # G-M1, quoted from its pre-registration by section `gm1`
 SPLIT = {0: "cal", 1: "rec", 2: "pool"}
@@ -239,7 +241,7 @@ def accept_printouts() -> list[dict]:
         lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
         step = None
         for i, line in enumerate(lines):
-            m = re.match(r"^\[\d\d-\d\d \d\d:\d\d:\d\d\] === step (\S+)$", line)
+            m = re.match(r"^\[\d\d-\d\d \d\d:\d\d:\d\d\] === step (\S+)(?: \(.*\))?$", line)   # cpu_step.py adds a suffix
             if m:
                 step = m.group(1)
             if " cpu: accept --panel-records " in line and i + 1 < len(lines) and lines[i + 1].startswith("| family | candidates"):
@@ -947,8 +949,16 @@ def section_rec(c: int) -> None:
         print(f"- these rows equal the chunk-{c} rows of {step}'s graded file ({commit}, {len(old)} rows), column for "
               f"column: {'yes' if a.equals(b) else 'NO'}")
     vc = v[(v.scope == s) & (v.family != "typos")]
-    print(f"- chunk {c}: verified = passed_checks for every family: "
-          f"{'yes' if (vc.verified == vc.check.eq('ok')).all() else 'NO'}\n")
+    gap = vc[vc.verified != vc.check.eq("ok")]
+    print(f"- chunk {c}: verified = passed_checks for every family: {'yes' if gap.empty else 'NO'}")
+    if not gap.empty:
+        # giants.UNCHECKED: problems whose panel checks never finished, left out of every accept view
+        unchecked = giants_module().UNCHECKED
+        print("  - the candidates where they differ, by problem (passed the checks, not verified): "
+              + ", ".join(f"{pid} {n}" + (" (giants.UNCHECKED: left out of the accept view)" if pid in unchecked else "")
+                          for pid, n in sorted(Counter(gap.problem_id).items()))
+              + "; by family: " + ", ".join(f"{f} {n}" for f, n in sorted(Counter(gap.family).items())))
+    print()
 
     t = gm1_table(v[v.scope == s].drop(columns=["priority", "scope"]))
     print(f"### 7.{c}.1 g_m1 columns, recent chunk {c} only (`pipeline.markdown`)\n")

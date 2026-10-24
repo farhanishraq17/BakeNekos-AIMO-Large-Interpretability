@@ -32,11 +32,11 @@ the small track's board has our `e27k` at 0.86 (12/14), now #2 among several 0.8
 | 14 Oct 2026 | Grader reads gpt-oss's equation boxes (M3 Amendment 2); familiarity checked against the official labels (LF-22); `scripts/m3_gate.py` written |
 | **13–14 Oct 2026** | **First Main-Track uploads** (13 Oct 22:36–23:04 UTC): M11a 0.67 = 14/21, and 8 constant probes that measure the board (LF-24). K-series built from them (`dist/k/`) |
 | 15 Oct 2026 | Calibration accepted and labelled (Responses 3, 4 partial): **G-M1's machine part fails** in all four LLM families (LF-28) |
-| **17 Oct 2026** | **G-M3 run: FAIL** on 24 gated rows (LF-29); the pre-registered consequence is the team's decision |
-| 17–18 Oct 2026 | Recent chunks 1–3 accepted and labelled: 446 labels in all |
-| 19 Oct 2026, 22:50 | User decision: finish recent chunk 4, defer chunks 5–6 and `accept-final`, then end the experiments (`a11aad7`) |
-| 25 Oct 2026 | All responses due back |
-| **27 Oct 2026** | **Freeze**: final method chosen (the Codabench uploads are its container test; Instruction 7 dropped) |
+| **17 Oct 2026** | **G-M3 run on the team machine: FAIL** on 24 gated rows (LF-29) |
+| 19 Oct 2026, 22:50 | **Recent chunks 5–6 deferred** (user decision); the H200 allocation reached its wall at 13:23 MDT |
+| **21 Oct 2026** | **GPU runs end.** Chunk 4 accepted without `hmmt-nov-2025:27` (user decision); Responses 3 and 4 final. The labels mostly disagree across cells (LF-30) |
+| **23 Oct 2026** | A short re-run ("run on all gpus"): hmmt-nov-2025:27's last DeepSeek checks and `accept-rec4b` finished; recent chunks 5–6 re-opened and stopped by the user at 21:27 with no accept. Labels: **507 pairs over 96 problems**; G-M1 still fails; G-M3 unchanged (24 Oct) |
+| **27 Oct 2026** | **Freeze**: final method chosen (the Codabench uploads are its container test; Instruction 7 dropped 15 Oct) |
 | 1 Nov 2026, 12:55 UTC | Codabench submissions close |
 | 15 Nov 2026 | Technical report and open-source code due (no Main-Track paper content until the team lifts the rule in `CLAUDE.md`) |
 
@@ -64,15 +64,19 @@ Ten lines of state, for whoever picks this up.
 4. **Robustness is a property of the problem, not the model** (LF-12: 11 of 11 shared problems
    agree; a per-problem oracle scores 0.986 against 0.732 for always-robust).
 5. **Effort barely matters** (LF-13: 2 flips in 22 comparisons, both at `low`).
-6. **Our labels exist, and both gates on them fail.** Instructions 3–4 have labelled calibration
-   and recent chunks 1–3: 446 labels (322 robust, 124 spurious). Chunk 4 is the last; chunks 5–6
-   and the pool are deferred (user decisions, 13 and 19 Oct). **G-M1 fails** (LF-28): all four
-   LLM-written families are below 0.90 survival, partly because panel-qwen answers without
-   `\boxed{}`. **G-M3 fails** (LF-29): LOTO kappa 0.200 on 24 gated rows, and our labels lean
-   spurious.
+6. **Our labels are in, and both gates on them fail.** 507 labelled pairs over 96 problems (28
+   calibration, 68 recent; LF-30), by the organizers' own procedure on the friend's GPUs. Every GPU
+   run has ended (21 Oct; a short re-run stopped on 23 Oct); recent chunks 5–6 have no accept, and
+   the pool has no checked rewrites.
+   - **G-M1 fails** (LF-28): all four LLM families are below 0.90 survival, much of it panel-qwen
+     answering without `oxed{}`.
+   - **G-M3 fails** (LF-29): LOTO kappa 0.200 on 24 gated rows; all 16 of our robust labels match
+     the official ones, 6 of our 8 spurious do not.
+   - **Only 37 of the 96 problems get one label from every cell** (LF-30), against LF-12's 11 of 11
+     on the official labels.
 7. **G-M3's pre-registered consequence is "stop using our labels; ship M11a"** (§5), and G-M1's
-   ("drop the family") would leave no labels at all. Both are the team's call. They must not be
-   settled by trying families or cut points against the official labels (leakage guard).
+   ("drop the family") would leave no labels at all. Both are the team's call (§7). They must not
+   be settled by trying families or cut points against the official labels (leakage guard).
 8. **The test budget has not moved:** one GPU, 3600 s, all five models, every problem. The four
    small models run every candidate shape in at most 69 s (Response 6). **gpt-oss-120b does not
    load on one card in the pinned image** (no `kernels`, bf16, 217.6 GiB; LF-21), so nothing that
@@ -82,11 +86,15 @@ Ten lines of state, for whoever picks this up.
    and experiment; `scripts/pipeline.py` makes the inputs, every prompt, seed, grade, acceptance
    and label; the friend executes the request files and decides only GPU usage. Re-running the
    pipeline on the returned records regenerates every table.
-10. **Next for the team** (freeze 27 Oct, uploads close 1 Nov): decide what G-M1 and G-M3 mean
-    for M11b (LF-28, LF-29); read the 50 variants in `response_3/human_check.md`; upload K14–K18
-    (built 15 Oct, `dist/k/`; `submission/board.csv` has no upload after 15 Oct) and log every
-    score; ask the organizers the §7 questions. Familiarity in `e27k`'s direction fails on the
-    official rows (LF-22) but works on the board (LF-24): choose by both.
+10. **Next for the team** (freeze 27 Oct, uploads close 1 Nov):
+    - decide what G-M1 and G-M3 mean for M11b (LF-28 to LF-30);
+    - read the 50 variants in `response_3/human_check.md`;
+    - upload K14–K18 (built 15 Oct, `dist/k/`; `submission/board.csv` has no upload after
+      15 Oct) and log every score;
+    - ask the organizers the §7 questions.
+
+    Familiarity in `e27k`'s direction fails on the official rows (LF-22) but works on the board
+    (LF-24): choose by both.
 
 ---
 
@@ -211,10 +219,10 @@ The test-time shapes, cheapest first, as Instruction 6 measured them (LF-21):
 | ID | Question | Instruction | Gate | Status |
 | --- | --- | --- | --- | --- |
 | **M0** | Do the models give usable answers at the chosen settings? | 1 | G-M0 | **done, passed** (LF-19) |
-| **M1** | Rewrites in the five official families, answer-preserving | 3 | G-M1 | calibration and recent chunks 1–3 accepted; chunk 4 last; **machine part fails** (LF-28) |
-| **M2** | Labels for up to 177 problems × 7 cells, official procedure | 2 + 4 | — | base done (LF-20); 446 labels through recent chunk 3 |
-| **M3** | **Do our labels agree with the official ones?** | team, on 4 | **G-M3** | **run 17 Oct: FAIL** (LF-29); consequence undecided |
-| **M4** | Problem-level predictor at n ≤ 177; does the invariance hold? | team, on 4 + 5 | G-M4 | after 4 |
+| **M1** | Rewrites in the five official families, answer-preserving | 3 | G-M1 | **done** (Response 3, updated 23 Oct): calibration + recent chunks 1–4; chunks 5–6 partly checked, no accept; pool deferred. **Machine part fails on all four LLM families** (LF-28); team decision and human check open |
+| **M2** | Labels for up to 177 problems × 7 cells, official procedure | 2 + 4 | — | **done** (Responses 2, 4): 507 labelled pairs over 96 problems (LF-30) |
+| **M3** | **Do our labels agree with the official ones?** | team, on 4 | **G-M3** | **run 17 and 24 Oct: FAIL** (LF-29); consequence undecided |
+| **M4** | Problem-level predictor at n ≤ 177; does the invariance hold? | team, on 4 + 5 | G-M4 | descriptive cross-cell agreement 0.625–0.849 per pair of cells (LF-30); G-M4's bar cannot pass on these labels |
 | **M5** | Is conditioning on effort worth anything? | team, on 4 | — | after 4 |
 | **M6** | gpt-oss-120b internals: layer probes, MoE router statistics | team, on 5 | G-M6 | features in; report-only while gpt-oss cannot load at test time (LF-21) |
 | **M7** | Do internals move under `typos` rewrites, and does that predict? | team, on 5 | G-M7 | features in; analysis after 4 |
@@ -321,15 +329,14 @@ Fixed before the runs they judge. A gate that fails is a result, not a setback.
 | Window | GPU side | Team |
 | --- | --- | --- |
 | 10–13 Oct | **Done:** Instructions 1, 2, 5, 6 (all ran at once from 10 Oct) | **Done 13–14 Oct:** responses read, grading amended, M3 gate script, familiarity check; **M11a uploaded (0.67) and 8 board probes read** (LF-24) |
-| 13–19 Oct | **Done:** Instruction 3's checks on calibration and recent chunks 1–3; Instruction 4 labelled them | **Done:** G-M1's machine part (fails, LF-28). **Open:** read `human_check.md` |
-| 17–22 Oct | — | **Done 17 Oct:** G-M3 run, fails (LF-29). **Open:** decide its consequence |
-| 22–25 Oct | Recent chunk 4, the last (chunks 5–6 deferred 19 Oct) | M4–M7 on the labels that exist, if the gate decision keeps them; build M11b |
-| **25–27 Oct** | — | **Freeze 27 Oct** |
+| 13–23 Oct | **Done:** Instruction 3's rewrite checks (calibration, recent chunks 1–4; chunks 5–6 deferred 19 Oct, re-opened and stopped with no accept 23 Oct); Instruction 4 on every accepted group. Runs ended 21 Oct; a short re-run on 23 Oct finished chunk 4 | **Done:** G-M1's machine part (fails, LF-28); G-M3 (fails, LF-29). **Open:** read `human_check.md`; decide both gates |
+| 24–27 Oct | — | The generalisation rule's label check, if the gate decision keeps our labels; build M11b; **freeze 27 Oct** |
 | 28–31 Oct | — | Final uploads by 31 Oct (the last upload is the final pick) |
 | 1–15 Nov | — | Report (Small track; Main Track only if the team lifts the rule) |
 
 If time runs short, the order of sacrifice is: recent chunks not yet accepted, then M6/M7 report
-figures, never the calibration labels. The pool's labels were already given up on 13 Oct.
+figures, never the calibration labels. The pool's labels were given up on 13 Oct, and recent
+chunks 5–6 on 19 Oct (a re-run on 23 Oct was stopped before any of their accepts).
 
 ### Submissions: 10 a day, read as cases of 21
 
@@ -385,8 +392,11 @@ the board is that test.
    failed run, the error behind its "?" icon.
 2. **Read the 50 variants** in `Response_for_experiments/response_3/human_check.md` (G-M1's human
    part). Half an hour; the only human-verified link in the label chain.
-3. **Decide G-M1 and G-M3** (LF-28, LF-29): whether the pre-registered consequences stand, and
-   with them whether M11b uses our labels at all.
+3. **Decide G-M1 and G-M3** (LF-28 to LF-30): whether the pre-registered consequences stand, and
+   with them whether M11b uses our labels at all. For G-M1 the rule as written ("drop the
+   family") leaves no pair with 3 families, so no labels; the alternatives are to keep the
+   families and report the miss, or to pre-register a grader change for panel-qwen's format and
+   score survival again. G-M3 ran on the team machine (17 and 24 Oct) and fails.
 4. **Ask the organizers** (Discord or aimo.interp@gmail.com) two questions, ready to paste:
    - "In the evaluation image, does `openai/gpt-oss-120b` load in MXFP4 on the one RTX PRO 6000? With
      getting-started's `Dockerfile.competition` (transformers 5.13.0, no `kernels` package),

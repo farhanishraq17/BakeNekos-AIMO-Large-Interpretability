@@ -284,7 +284,7 @@ def runs(log: Path) -> list[dict]:
                 run.update(end=t2, how="result", result=r.group(3))
                 break
             if msg2.startswith("=== step") or msg2.startswith("giants: "):
-                again = msg2.startswith("giants: ") or msg2 == f"=== step {step}"
+                again = msg2.startswith("giants: ") or step_name(msg2) == step
                 run.update(end=t2, how="restart" if again else "next step", next_line=msg2[:90])
                 break
             if msg2.startswith(f"SERVER DIED in {step} "):
@@ -308,8 +308,15 @@ def all_runs() -> list[dict]:
     return sorted((r for log in giants_logs() for r in runs(log)), key=lambda r: r["sent_at"])
 
 
+def step_name(msg: str) -> str | None:
+    """The step a `=== step <name>` line starts. cpu_step.py (accept-rec4, run with no giants node alive)
+    adds a "(cpu_step.py, lease ...)" suffix to it."""
+    m = re.match(r"=== step (\S+)(?: \(.*\))?$", msg)
+    return m.group(1) if m else None
+
+
 def step_lines(name: str) -> list[tuple[str, datetime]]:
-    return [(node_of(log), t) for log in giants_logs() for t, msg in events(log) if msg == f"=== step {name}"]
+    return [(node_of(log), t) for log in giants_logs() for t, msg in events(log) if step_name(msg) == name]
 
 
 # ---------------------------------------------------------------------------------------------
@@ -474,9 +481,9 @@ def lease(name: str) -> str | None:
 
 
 def deferred() -> set[str]:
-    """giants.py's DEFERRED set, read from its text (giants.py cannot be imported without vLLM)."""
-    m = re.search(r"^DEFERRED = \{(.*?)\}", GIANTS_PY.read_text(), re.M)
-    return set(re.findall(r'"([^"]+)"', m.group(1))) if m else set()
+    """giants.py's DEFERRED set as the module builds it (the pool, then recent chunks 5-6, accept-final and
+    pv-rec4-deepseek-h2 by later `|=` lines), through steps.giants_module."""
+    return set(S.giants_module().DEFERRED)
 
 
 def step_order() -> list[str]:
@@ -486,7 +493,14 @@ def step_order() -> list[str]:
 
 
 def status(name: str) -> str:
-    return marker(name) or lease(name) or ("deferred (giants.py DEFERRED)" if name in deferred() else "pending")
+    """A deferred step's lease, if one is left from a run before the deferral, is no longer taken over by
+    any node (giants.runnable skips DEFERRED): it is shown after the deferral, as what the last run left."""
+    if marker(name):
+        return marker(name)
+    if name in deferred():
+        left = lease(name)
+        return "deferred (giants.py DEFERRED)" + (f"; lease left by its last run, " + left.split(": ", 1)[1] if left else "")
+    return lease(name) or "pending"
 
 
 # ---------------------------------------------------------------------------------------------
@@ -549,7 +563,7 @@ def section_steps() -> None:
         for i, (t, msg) in enumerate(ev):
             if not msg.startswith("=== step accept-"):
                 continue
-            name = msg.split()[-1]
+            name = step_name(msg)
             print(f"### {name} on {node_of(log)} ({status(name)})\n\n```text")
             print(f"[{t.strftime('%m-%d %H:%M:%S')}] {msg}")
             with open(log, encoding="utf-8", errors="replace") as fh:
@@ -569,15 +583,21 @@ def section_steps() -> None:
                 split, ch = view.split("-")[:2]
                 split, ch = int(split), (None if ch == "None" else int(ch))
                 # giants.panel_records_through's filter: splits <= split, and of the recent split chunks <= ch
-                inside = (lambda r: int(r["priority"]) <= split and (ch is None or int(r["priority"]) != 1
-                                                                      or chunk_of(r["problem_id"]) <= ch))
+                # and, since 21 Oct, every record of a giants.UNCHECKED problem (chunk 4's hmmt-nov-2025:27):
+                # no earlier view held a chunk-4 problem, so the filter is the same for every accept
+                unchecked = S.giants_module().UNCHECKED
+                in_split = (lambda r: int(r["priority"]) <= split and (ch is None or int(r["priority"]) != 1
+                                                                        or chunk_of(r["problem_id"]) <= ch))
+                inside = (lambda r: r["problem_id"] not in unchecked and in_split(r))
                 print(f"- The accept ran on a view of the merged records, `.accept-view-{view}`: records of splits <= {split}"
                       + (f", of the recent split only chunks <= {ch}" if ch is not None else "")
                       + " (giants.panel_records_through). Its last field is the pid of the giants.py that ran it.")
                 for model in S.MODELS[:3]:
                     before = [r for r in parts("panel_variants", model) if r["_t"] <= cpu_t and not r.get("error")]
                     later = [r for r in before if not inside(r)]
-                    by = Counter("pool" if int(r["priority"]) == 2 else f"rec{chunk_of(r['problem_id'])}" for r in later)
+                    by = Counter("pool" if int(r["priority"]) == 2 else f"rec{chunk_of(r['problem_id'])}"
+                                 + (f" {r['problem_id']} (giants.UNCHECKED)" if r["problem_id"] in unchecked and in_split(r) else "")
+                                 for r in later)
                     print(f"- {model}: error-free records outside the view already in the parts at {mdt(cpu_t)}, which "
                           f"the view left out: {len(later):,}" + (f" ({fmt_counter(by)})" if later else "")
                           + f"; inside it: {sum(1 for r in before if inside(r)):,}")
@@ -793,13 +813,17 @@ def section_interruptions() -> None:
                  "fp8 - bf16", "tolerance", "answer ok", "check ok"], rows))
     old = checks.get("check-deepseek-1014131217.json")
     if old:
-        print("\nThe 14 Oct bf16 reference survives only as that check's `nll_bf16` (the file was rewritten on 15 Oct). "
-              "Two bf16 servers on placement 2, a day apart, scored the same answers:\n")
+        # The columns are named after the reference file as it is now: giants rewrites it at each bf16 reference
+        # run (15 Oct, and again 19 Oct 07:01 on grn030), so a fixed "15 Oct" label would misname later values.
+        day = mdt(S.utc(ref["utc"]))[:6]
+        print(f"\nThe 14 Oct bf16 reference survives only as that check's `nll_bf16` (deepseek_bf16_ref.json has been "
+              f"rewritten since; the current file is from {mdt(S.utc(ref['utc']))}, placement {ref.get('placement')}). "
+              f"Two bf16 servers scored the same answers, 14 Oct and {day}:\n")
         prev = {r["request_id"]: r["nll_bf16"] for r in old["records"]}
         rows = [[r["request_id"].split("|", 2)[2], r["answer_tokens"], f"{prev[r['request_id']]:.5f}", f"{r['nll']:.5f}",
                  f"{r['nll_repeat']:.5f}", f"{r['nll'] - prev[r['request_id']]:+.5f}"]
                 for r in ref["records"] if r["request_id"] in prev]
-        print(table(["answer", "answer tokens", "bf16 14 Oct", "bf16 15 Oct", "15 Oct repeat", "15 Oct - 14 Oct"], rows))
+        print(table(["answer", "answer tokens", "bf16 14 Oct", f"bf16 {day}", f"{day} repeat", f"{day} - 14 Oct"], rows))
 
     print("\n### observations.md entries since the draft about the giants (line: first 240 characters)\n")
     obs = (FLEET / "observations.md").read_text(encoding="utf-8").splitlines()
@@ -1009,6 +1033,8 @@ def cell(name: str) -> str:
     if mk.exists():
         f = mk.read_text().split()
         st = f"done {mdt(S.utc(f[0]))} ({short_node(f[2]) if len(f) > 2 else '?'})"
+    elif name in deferred():
+        st = "deferred"
     elif (STATE / f"{name}.lease").is_dir():
         d = STATE / f"{name}.lease"
         owner = (d / "token").read_text().split("|")[0] if (d / "token").exists() else "?"
@@ -1314,6 +1340,11 @@ def simulate_live(nodes: list[dict], rate_of, load: dict, accept_s: float, todo:
 
 def section_forecast() -> None:
     print(f"## Forecast, not a measurement: the remaining steps against grn030's allocation's end (read {mdt(NOW)})\n")
+    left = [s for s in step_order() if not marker(s) and s not in deferred()]
+    if not left:
+        print("Nothing is left to run: every rewrite-check and accept step is done or deferred (giants.py DEFERRED). "
+              "No forecast.\n")
+        return
     end = squeue_end("2063860")
     if end is None:
         print("squeue gave no end time for job 2063860: no forecast\n")

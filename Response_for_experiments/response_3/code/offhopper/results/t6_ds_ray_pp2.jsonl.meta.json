@@ -1,0 +1,46 @@
+{
+ "utc": "2026-10-19T21:36:17Z",
+ "label": "ds-ray-pp2",
+ "url": "http://127.0.0.1:18112",
+ "host": "grn082",
+ "job": "2184874",
+ "cuda_visible_devices": "0,1,2,3",
+ "model": "deepseek-ai/DeepSeek-R1-0528",
+ "served": {
+  "object": "list",
+  "data": [
+   {
+    "id": "deepseek-ai/DeepSeek-R1-0528",
+    "object": "model",
+    "created": 1792445732,
+    "owned_by": "vllm",
+    "root": "$AIMO_TESTWORK/ds-trunc",
+    "parent": null,
+    "max_model_len": 73728,
+    "permission": [
+     {
+      "id": "modelperm-8e642a57be4e6efc",
+      "object": "model_permission",
+      "created": 1792445732,
+      "allow_create_engine": false,
+      "allow_sampling": true,
+      "allow_logprobs": true,
+      "allow_search_indices": false,
+      "allow_view": true,
+      "allow_fine_tuning": false,
+      "organization": "*",
+      "group": null,
+      "is_blocking": false
+     }
+    ]
+   }
+  ]
+ },
+ "prompts": "$AIMO_TEST/prompts_ds.jsonl",
+ "prompts_sha256": "490a1e2d0e9716024d63cc9168ea67a6f8c64809e27782d305f33674882326fb",
+ "repeat": 2,
+ "items": 64,
+ "errors": 0,
+ "seconds": 44.9,
+ "out_sha256": "68fb6db0d79d94259f1ed11022128b4cc75db7c294fe9c97b43ec69340c0eea8"
+}

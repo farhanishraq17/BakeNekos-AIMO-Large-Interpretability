@@ -94,8 +94,9 @@ FATAL = re.compile(rb"OutOfMemoryError|CUDA out of memory|WorkerProc hit an exce
 # either node may take (pv-rec4-deepseek-h2) and lets grn030 take chunk 5's GLM checks before its
 # DeepSeek ones. Every other step is the same in all four. The rtxray role (18 Oct) only lets one
 # more role run GLM's recent checks and the recent accepts: no step's name or requests change, so
-# nodes with and without it run the same step list, version 4.
-STEPS_VERSION = 4
+# nodes with and without it run the same step list, version 4. Version 5 (23 Oct) adds accept-rec4b,
+# chunk 4's second accept once h2 is done, before accept-rec5.
+STEPS_VERSION = 5
 
 
 class Abandon(RuntimeError):
@@ -153,12 +154,15 @@ def panel_records_through(split: int, chunk: int | None = None) -> Path:
     view = STATE / f".accept-view-{split}-{chunk}-{HOST}-{os.getpid()}"
     shutil.rmtree(view, ignore_errors=True)
     view.mkdir(parents=True)
+    skip = unchecked()
     for path in sorted((DATA / "records" / "panel_variants").glob("*.jsonl")):
         with open(path, encoding="utf-8") as src, open(view / path.name, "w", encoding="utf-8") as dst:
             for line in src:
                 if not line.strip():
                     continue
                 r = json.loads(line)
+                if r["problem_id"] in skip:
+                    continue
                 if int(r["priority"]) <= split and (chunk is None or int(r["priority"]) != 1
                                                     or chunk_of(r["problem_id"]) <= chunk):
                     dst.write(line)
@@ -200,6 +204,9 @@ H_SHARE = 60
 # part r can also take some of part h). Scheduling only: the requests are the same.
 H2_PROBLEMS = frozenset({"hmmt-nov-2025:27", "hmmt-nov-2025:5"})
 H2_CHUNK = 4
+# accept-rec4 ran on 21 Oct without part h2's last problem (UNCHECKED); this second accept of chunk 4
+# runs once h2 is done (STEPS_VERSION 5), and the next chunk's accept waits for it
+REACCEPT = f"accept-rec{H2_CHUNK}b"
 
 
 def part_of(problem_id: str) -> str:
@@ -260,9 +267,13 @@ def rec_chunk(c: int) -> list[dict]:
                                                PV, roles=(H200, RTX, RTXRAY), prefer=(H200, RTX), part="h2", chunk=c))
     if c == 5:             # GLM has no other host: grn030's last hours go to it first (version 4);
         steps = [qwen, glm, dsr, dsh]   # DeepSeek's two parts after it share one load, as before
-    prev = "accept-cal" if c == 1 else f"accept-rec{c - 1}"
-    return steps + [cpu(f"accept-rec{c}", accept_and_request(1, chunk=c), deps=[prev] + [s["name"] for s in steps],
-                        roles=(H200, RTX, RTXRAY))]
+    prev = {1: "accept-cal", H2_CHUNK + 1: REACCEPT}.get(c, f"accept-rec{c - 1}")
+    deps = [prev] + [s["name"] for s in steps if not (c == H2_CHUNK and s["part"] == "h2")]
+    accepts = [cpu(f"accept-rec{c}", accept_and_request(1, chunk=c), deps=deps, roles=(H200, RTX, RTXRAY))]
+    if c == H2_CHUNK:      # accept-rec4 ran without h2 (21 Oct); its re-accept judges h2's problem too (23 Oct)
+        accepts.append(cpu(REACCEPT, accept_and_request(1, chunk=c), deps=[f"accept-rec{c}", f"pv-rec{c}-deepseek-h2"],
+                           roles=(H200, RTX, RTXRAY)))
+    return steps + accepts
 
 
 # In order of preference on h200. DeepSeek's calibration checks stay whole and go to h200 (~12 h
@@ -295,14 +306,15 @@ ORDER = {H200: [s["name"] for s in STEPS],
                *[n for c in range(1, REC_CHUNKS + 1)
                  for n in ((f"pv-rec{c}-qwen", f"pv-rec{c}-deepseek-r") if c % 2 else
                            (f"pv-rec{c}-deepseek-r",) + ((f"pv-rec{c}-deepseek-h2",) if c == H2_CHUNK else ())
-                           + (f"pv-rec{c}-qwen",)) + (f"pv-rec{c}-deepseek-h", f"accept-rec{c}")],
+                           + (f"pv-rec{c}-qwen",)) + (f"pv-rec{c}-deepseek-h", f"accept-rec{c}")
+                 + ((REACCEPT,) if c == H2_CHUNK else ())],
                "pv-pool-qwen", "pv-pool-deepseek", "accept-final"],
          A100: ["pv-cal-qwen", *[f"pv-rec{c}-qwen" for c in range(1, REC_CHUNKS + 1)]],
          RTXRAY: [n for c in range(1, REC_CHUNKS + 1)
                   for n in ((f"pv-rec{c}-deepseek-r", f"pv-rec{c}-deepseek-h", f"pv-rec{c}-glm") if c % 2 else
                             (f"pv-rec{c}-glm", f"pv-rec{c}-deepseek-r")
                             + ((f"pv-rec{c}-deepseek-h2",) if c == H2_CHUNK else ()) + (f"pv-rec{c}-deepseek-h",))
-                  + (f"accept-rec{c}",)]}
+                  + (f"accept-rec{c}",) + ((REACCEPT,) if c == H2_CHUNK else ())]}
 assert all(s["name"] in ORDER[r] for s in STEPS for r in s["roles"])
 assert all(r in s["roles"] for r, names in ORDER.items() for s in STEPS if s["name"] in names)  # and no other
 FILES = {"smoke": "smoke.jsonl", "panel_originals": "panel_originals.jsonl", "generation": "generation.jsonl",
@@ -319,6 +331,31 @@ DEFERRED = {"pv-pool-glm", "pv-pool-deepseek", "pv-pool-qwen"}
 # whose deps would otherwise all be settled and which would accept over unfinished splits.
 DEFERRED |= {n for c in (5, 6) for n in (f"pv-rec{c}-glm", f"pv-rec{c}-deepseek-r", f"pv-rec{c}-deepseek-h",
                                          f"pv-rec{c}-qwen", f"accept-rec{c}")} | {"accept-final"}
+# User decision, 21 Oct ~00:42 (runner session): "Close chunk 4 now". pv-rec4-deepseek-h2's last 59
+# requests, all hmmt-nov-2025:27's, had run on no host since the 16-stage rtxray set lost grn075 on 20 Oct
+# 02:57. The decision was put to the user as "no DeepSeek host before ~27 Oct", which was wrong: the held
+# cards (7 x RTX PRO 6000 + 16 x 4000) could again make that 16-stage layout. Told so at ~01:40, the user
+# kept the decision ("Keep it closed, push now"; observations.md, 21 Oct). So the step is deferred and
+# that problem's rewrites go to no accept unchecked: panel_confirms takes each panel model's modal answer
+# over the samples present, and five of its 16 rewrites have one DeepSeek sample of 4. Every accept view
+# leaves the problem's panel records out (they stay in the part files), so none of its rewrites counts
+# as verified or confirmed, and survival counts only fully checked rewrites. accept-final reads every
+# record without a view: it is deferred, and would have to drop UNCHECKED too.
+DEFERRED |= {"pv-rec4-deepseek-h2"}
+UNCHECKED = frozenset({"hmmt-nov-2025:27"})
+# 23 Oct ~16:10 (runner session): the user asked to "run on all gpus using /gpu_use" and, asked what to
+# run, gave no preference. The runner re-opened the work deferred on 19 and 21 Oct: chunk 4's last
+# DeepSeek checks (pv-rec4-deepseek-h2, then accept-rec4b, which judges hmmt-nov-2025:27 with them) and
+# recent chunks 5-6. The pool and accept-final stay deferred: they come after chunk 6, whose GLM and
+# DeepSeek checks cannot end before 1 Nov on the cards held (no H200 node since 19 Oct).
+DEFERRED -= {"pv-rec4-deepseek-h2"} | {n for c in (5, 6) for n in (
+    f"pv-rec{c}-glm", f"pv-rec{c}-deepseek-r", f"pv-rec{c}-deepseek-h", f"pv-rec{c}-qwen", f"accept-rec{c}")}
+
+
+def unchecked() -> frozenset[str]:
+    """The problems every accept view leaves out: UNCHECKED until pv-rec4-deepseek-h2 has finished, then
+    none, since that problem's rewrites are then checked by all three panel models."""
+    return frozenset() if done("pv-rec4-deepseek-h2") else UNCHECKED
 
 
 def requests_for(model_key: str, parts, part: str | None = None,
@@ -607,13 +644,21 @@ def rtx_placements(model_key: str) -> list[dict]:
     heads x KV splits x 513 fp32 for logits: 32 GiB at 128 sequences ran out of memory, ~8 GiB at 32
     fits, with 780,672 tokens of KV cache and ~270 tok/s at 32 running (measured 12 Oct). With an fp8
     cache (kv_for; checked by Node.load) the first placement runs 40 sequences: ~2 GiB more buffer,
-    ~0.98M tokens of cache where 32 used ~0.49M on average (18 Oct). GLM-5.1 and Kimi-K2 have none."""
+    ~0.98M tokens of cache where 32 used ~0.49M on average (18 Oct). GLM-5.1 and Kimi-K2 have none.
+    NCCL's peer-to-peer copies are off: on grn072 (23 Oct; 8 x RTX PRO 6000 Max-Q over PCIe, two
+    sockets) DeepSeek died at its first batch three times with them on (an illegal memory access in
+    deepgemm_moe_permute, a CUBLAS internal error), and with NCCL_P2P_DISABLE=1 alone the same
+    command answered 32 of 32 test prompts (aimo_logs/ds_grn072_test.sh). The Ray nodes run without
+    them already (ray_rtx_node.sh)."""
     good, _ = node_gpus()
+    nop2p = {"NCCL_P2P_DISABLE": "1"}
     if model_key == "panel-qwen":
-        return [dict(gpus=good, tp=1, pp=len(good), seqs=512, mem=0.90, extra=["--max-num-batched-tokens", "4096"]),
-                dict(gpus=good, tp=1, pp=len(good), seqs=256, mem=0.85, extra=["--max-num-batched-tokens", "2048"])]
+        return [dict(gpus=good, tp=1, pp=len(good), seqs=512, mem=0.90, env=nop2p,
+                     extra=["--max-num-batched-tokens", "4096"]),
+                dict(gpus=good, tp=1, pp=len(good), seqs=256, mem=0.85, env=nop2p,
+                     extra=["--max-num-batched-tokens", "2048"])]
     if model_key == "panel-deepseek":
-        bf16 = dict(gpus=good, tp=len(good), pp=1, seqs=32, mem=0.94,
+        bf16 = dict(gpus=good, tp=len(good), pp=1, seqs=32, mem=0.94, env=nop2p,
                     extra=["--decode-context-parallel-size", str(len(good)), "--max-num-batched-tokens", "2048"])
         fp8 = dict(bf16, seqs=40, kv="fp8", extra=[*bf16["extra"], "--kv-cache-dtype", "fp8"])
         return ([] if kv_dropped(model_key, RTX) else [fp8]) + [bf16]

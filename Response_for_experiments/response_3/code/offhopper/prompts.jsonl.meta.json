@@ -1,0 +1,80 @@
+{
+ "utc": "2026-10-18T09:25:39Z",
+ "model_key": "panel-glm",
+ "hf_id": "zai-org/GLM-5.1-FP8",
+ "requests_file": "$AIMO_REPO/data/requests/panel_variants.jsonl",
+ "requests_sha256": "3cfa6492e682cd6cccf27b53039f03c252966d8e8a339900e71a1d66a378700e",
+ "long_source": [
+  "$AIMO_REPO/data/fleet/parts/panel_originals/panel-glm/grn030-2063860-giants.jsonl"
+ ],
+ "n_short": 24,
+ "short_distinct": true,
+ "chunks": [
+  5,
+  6
+ ],
+ "n_long": 8,
+ "min_tokens": 3000,
+ "max_tokens": 12000,
+ "short_prompt_tokens": [
+  526,
+  522,
+  528,
+  520,
+  528,
+  505,
+  540,
+  564,
+  511,
+  503,
+  488,
+  488,
+  488,
+  478,
+  308,
+  309,
+  305,
+  315,
+  308,
+  281,
+  281,
+  242,
+  258,
+  249
+ ],
+ "long_tokens": [
+  [
+   109,
+   10065
+  ],
+  [
+   41,
+   7930
+  ],
+  [
+   115,
+   11314
+  ],
+  [
+   125,
+   3103
+  ],
+  [
+   107,
+   8612
+  ],
+  [
+   83,
+   4329
+  ],
+  [
+   58,
+   6160
+  ],
+  [
+   144,
+   8542
+  ]
+ ],
+ "prompts_sha256": "034ba15a7c7a629673574b007fe7a77ce4c2b7c681ee27b4bd7a3de55d9a1a19"
+}

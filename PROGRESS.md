@@ -4,16 +4,20 @@ Narrative log of what was built and measured. Findings are numbered **LF-n**, se
 the small track's `PROGRESS.md`. Every number comes from a script in this folder; the tables
 behind them are in `RESULTS.md` (regenerate with `scripts/write_results.py`).
 
-## 1. What exists (21 Oct 2026)
+**Numbering on `IQ-BRANCH`:** LF-24 to LF-27 are the board findings, which `main` lacks. So
+`main`'s LF-24 (G-M1) is LF-28 here, and `main`'s LF-25 (our labels across cells) is LF-30; G-M3
+is LF-29. `FINDINGS.md`, written on `main`, uses `main`'s numbers.
+
+## 1. What exists (24 Oct 2026)
 
 | Piece | What it does |
 | --- | --- |
 | `scripts/pipeline.py` | The labelling programme on CPU: pinned inputs (672 problems, typos rewrites, generator exemplars), every request file the GPU side runs, grading, panel keys, candidate checks and acceptance, variant-phase requests, labels. `scripts/test_pipeline.py` checks it end to end |
 | `jobs/forward.py` | Forward-pass features (familiarity, hidden states, gpt-oss router statistics) and the evaluation-container budget audit, loading models exactly as a submission does |
-| `Instructions_for_experiments/` | What the friend's GPUs run (Instructions 1–6); answers land in `Response_for_experiments/` (Responses 1, 2, 5, 6 final; 3 and 4 partial, through recent chunk 3) |
-| `scripts/m3_gate.py` | Gate G-M3 as `protocols/M3_PROTOCOL.md` pre-registers it, on Response 4's `labels.parquet` (LF-29); `scripts/test_m3_gate.py` checks it on synthetic data |
+| `Instructions_for_experiments/` | What the friend's GPUs run (Instructions 1–6); answers land in `Response_for_experiments/` (all six in; Responses 3 and 4 final on 21 Oct and updated on 23 Oct after a short re-run the user stopped; every GPU run has ended) |
+| `scripts/m3_gate.py` | Gate G-M3 as `protocols/M3_PROTOCOL.md` pre-registers it, run on the team machine on Response 4's `labels.parquet` (LF-29); `scripts/test_m3_gate.py` checks it on synthetic data |
 | `scripts/familiarity_check.py` | Response 5's familiarity scores against the 71 official labels (LF-22) |
-| `scripts/download_data.py`, `scripts/build_items.py`, `scripts/write_results.py` | The `aimo-interp` mirror, the L1 panel item list, and `RESULTS.md`, which carries every response's values, G-M1 and G-M3 |
+| `scripts/download_data.py`, `scripts/build_items.py`, `scripts/write_results.py` | The `aimo-interp` mirror, the L1 panel item list, and `RESULTS.md`, which carries every response's values, G-M1, G-M3 and the cross-cell check of our labels (LF-30) |
 | `submission/make_m11a.py`, `submission/test_m11a.py` | The first Main-Track ZIP and its CPU test |
 | `submission/make_probes.py`, `submission/make_k.py`, `submission/board.csv`, `scripts/board_probes.py` | The 8 constant board probes and the K-series ZIPs (`dist/probes/`, `dist/k/`), every upload's score, and their reading as cases of 21 (LF-24 to LF-27) |
 
@@ -423,26 +427,34 @@ K18 ranks Olmo's and DeepSeek's by Qwen's. K15–K18 load a model other than the
 `model_id` from the worker cache; whether the final submission may do so is the organizers'
 question 2 (`PLAN.md` §7).
 
-**LF-28. G-M1's machine part fails: every LLM-written family is below the 0.90 survival bar.**
-Responses 3 and 4 (partial, through recent chunk 3; `RESULTS.md`, "Response 3"). Survival is
-confirmed / verified over the accepted groups: rephrase 0.880, rename 0.807, distract 0.804, domain
-0.739. On calibration alone it is 0.870, 0.815, 0.779 and 0.658. Per group, a family clears 0.90
-only four times (rephrase in chunks 2 and 3, distract in chunk 2, rename in chunk 3), so the
-failure is not one bad chunk.
+**LF-28. G-M1's machine part fails on all four LLM families, and its pre-registered consequence
+would leave no labels at all.**
+- **Survival** (confirmed / verified, the committed `g_m1.csv` over calibration and recent chunks
+  1–4, with hmmt-nov-2025:27 since 23 Oct): rephrase 0.882, distract 0.821, rename 0.773, domain
+  0.741 (21 Oct, without it: 0.885, 0.819, 0.777, 0.743). The bar of 0.90 was written on 10 Oct,
+  before any check ran.
+- **What the rule does.** `PLAN.md` drops a family below the bar from M2's labels. Dropping all four
+  leaves only typos, and a label needs 3 families, so no pair could be labelled. Instruction 3 left
+  the decision to the team, and nothing was dropped: Response 4's labels use all five families.
+- **Much of the shortfall looks like the panel, not the rewrites.** On calibration, 112 verified
+  candidates were not confirmed (Response 3 §6.4–6.5):
+  - in 75 of them, no panel model's modal answer is a different integer: every miss is "no answer"
+    or a tie;
+  - 44 fail only because panel-qwen's modal answer is "no answer" or a tie, while panel-deepseek's
+    and panel-glm's equal the key;
+  - 91 of panel-qwen's 95 unanswered samples on those 44 have no `\boxed{}` at all.
+- **Domain is the weakest family**, under 0.90 on every split.
+- **The human half of the gate** (≥ 45 of 50 variants in `response_3/human_check.md`) has not been
+  read.
 
-- **Part of it is the grader, not the rewrite.** On calibration, 44 of the 112 unconfirmed
-  candidates fail only because panel-qwen's modal answer is "no answer" or a tie while DeepSeek and
-  GLM give the key. Qwen states its final value in plain text without `\boxed{}` (222 of its 237
-  unanswered rewrite replies; its originals show the same habit). Response 3 §6.4–6.5 counts this
-  with its own `code/gm1_calibration.py`, and nothing was regraded.
-- **The pre-registered consequence cannot be applied as written.** "A family below the bar is
-  dropped from M2's labels" (§4.2). Dropping all four leaves `typos` alone, and a label needs 3
-  families, so no pair would keep a label. Response 4's labels keep all five families.
-- **The human part** (≥ 45 of 50 answer-preserving, `response_3/human_check.md`) is unread.
+The team decides among three options:
+1. apply the rule, which leaves no labels, so M11a ships;
+2. keep the families and report the miss;
+3. pre-register a grader change for panel-qwen's format, then score survival again.
 
 **LF-29. G-M3 fails all three conditions, on few rows, and our labels lean spurious.**
-`scripts/m3_gate.py` on Response 4's `labels.parquet` (`RESULTS.md`, "Gate G-M3"; first run 17 Oct,
-unchanged on the 19 Oct labels because G-M3 reads only calibration rows):
+`scripts/m3_gate.py` on Response 4's `labels.parquet` (`RESULTS.md`, "Gate G-M3"; run 17 Oct and
+again on 24 Oct on the final labels of 23 Oct, unchanged because G-M3 reads only calibration rows):
 
 - **The gated population is 24 rows on 10 templates** (published key, base = 1, ≥ 3 families).
   LOTO kappa is **0.200** against a bar of 0.4, its template-bootstrap CI is [0.000, 1.000], and
@@ -456,3 +468,29 @@ unchanged on the 19 Oct labels because G-M3 reads only calibration rows):
   the negative result". Whether the G-M1 failure explains the spurious lean, and what to do about
   either gate, is the team's decision. It must not be made by trying families or cuts against the
   official labels (leakage guard).
+
+**LF-30. Our labels cover 96 problems, and on them robustness is mostly not a property of the
+problem.**
+- **Coverage.** Response 4 (updated 23 Oct) labels 507 (problem, cell) pairs, 370 robust and 137
+  spurious, over 96 problems: 28 calibration and 68 recent. Of the 127 problems with label rows in
+  the five finished groups, those 96 get at least one label. Recent chunks 5–6 (47 problems) have no
+  accept (deferred 19 Oct; a re-run on 23 Oct was stopped before any), so the 177 of LF-23 became 96.
+- **Agreement across cells.** Every one of the 96 is labelled by at least two cells, but only 37
+  get the same label from all of them (32 all robust, 5 all spurious).
+  - Agreement per pair of cells runs 0.625–0.849. Only two pairs are above 0.8:
+    gptoss-120b-high vs qwen35-4b (0.849) and gptoss-120b-high vs gptoss-120b-medium (0.817).
+  - LF-12's per-problem oracle (each problem's majority label, own cell included) scores 0.826
+    here, against 0.986 on the official labels.
+  - Taken from a problem's other cells only, the majority scores 0.757, against 0.730 for
+    always-robust.
+- **For G-M4.** On these labels, G-M4's bar (cross-model agreement, CI lower bound > 0.8) cannot
+  pass as written.
+- **Two readings remain.**
+  - Our labels may be noisier than the official ones: with 8 base samples and at most 16 per family,
+    many `max_drop` values sit near the 0.10 and 0.25 cuts.
+  - Or LF-12's 11 of 11 was a small-sample accident.
+
+  G-M3 (LF-29) leans to the first: on its 24 gated pairs, all 16 of our robust labels match the
+  official ones and 6 of our 8 spurious labels do not. At 24 rows that is a lean, not a proof.
+
+Tables: `RESULTS.md`, "Our labels across cells".
