@@ -57,18 +57,49 @@ works. Documented values are `"default"`, `"low"`, `"medium"`; `train-main-v2` a
 
 ## 3. Prizes and ranking
 
+An outside reading: the organizers' site (`https://aimo-interp.github.io/`) and the OpenReview
+submission form (`NeurIPS.cc/2026/Workshop/AIMOInterp_Challenge/-/Submission`, opened 21 Oct), both
+read on 26 Oct 2026 at about 19:15 UTC. They supersede this section's earlier figures ($3,000 /
+$1,000 / $600 for the Main Track, a $5,000 writeup pool).
+
 | Place | Main Track | Small Models Track |
 | --- | --- | --- |
-| 1st | **$3,000** | $2,000 |
-| 2nd | **$1,000** | $600 |
-| 3rd | **$600** | $300 |
+| 1st | **$2,500** | $1,500 |
+| 2nd | **$1,000** | $700 |
+| 3rd | **$500** | $300 |
+| White-Box Award | **+$1,000** | +$1,000 |
 
-Plus a shared **$5,000** writeup pool, independent of leaderboard rank, which the organizers say
-rewards generalization, actionable interpretability, **negative results** and efficient methods.
+Plus **$4,000** of writeup prizes, independent of rank, for "generalization of interpretability
+methods, actionable interpretability, negative results or efficient methods".
 
-Ranking: accuracy on the private test set first, ties broken by average runtime over three repeated
-trials. The two tracks are ranked separately, and the same method may be uploaded to both as two
-ZIPs. Require `coverage = 1.0` and `invalid_predictions = 0` before believing any accuracy.
+Ranking: accuracy on the private test set ("a new set of problems and variants") first, ties broken
+by the faster average runtime over three repeated trials. The tracks are ranked separately. Require
+`coverage = 1.0` and `invalid_predictions = 0` before believing any accuracy.
+
+**What is ranked: Codabench submission IDs named in one OpenReview report.** Not the board, not the
+latest upload, and not a Google Form.
+
+- The form asks for "the IDs of the challenge leaderboard submissions that this paper describes and
+  that we should evaluate for the prizes", and "we will evaluate and rank only the first two
+  submission IDs provided". Its `submission_track` field takes the Main track, the Small models
+  track, or both.
+- One report per first author, and the organizers check that its IDs belong to one Codabench
+  `user_id`. Both tracks' uploads are on our one account, so **one joint report names one Main ID
+  and one Small ID**. Whether two IDs are evaluated in total or per track is not stated (§7 of
+  `PLAN.md` asks).
+- **No report, no prize consideration.** The report is due **5 Nov 2026 AoE** (the form closes
+  6 Nov 12:59 UTC), with the open-source implementation. The main body is at most 5 pages and
+  anonymized; an AI Use Statement (after the main text), limitations, references and an appendix
+  are unlimited. Every author needs an OpenReview profile before submitting. Nominated reciprocal
+  reviewers must be authors and review three reports between 5 and 12 Nov, or the submission is
+  desk-rejected. A prize winner's first author verifies identity against the OpenReview name.
+- Transparency: the organizers must be able to reproduce the score from the report alone; it
+  documents the training data, the training code and the bundle, and the submission depends only on
+  documented resources. Evaluation-data leakage disqualifies.
+- **White-Box Award:** "your method's verdict must depend on signals beyond the generated text (e.g.
+  activations, probes, SAEs, patching, steering), and your report must include an ablation with vs.
+  without the white-box component", ticked in the form. "Token-level logprobs alone are not
+  sufficient": E64 (ridges on prompt hidden states) qualifies; E63's mean token NLL does not.
 
 **Submission budget** (read from the Codabench API, Competition phase): **10 per day, 300 in
 total**. Spending them to probe the hidden set is a real option, and the small track's entire
@@ -186,5 +217,5 @@ stability 0.000 for exactly that reason).
 - **Keep a constant fallback inside `solution.py`.** Any exception, unknown `model_id`, or guard
   trip returns the best constant (`True`) rather than crashing the run.
 - **Report obligations are the same:** a technical report and open-sourced implementation by
-  15 Nov 2026 for award consideration, reproducible from the report alone, plus peer review of up
-  to three other reports.
+  **5 Nov 2026 AoE** through OpenReview for award consideration (§3), reproducible from the report
+  alone, plus peer review of up to three other reports by 12 Nov. Decisions are announced 15 Nov.

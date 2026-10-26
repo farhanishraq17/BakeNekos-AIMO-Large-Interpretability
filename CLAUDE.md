@@ -45,7 +45,11 @@ Workspace for the **AIMO Interpretability Challenge (NeurIPS 2026)**, entered in
   `AIMO - Interpretability - Small Models track/`. Four of the five evaluated models are its
   checkpoints, so its shipped policy covers them unchanged.
 - **Scoring:** Codabench competition 16180.
-- **Deadlines:** submissions close **1 Nov 2026**; report and open-source code due **15 Nov 2026**.
+- **Deadlines:** submissions close **1 Nov 2026** (12:55 UTC on Codabench); the technical report
+  and open-source code are due **5 Nov 2026 AoE** through OpenReview (the form closes 6 Nov
+  12:59 UTC). **Prizes rank only the Codabench IDs that one OpenReview report names**, at most
+  two, from our one account, so a single joint report covers both tracks (`COMPETITION.md` §3,
+  read 26 Oct). Without a report, neither track is considered.
 
 ## NO PAPER WRITING FOR THE MAIN TRACK
 
@@ -54,6 +58,11 @@ it.** Paper writing is for the **Small Models Track only**. Do not add Main Trac
 claims, results or `LF-n` findings to the small-track repository's `PAPER_DRAFT/`, and do not
 draft a Main Track report anywhere else. Work in this repository is experiments only until this
 rule is lifted by the team.
+
+The prize rules read on 26 Oct make an OpenReview report, due 5 Nov AoE, the condition of any
+prize, and one report covers both tracks (`COMPETITION.md` §3). So whether the joint report
+includes the Main Track is now an open team decision (`PLAN.md` §7, item 1); this rule stands
+until the team makes it.
 
 ## Documents: read before changing direction
 

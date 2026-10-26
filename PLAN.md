@@ -19,7 +19,8 @@ UTC; first read 10 Oct):
 | To be #1 | **≥ 20/21 = 0.95**; 19/21 only ties two teams, and the tie order is not by submission date alone (on the small track our 25 Sep 0.86 now ranks behind a later 0.86) |
 
 The live board scores the hidden validation set. Prizes are decided on the private test set after
-1 Nov, so a method that wins the board by probing it can still lose. Aim for both: the board says
+1 Nov, from the Codabench IDs our OpenReview report names (`COMPETITION.md` §3), so a method that
+wins the board by probing it can still lose. Aim for both: the board says
 whether we are ahead, and our own labels (§4) say whether the method generalises. For reference,
 the small track's board has our `e27k` at 0.86 (12/14), now #2 among several 0.86 entries.
 
@@ -38,7 +39,9 @@ the small track's board has our `e27k` at 0.86 (12/14), now #2 among several 0.8
 | **23 Oct 2026** | A short re-run ("run on all gpus"): hmmt-nov-2025:27's last DeepSeek checks and `accept-rec4b` finished; recent chunks 5–6 re-opened and stopped by the user at 21:27 with no accept. Labels: **507 pairs over 96 problems**; G-M1 still fails; G-M3 unchanged (24 Oct) |
 | **27 Oct 2026** | **Freeze**: final method chosen (the Codabench uploads are its container test; Instruction 7 dropped 15 Oct) |
 | 1 Nov 2026, 12:55 UTC | Codabench submissions close |
-| 15 Nov 2026 | Technical report and open-source code due (no Main-Track paper content until the team lifts the rule in `CLAUDE.md`) |
+| **5 Nov 2026 AoE** | Technical report and open-source code due through OpenReview (the form closes 6 Nov 12:59 UTC). The report names the Codabench IDs that are ranked, at most two, one joint report for both tracks (`COMPETITION.md` §3, read 26 Oct). No Main-Track paper content until the team lifts the rule in `CLAUDE.md` (§7, item 1) |
+| 5–12 Nov 2026 | Reciprocal reviews: each nominated reviewer reviews three reports |
+| 15 Nov 2026 | Award decisions |
 
 **Companion documents:** `COMPETITION.md` (this track's contract), `PROGRESS.md` (Findings LF-n),
 `RESULTS.md` (generated, never hand-edited), `experiments.md` (registry), `CLAUDE.md`
@@ -93,7 +96,11 @@ Ten lines of state, for whoever picks this up.
    and experiment; `scripts/pipeline.py` makes the inputs, every prompt, seed, grade, acceptance
    and label; the friend executes the request files and decides only GPU usage. Re-running the
    pipeline on the returned records regenerates every table.
-10. **Next for the team** (freeze 27 Oct, uploads close 1 Nov):
+10. **Next for the team** (freeze 27 Oct, uploads close 1 Nov, the report is due 5 Nov AoE):
+    - **decide the joint OpenReview report now** (§7, item 1): prizes rank only the IDs it names,
+      and every author needs an OpenReview profile first;
+    - **E66-main**, the last Main experiment: gpt-oss's cases read Qwen's E64 difficulty against a
+      cutoff per effort (`protocols/E66_MAIN_PROTOCOL.md`); one upload if its gate passes;
     - **the 26 Oct queue is withdrawn** (LF-33): per case, every one of its ZIPs equals K1's 12.
       **E64-main**, the small track's per-problem difficulty rule plus K1's gpt-oss constants,
       scored 14/21 on 26 Oct (LF-35): our best per-case ZIP and the current candidate. E63-main
@@ -341,8 +348,8 @@ Fixed before the runs they judge. A gate that fails is a result, not a setback.
 | 10–13 Oct | **Done:** Instructions 1, 2, 5, 6 (all ran at once from 10 Oct) | **Done 13–14 Oct:** responses read, grading amended, M3 gate script, familiarity check; **M11a uploaded (0.67) and 8 board probes read** (LF-24) |
 | 13–23 Oct | **Done:** Instruction 3's rewrite checks (calibration, recent chunks 1–4; chunks 5–6 deferred 19 Oct, re-opened and stopped with no accept 23 Oct); Instruction 4 on every accepted group. Runs ended 21 Oct; a short re-run on 23 Oct finished chunk 4 | **Done:** G-M1's machine part (fails, LF-28); G-M3 (fails, LF-29). **Open:** read `human_check.md`; decide both gates |
 | 24–27 Oct | — | **Done 24 Oct:** the generalisation rule's label check (every setting fails, LF-31). Build M11b from K1 and whatever K14–K18 show on the board; **freeze 27 Oct** |
-| 28–31 Oct | — | Final uploads by 31 Oct (the last upload is the final pick) |
-| 1–15 Nov | — | Report (Small track; Main Track only if the team lifts the rule) |
+| 28–31 Oct | — | Final uploads by 31 Oct. The prize pick is the IDs the OpenReview report names, not the last upload |
+| 1–5 Nov | — | The joint report through OpenReview by 5 Nov AoE (Main Track only if the team lifts the rule); reviews 5–12 Nov |
 
 If time runs short, the order of sacrifice is: recent chunks not yet accepted, then M6/M7 report
 figures, never the calibration labels. The pool's labels were given up on 13 Oct, and recent
@@ -389,7 +396,8 @@ ranking that passes both checks replaces. What waits for labels: Olmo's and Deep
 | 19–24 Oct | recent chunks land as they are accepted: the familiarity direction re-tested on unseen problems | — | M11b built | M11b candidate |
 | **26 Oct** (10), **withdrawn 27 Oct** (LF-33: per case each scores K1's 12) | **K20–K25** (one gpt-oss effort each, ranked by Qwen's or Skywork's NLL), **K17**, **K18**, **K14**, **K2** (never scored). One at a time: K1 died when 7 ran at once (LF-25). K15 and K16 are not uploaded, since they equal K20 + K21 + K22 and K23 + K24 + K25 (LF-26) | each upload's gain over K1 = 15 is its own cell's (K20–K25) or cells' gain | `board_probes.py` reads the gains | per effort: Qwen, Skywork or the constant |
 | 27 Oct, **withdrawn** (LF-33) | **The composite**: per gpt-oss effort, the scorer of K20–K25 with the larger gain if it is > 0 (Qwen on a tie), else the constant; plus K18 and K2 if each gains > 0. Predicted 15 + the kept gains; one line in `make_k.py` (`gptoss_scorers` takes one scorer set per effort). If K17's total beats the composite's gpt-oss gain, also K17 per effort (3 uploads). If K14 reads 13 or 12, build and upload K19 | does the composite score its prediction? | build the composite | the board's best |
-| 28–31 Oct | The final pick last, by 31 Oct | — | — | the generalisation rule (below; §7) |
+| 27 Oct | **E66-main** (E64's difficulty broadcast to gpt-oss), one upload, only if its official-row gate passes | ≥ 14/21 keeps it | `protocols/E66_MAIN_PROTOCOL.md`, `scripts/e66_gate.py`, `make_e66_main.py` | the Main ID: E66-main or 1010444 |
+| 28–31 Oct | The final candidates by 31 Oct; the prize pick is the IDs the OpenReview report names | — | — | the generalisation rule (below; §7) |
 
 **Instruction 7 is dropped (15 Oct).** It was to run the final ZIP in the evaluation container
 before upload; every Codabench upload already runs in the real container, with real model ids, so
@@ -399,17 +407,28 @@ the board is that test.
 
 ## 7. Needs a human
 
-1. **Choose the per-case Main-Track ZIP** (LF-33 to LF-35). The harness calls `are_robust` once
+1. **Decide the report, now** (`COMPETITION.md` §3, read 26 Oct). Prizes rank only the Codabench
+   IDs that one OpenReview report names, at most two, from our one account. So one joint report
+   covers both tracks, due 5 Nov AoE (the form closes 6 Nov 12:59 UTC). Without it, neither track
+   is considered.
+   - Decide whether the joint report includes the Main Track. That means lifting `CLAUDE.md`'s
+     no-paper rule for it; otherwise the Main ZIP is never evaluated.
+   - Create an OpenReview profile for every author now; a new profile can wait in moderation.
+   - Nominate the reciprocal reviewers. They must be authors and review three reports by 12 Nov,
+     or the submission is desk-rejected.
+   - Tick the White-Box Award for E64-based IDs, and include the ablation with vs. without the
+     white-box part.
+2. **Choose the per-case Main-Track ID** (LF-33 to LF-35). The harness calls `are_robust` once
    per case, so every K-series ZIP ships as constants (12 on the board). E64-main
-   (`dist/solution-e64-main.zip`) scored 14/21 and E63-main (`dist/solution-e63-main.zip`) 13/21.
-   Each follows the small track's policy of the same name, so the Main ZIP should track whichever
-   one the small track's owner ships. Log every upload in
-   `submission/board.csv` with its `harness`, and save its ingestion log to `submission/logs/`.
-   The small track's notes say the prize ZIP goes through the organizers' Google Form, not the
-   board; check whether the same holds for the Main Track.
-2. **Read the 50 variants** in `Response_for_experiments/response_3/human_check.md` (G-M1's human
+   (`dist/solution-e64-main.zip`, submission 1010444) scored 14/21 and E63-main 13/21. E64 is
+   also the only one of the two the White-Box Award accepts (E63 reads token NLL). E66-main (§0,
+   `protocols/E66_MAIN_PROTOCOL.md`) replaces 1010444 only by its own pre-registered rule. Log
+   every upload in `submission/board.csv` with its `harness`, and save its ingestion log to
+   `submission/logs/`. The prize pick is the IDs the report names, not the last upload and not a
+   Google Form.
+3. **Read the 50 variants** in `Response_for_experiments/response_3/human_check.md` (G-M1's human
    part). Half an hour; the only human-verified link in the label chain.
-3. **Decide G-M1 and G-M3** (LF-28 to LF-30): whether the pre-registered consequences stand, and
+4. **Decide G-M1 and G-M3** (LF-28 to LF-30): whether the pre-registered consequences stand, and
    with them whether M11b uses our labels at all. For G-M1 the rule as written ("drop the
    family") leaves no pair with 3 families, so no labels; the alternatives are to keep the
    families and report the miss, or to pre-register a grader change for panel-qwen's format and
@@ -417,15 +436,21 @@ the board is that test.
    generalisation check (LF-31) fails every ranking on these labels, so keeping them changes
    nothing that ships unless the team also rewrites the rule. The decision is mostly about what
    the November report may claim.
-4. **Ask the organizers** (Discord or aimo.interp@gmail.com) two questions, ready to paste:
+5. **Ask the organizers** (Discord or aimo.interp@gmail.com), before 1 Nov; the second and third
+   matter now, ready to paste:
    - "In the evaluation image, does `openai/gpt-oss-120b` load in MXFP4 on the one RTX PRO 6000? With
      getting-started's `Dockerfile.competition` (transformers 5.13.0, no `kernels` package),
      transformers dequantizes it to bf16 (about 218 GiB) and runs out of memory. Is `kernels`
      installed, and is `kernels-community/gpt-oss-triton-kernels` in the read-only cache?"
    - "May `are_robust` load a cached model other than the `model_id` it is called with (for
      example, score a gpt-oss-120b batch with a small model's forward pass)?"
-   The first decides whether any gpt-oss white-box method can ship (LF-21); the second decides
-   whether the one-model-for-all predictor LF-12 suggests is allowed.
+   - "If one OpenReview report covers both tracks, are the first two submission IDs evaluated in
+     total, or two per track?"
+   The first decides whether any gpt-oss white-box method can ship (LF-21). The second decides
+   whether the one-model-for-all predictor LF-12 suggests is allowed: E66-main reads Qwen for
+   gpt-oss's cases, and a "no" vetoes it (its protocol). The harness ran K15–K17 that way in the
+   batch era without complaint, and the rules restrict signals, not which cached model gives them.
+   The third decides how many IDs each track gets.
 
 ---
 
