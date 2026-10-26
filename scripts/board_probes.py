@@ -166,7 +166,8 @@ def section() -> str:
     uploads = full[["submission_id", "file", "uploaded_utc", "status", "score", "right", "harness"]].rename(
         columns={"right": f"right_of_{CASES}"})
     ks, k1_base, k1_measured = k_series(frame, a["k1_predicted"])
-    best = frame.dropna(subset=["right"]).sort_values("right", kind="stable").iloc[-1]
+    scored = full.dropna(subset=["right"])
+    best = {h: g.sort_values("right", kind="stable").iloc[-1] for h, g in scored.groupby("harness")}
     cells = pd.DataFrame([dict(cell=c, d_spurious_minus_robust=v, best_constant="spurious" if v > 0 else "robust",
                                cases_in_cell="odd" if v % 2 else "even (maybe 0)") for c, v in a["d"].items()])
     summary = pd.DataFrame([
@@ -188,7 +189,8 @@ def section() -> str:
             + f"\n\nK-series (`submission/make_k.py`): each changes one setting on top of K1, read as cases "
             f"gained over K1 = {k1_base} ({'measured' if k1_measured else 'predicted, since K1 has no score yet'}):\n\n"
             + (markdown(ks) if len(ks) else "No K score yet.")
-            + f"\n\nBest upload so far: `{best.file}`, {int(best.right)}/{CASES} = {best.right / CASES:.3f}."
+            + "\n\nBest upload per harness (the board lists per-case runs only, LF-34): "
+            + "; ".join(f"{h}: `{b.file}`, {int(b.right)}/{CASES} = {b.right / CASES:.3f}" for h, b in best.items()) + "."
             + layout_text(a, ks, k1_base) + per_case_text(a, ks, k1_base, full))
 
 

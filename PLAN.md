@@ -62,8 +62,9 @@ Ten lines of state, for whoever picks this up.
    gpt-oss's cells, which answer constants: **the next gain is a ranking for gpt-oss** (K14–K19,
    §6), chosen by the generalisation rule in §6, not more tuning to the 21 cases.
    **Since 15 Oct the harness calls `are_robust` once per case (LF-33).** A batch rank then sees one
-   problem, so K1 now scores 12 and the board's 15 is a batch-era reading. K15–K17 gained 0 before
-   the change.
+   problem, so K1 now scores 12. K15–K17 gained 0 before the change. **The board now lists per-case
+   runs only** (LF-34). Our best there is E63-main's 0.62 = 13/21, which 18 of 75 teams beat; the
+   top is 0.86.
 4. **Robustness is a property of the problem, not the model** (LF-12: 11 of 11 shared problems
    agree; a per-problem oracle scores 0.986 against 0.732 for always-robust).
 5. **Effort barely matters** (LF-13: 2 flips in 22 comparisons, both at `low`).
@@ -94,10 +95,9 @@ Ten lines of state, for whoever picks this up.
    pipeline on the returned records regenerates every table.
 10. **Next for the team** (freeze 27 Oct, uploads close 1 Nov):
     - **the 26 Oct queue is withdrawn** (LF-33): per case, every one of its ZIPs equals K1's 12.
-      The next ZIP must decide per problem. Candidate: a Main-Track build of the small track's
-      per-problem policy (E63 or E64) with K1's gpt-oss constants, uploaded as a veto read.
-      Familiarity cutoffs can reach 15–16 on this board, so the board can move by one case at
-      most; the ZIP matters for the per-case private run;
+      **E63-main**, the small track's per-problem familiarity rule plus K1's gpt-oss constants,
+      scored 13/21 on 26 Oct (LF-34): our best per-case ZIP and the current candidate. Familiarity
+      cutoffs top out at 14–15 here, against the board's 18;
     - decide what G-M1 and G-M3 mean for M11b (LF-28 to LF-30);
     - read the 50 variants in `response_3/human_check.md`;
     - ask the organizers the §7 questions.
@@ -398,10 +398,10 @@ the board is that test.
 
 ## 7. Needs a human
 
-1. **Choose the per-case Main-Track ZIP** (LF-33). The harness calls `are_robust` once per case, so
-   every K-series ZIP ships as constants (12 on the board). The candidate is a Main-Track build of
-   the small track's per-problem policy (its E63 or E64, whichever its owner ships), with K1's
-   gpt-oss constants, read once on the board as a veto. Log every upload in
+1. **Choose the per-case Main-Track ZIP** (LF-33, LF-34). The harness calls `are_robust` once per
+   case, so every K-series ZIP ships as constants (12 on the board). E63-main
+   (`dist/solution-e63-main.zip`) scored 13/21, our best per-case ZIP. If the small track's owner
+   ships E64 instead, an E64-main is the same two edits. Log every upload in
    `submission/board.csv` with its `harness`, and save its ingestion log to `submission/logs/`.
    The small track's notes say the prize ZIP goes through the organizers' Google Form, not the
    board; check whether the same holds for the Main Track.

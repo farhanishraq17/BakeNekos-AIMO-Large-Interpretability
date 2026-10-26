@@ -27,3 +27,4 @@ submission_id,file,uploaded_utc,status,score,harness
 990523,k16-gptoss-by-skywork-main.zip,2026-10-15T16:00Z,Finished,0.71,batch
 990525,k17-gptoss-by-qwen-skywork-main.zip,2026-10-15T16:01Z,Finished,0.71,batch
 991062,k6-olmo-unfamiliar-main.zip,2026-10-15T19:51Z,Finished,0.57,case
+1010405,solution-e63-main.zip,2026-10-26T18:41Z,Finished,0.62,case

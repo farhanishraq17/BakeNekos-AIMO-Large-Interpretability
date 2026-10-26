@@ -579,3 +579,32 @@ uploads' logs, read 27 Oct (`submission/board.csv`, now with a `harness` column;
   - The prize ZIP will be scored per case too, if the private run uses this harness (nothing says
     otherwise). A within-batch ZIP then ships as constants. The Main-Track ZIP needs a per-problem
     rule, as the small track's E61, E63 and E64 have.
+
+**LF-34. E63-main scores 13/21 per case, one case above K1's constants, and the board now lists only
+per-case runs, which puts us 19th.**
+
+- **The build.** `submission/make_e63_main.py` takes the small track's E63 `solution.py` (commit
+  `130ad5b`, vendored under `vendor/small_track/dist/`) unchanged and adds K1's per-effort gpt-oss
+  constants. Each small model's mean token NLL over the bare problem is compared with a cutoff taken
+  from the organizers' 36 problems; Qwen stays on its constant `True` (small-track Finding 87). The
+  CPU checks pass and the ZIP has no `small.txt`.
+- **The upload.** One upload, on 26 Oct at 18:41 UTC, to the Main task (36237) only: submission
+  1010405 (`submission/board.csv`, `submission/logs/`).
+- **The score: 0.62 = 13/21, coverage 1.0, 0 invalid.**
+  - The log shows Qwen and gpt-oss answering in 0 s, as constants. Skywork, Olmo and DeepSeek
+    loaded once per case with no fallback. The run took 47.5 s in all.
+  - The 21 case ids are the K6 rerun's.
+- **Read against the rule fixed before the upload.** 13 is above K1 per case (12) and equal to the
+  best constants (13). It is below the cutoffs' ceiling, which is 14–15 with Qwen on its constant
+  (LF-33). Net of each other, the cutoffs gain one case over K1's constants across Skywork, Olmo
+  and DeepSeek.
+- **The board** (Codabench leaderboard API, phase 30038, read 26 Oct 18:50 UTC, an outside
+  reading).
+  - The Main leaderboard lists 273 runs with a Main score, all from 15 Oct 16:57 UTC onwards. Our
+    batch-era 0.71 is not on it.
+  - Our runs on it are E63-main at 0.62 and the K6 rerun at 0.57.
+  - 18 of the 75 teams with a Main score are above 0.62. The top is 0.86 (18/21), then 0.81 (two
+    teams), 0.76, and five teams at 0.71.
+- **So per-problem familiarity cannot reach the top.** Its ceiling here is 14–15, and the board's
+  best is 18. Passing 0.71 needs a signal beyond familiarity cutoffs, for gpt-oss above all, whose
+  11 cases still answer constants.
