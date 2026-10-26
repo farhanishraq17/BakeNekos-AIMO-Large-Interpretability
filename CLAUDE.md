@@ -16,7 +16,8 @@ Workspace for the **AIMO Interpretability Challenge (NeurIPS 2026)**, entered in
   What may ship next is decided by the generalisation rule in `PLAN.md` §6. **That 0.71 is a
   batch-era reading:** since 15 Oct the harness calls `are_robust` once per case, and K1 scores
   12/21 per case (LF-33). The board now lists per-case runs only. Our best there is
-  **E63-main, 0.62 (13/21)** (`submission/make_e63_main.py`, 26 Oct, LF-34).
+  **E64-main, 0.67 (14/21)** (`submission/make_e64_main.py`, 26 Oct, LF-35), after E63-main's
+  0.62 (LF-34).
 - **Our labels (21 Oct):** 446 labels on calibration and recent chunks 1–3, and **both gates on
   them fail**: G-M1 (rewrite survival < 0.90 in every LLM family, LF-28) and G-M3 (LOTO kappa 0.200
   against official labels, LF-29). The consequence is the team's open decision (`PLAN.md` §7).
@@ -191,6 +192,7 @@ python submission/make_m11a.py ; python submission/test_m11a.py   # must print: 
 python submission/make_probes.py                                   # the 8 constant probes -> dist/probes/, must print: probes: ok
 python submission/make_k.py                                        # the K-series -> dist/k/, must print: k-series: ok
 python submission/make_e63_main.py                                 # per-case E63-main -> dist/, must print: e63-main: ok
+python submission/make_e64_main.py                                 # per-case E64-main -> dist/, must print: e64-main: ok
 python scripts/board_probes.py                                     # board.csv's scores as cases of 21, per-cell d, predictions
 
 # History: the aimo-interp mirror, the L1 panel list, RESULTS.md (~35 s)

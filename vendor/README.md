@@ -13,6 +13,7 @@ same relative paths.
 | `submission/e27d-familiarity/solution.py` | `submission/make_m11a.py` | the policy M11a edits and ships |
 | `datagen/tokenizer_check.py` | `submission/make_m11a.py`, `jobs/forward.py` | shipped inside the M11a ZIP; the tokenizer guard for every model load |
 | `dist/solution-e63-official-quantile-small/solution.py` | `submission/make_e63_main.py` | copied on 27 Oct, from small-track commit `130ad5b`: the `solution.py` inside that ZIP (its `tokenizer_check.py` is byte-identical to the copy above), the per-problem rule E63-main ships (LF-34) |
+| `dist/solution-e64-difficulty-small.zip` | `submission/make_e64_main.py` | copied whole on 27 Oct, from small-track commit `bb89bdd` (sha256 `665f86dd…ab220`): the per-problem difficulty rule E64-main ships (LF-35); its ridges are a 5 MB `.npz` |
 
 Do not edit these here; they are this repository's own from now on. Changes in the small track do
 not flow here unless someone copies them over on purpose, then rebuilds with `make_m11a.py` and

@@ -702,6 +702,7 @@ Uploads:
 | 990525 | k17-gptoss-by-qwen-skywork-main.zip | 2026-10-15T16:01Z | Finished | 0.710 | 15 | batch |
 | 991062 | k6-olmo-unfamiliar-main.zip | 2026-10-15T19:51Z | Finished | 0.570 | 12 | case |
 | 1010405 | solution-e63-main.zip | 2026-10-26T18:41Z | Finished | 0.620 | 13 | case |
+| 1010444 | solution-e64-main.zip | 2026-10-26T18:49Z | Finished | 0.670 | 14 | case |
 
 Per cell:
 
@@ -746,7 +747,7 @@ K-series (`submission/make_k.py`): each changes one setting on top of K1, read a
 | k16-gptoss-by-skywork-main.zip | Finished | 15 | 0 |
 | k17-gptoss-by-qwen-skywork-main.zip | Finished | 15 | 0 |
 
-Best upload per harness (the board lists per-case runs only, LF-34): batch: `k17-gptoss-by-qwen-skywork-main.zip`, 15/21 = 0.714; case: `solution-e63-main.zip`, 13/21 = 0.619.
+Best upload per harness (the board lists per-case runs only, LF-34): batch: `k17-gptoss-by-qwen-skywork-main.zip`, 15/21 = 0.714; case: `solution-e64-main.zip`, 14/21 = 0.667.
 
 Where K1's errors can be (`layouts()`): every layout of cases per cell, with K1's errors in brackets, that all of the scores above allow when each batch is fully scored (a batch with unscored problems loosens it), cells of at most 9 cases. 12 layouts; gpt-oss's cells hold 3–5 of K1's 6 errors:
 
@@ -777,4 +778,4 @@ Where K1's errors can be (`layouts()`): every layout of cases per cell, with K1'
 | gpt-oss-120b medium | 3 | 2 | 2 | 2 | constant |
 | gpt-oss-120b high | 3 | 2 | 2 | 2 | constant |
 
-Totals of 21: K1 per case 12, best constants 13, familiarity cutoffs 15–16. Per-case uploads: `k6-olmo-unfamiliar-main.zip` 12; `solution-e63-main.zip` 13.
+Totals of 21: K1 per case 12, best constants 13, familiarity cutoffs 15–16. Per-case uploads: `k6-olmo-unfamiliar-main.zip` 12; `solution-e63-main.zip` 13; `solution-e64-main.zip` 14.

@@ -608,3 +608,36 @@ per-case runs, which puts us 19th.**
 - **So per-problem familiarity cannot reach the top.** Its ceiling here is 14–15, and the board's
   best is 18. Passing 0.71 needs a signal beyond familiarity cutoffs, for gpt-oss above all, whose
   11 cases still answer constants.
+
+**LF-35. E64-main scores 14/21 per case, one above E63-main, which ties us with nine teams for
+10th.**
+
+- **The build.** `submission/make_e64_main.py` takes the small track's E64 ZIP (commit `bb89bdd`,
+  vendored whole under `vendor/small_track/dist/`). It drops `small.txt`, ships the other members
+  byte for byte, and adds K1's per-effort gpt-oss constants to `solution.py`.
+  - E64 reads difficulty from the scored model's prompt states: mean-pooled per layer, through
+    per-layer ridges fitted to Qwen's log trace length. Easier than the model's cutoff is robust.
+  - It covers all four small models, Qwen included.
+  - The CPU checks pass: the members, gpt-oss's constants, every cutoff read exactly, the
+    fallbacks, and a finite read-out on real mean states.
+- **The upload.** One upload, on 26 Oct at 18:49 UTC, to the Main task (36237) only: submission
+  1010444. The uploaded file's sha256 matches the build (`44909bd7…`). It queued until 19:02 and
+  finished by 19:04 (`submission/board.csv`, `submission/logs/`).
+- **The score: 0.67 = 14/21, coverage 1.0, 0 invalid.**
+  - The log lists the same 21 case ids as E63-main and the K6 rerun.
+  - Each small-model case took 6 s, and stderr shows one model load per case (Qwen 2, Skywork 3,
+    Olmo 2, DeepSeek 3), with no fallback. gpt-oss answered in 0 s. The run took 59.9 s in all.
+- **Read against the per-case table** (`board_probes.py`). gpt-oss's 11 cases answer the same
+  constants in K1, E63-main and E64-main, and those constants score 7. So the small models' 10
+  cases score 7 for E64-main, 6 for E63-main and 5 for K1 per case.
+  - E64-main is above the best constants (13) and E63-main (13).
+  - It is below the 15–16 that LF-33 gives as the familiarity cutoffs' ceiling. E64's rule is
+    difficulty, not familiarity, so that ceiling does not bind it; it is only a comparison.
+- **The board** (Codabench leaderboard API, phase 30038, read 26 Oct 19:04 UTC, an outside
+  reading).
+  - 275 Main runs from 75 teams. Our best is 0.67.
+  - 9 teams are above us: 0.86, 0.81 (two teams), 0.76, and five at 0.71. Nine more teams tie us
+    at 0.67.
+- **What is left.** The small models can gain at most 3 more cases, and reaching 0.71 needs one of
+  them. With gpt-oss on its constants, a run tops out at 17 = 0.81. The board's 0.86 needs
+  gpt-oss's cases too.
