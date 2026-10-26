@@ -13,6 +13,8 @@ __pycache__/
 # because the rules require the implementation to be open-sourced.
 data/
 runs/
+# A frozen small-track copy, not a run of ours (vendor/README.md)
+!vendor/small_track/runs/
 # Fine-tuned weights: saved locally by whoever trains them, never uploaded.
 model_weights/
 

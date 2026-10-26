@@ -202,6 +202,8 @@ python submission/make_probes.py                                   # the 8 const
 python submission/make_k.py                                        # the K-series -> dist/k/, must print: k-series: ok
 python submission/make_e63_main.py                                 # per-case E63-main -> dist/, must print: e63-main: ok
 python submission/make_e64_main.py                                 # per-case E64-main -> dist/, must print: e64-main: ok
+python scripts/e66_gate.py                                         # E66-main's official-row gate (LF-36); feeds RESULTS.md
+python submission/make_e66_main.py                                 # E66-main -> dist/, must print: e66-main: ok
 python scripts/board_probes.py                                     # board.csv's scores as cases of 21, per-cell d, predictions
 
 # History: the aimo-interp mirror, the L1 panel list, RESULTS.md (~35 s)
@@ -216,7 +218,7 @@ Instructions_for_experiments/   instruction_<n>.md, forwarded to the friend; REA
 Response_for_experiments/       response_<n>.md + response_<n>/ small files from the friend (no raw records)
 model_weights/                  fine-tuned weights, one folder per set + meta.json (local only, git-ignored)
 protocols/                      pre-registrations, frozen before the run they judge
-scripts/                        pipeline (+ test), m3_gate (+ test), familiarity_check, generalisation_check, board_probes, download_data, build_items, write_results
+scripts/                        pipeline (+ test), m3_gate (+ test), familiarity_check, generalisation_check, e66_gate, board_probes, download_data, build_items, write_results
 jobs/                           forward.py: features and the budget audit, run in the competition image
 submission/                     make_m11a.py (+ test), make_probes.py, make_k.py; board.csv, every Main-Track upload's score
 dist/                           built submission ZIPs: M11a, probes/, k/ (committed: the rules require open source)

@@ -100,7 +100,9 @@ Ten lines of state, for whoever picks this up.
     - **decide the joint OpenReview report now** (§7, item 1): prizes rank only the IDs it names,
       and every author needs an OpenReview profile first;
     - **E66-main**, the last Main experiment: gpt-oss's cases read Qwen's E64 difficulty against a
-      cutoff per effort (`protocols/E66_MAIN_PROTOCOL.md`); one upload if its gate passes;
+      cutoff per effort (`protocols/E66_MAIN_PROTOCOL.md`). Its gate passed on 27 Oct by one row
+      (LF-36: AUC 0.853; 26 right against K1's 25, but 8 against 11 on the rows E64 never saw).
+      Built and checked; one upload decides it, kept at 14/21 or better;
     - **the 26 Oct queue is withdrawn** (LF-33): per case, every one of its ZIPs equals K1's 12.
       **E64-main**, the small track's per-problem difficulty rule plus K1's gpt-oss constants,
       scored 14/21 on 26 Oct (LF-35): our best per-case ZIP and the current candidate. E63-main

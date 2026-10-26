@@ -503,6 +503,7 @@ def m3_not_here(m3_gate) -> str:
 def main() -> None:
     sys.path.insert(0, str(ROOT / "scripts"))
     import board_probes  # noqa: E402  (team-side analyses keep their own section() next to their code)
+    import e66_gate  # noqa: E402
     import familiarity_check  # noqa: E402
     import generalisation_check  # noqa: E402
     import m3_gate  # noqa: E402
@@ -532,6 +533,7 @@ def main() -> None:
          familiarity_check.section),
         (m3_gate.HEADING, m3_gate.section, [m3_gate.OFFICIAL], lambda: m3_not_here(m3_gate)),
         (generalisation_check.HEADING, generalisation_check.section, [], None),
+        (e66_gate.HEADING, e66_gate.section, [e66_gate.X.TRAIN], None),
         ("## Main-Track board probes", board_probes.section, [], None),
     ]
     sections, kept = [], []

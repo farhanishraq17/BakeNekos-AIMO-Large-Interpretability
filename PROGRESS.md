@@ -641,3 +641,37 @@ per-case runs, which puts us 19th.**
 - **What is left.** The small models can gain at most 3 more cases, and reaching 0.71 needs one of
   them. With gpt-oss on its constants, a run tops out at 17 = 0.81. The board's 0.86 needs
   gpt-oss's cases too.
+
+**LF-36. E66-main's gate passes by one row. Qwen's E64 difficulty ranks gpt-oss's official rows well
+(AUC 0.853), but its decisions only just beat K1's constants.**
+
+- **What it is.** `submission/make_e66_main.py` builds E64-main with one change: gpt-oss's cases load
+  Qwen and read the problem's difficulty with E64's Qwen ridges (LF-12).
+  - The cutoff per effort is the board's robust share in that cell (low 2/5, medium and high 2/3),
+    taken as a quantile of the 36 `train-main-v2` problems' predicted difficulty.
+  - K1's per-effort constants are the fallback.
+  - It was pre-registered in `protocols/E66_MAIN_PROTOCOL.md` (commit `dbfbc1f`) before any
+    cutoff or score was computed.
+- **P1 passes.** The vendored E64 table reproduces the cutoffs E64's ZIP ships, within the 1e-5
+  tolerance for every model, with all 36 problems keyed.
+- **The gate** (`scripts/e66_gate.py`, RESULTS.md; the 37 labelled gpt-oss rows of
+  `train-main-v2` at `23791d9b`):
+  - G1: AUC 0.853, template-bootstrap CI [0.663, 0.980]. Pass.
+  - G2: E66 right on 26, K1's constants on 25, always robust on 28. Pass, exactly at the bar.
+  - Per effort: low 6 of 7 (K1 2), medium 11 of 15 (K1 10), high 9 of 15 (K1 13). The high cutoff
+    calls a third of the problems spurious, but 13 of the 15 official high rows are robust.
+  - R3: on the 19 rows whose problem has no labelled small-model row, which E64's D2 never read,
+    the AUC is 0.648, and E66 is right on 8 against K1's 11.
+- **Reading.** The ranking carries over to gpt-oss, which is the evidence the gate asked for.
+  - The decisions' gain is one row, and it rests on rows D2 partly saw. On the unseen rows the
+    constants do better.
+  - The weak part is the per-effort cutoffs, set from the board's 3–5 cases per cell, above all at
+    high.
+  - By the protocol, nothing changes after the read.
+- **The build.** `dist/solution-e66-main.zip`, 5,191,512 B, sha256 `4ac82cbf…`. C1 passes:
+  - no `small.txt`, and every other member is E64-main's byte for byte;
+  - gpt-oss loads only Qwen and splits exactly at each cutoff;
+  - the fallbacks give K1's constants, and the small models are unchanged.
+- **What decides it.** It is not uploaded yet. One board read decides: at least 14/21 keeps it
+  as the Main ID, by the protocol. An organizer "no" to loading a model other than the one scored
+  vetoes it (`PLAN.md` §7, item 5).

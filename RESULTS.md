@@ -665,6 +665,35 @@ Per cell, on `recent`:
 | typos drift, small models, own | qwen35-4b | 59 | 0.898 | 0.579 |
 | typos drift, small models, own | skywork-7b | 39 | 0.718 | 0.432 |
 
+## E66-main's gate: E64's difficulty for gpt-oss (`scripts/e66_gate.py`)
+
+Pre-registered in `protocols/E66_MAIN_PROTOCOL.md` (commit `dbfbc1f`) before this script existed. E66-main reads gpt-oss's problems with Qwen's E64 difficulty, against one cutoff per effort: the board's robust share in that cell, as a quantile of the 36 `train-main-v2` problems' predicted difficulty. Labels: the 37 labelled gpt-oss rows of `train-main-v2` at `23791d9b`.
+
+**P1 (must pass first):** the vendored table reproduces E64's shipped cutoffs (tolerance 1e-05), with 36 official problems keyed: **pass**.
+
+| model_id | p_m | from_table | shipped | abs_diff |
+| --- | --- | --- | --- | --- |
+| Qwen/Qwen3.5-4B | 0.600 | 10.386 | 10.386 | 0.000 |
+| Skywork/Skywork-OR1-Math-7B | 0.333 | 9.969 | 9.969 | 0.000 |
+| allenai/Olmo-3-7B-Think | 0.333 | 9.944 | 9.944 | 0.000 |
+| deepseek-ai/DeepSeek-R1-0528-Qwen3-8B | 0.667 | 10.392 | 10.392 | 0.000 |
+
+**G1 (gate: AUC >= 0.60):** AUC 0.853 on 37 rows; R1, template-bootstrap 95% CI [0.663, 0.980]: **pass**.
+
+**G2 (gate: at least 26 of 37 right):** E66 26, K1's constants 25, always robust 28: **pass**.
+
+R2, per effort:
+
+| effort | rows | robust | cutoff | p_e | share_of_36_called_robust | e66_correct | k1_correct | always_robust_correct |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| low | 7 | 5 | 10.116 | 0.400 | 0.417 | 6 | 2 | 5 |
+| medium | 15 | 10 | 10.413 | 0.667 | 0.667 | 11 | 10 | 10 |
+| high | 15 | 13 | 10.413 | 0.667 | 0.667 | 9 | 13 | 13 |
+
+R3, the 19 rows whose problem has no labelled small-model row (E64's D2 never read them; 11 robust): AUC 0.648; E66 right on 8, K1's constants on 11.
+
+**Verdict: G1 and G2 pass; E66-main may be built, checked and uploaded once.**
+
 ## Main-Track board probes (`scripts/board_probes.py`)
 
 Codabench scores from `submission/board.csv` (an outside reading, entered from the submissions page), as cases right of the 21 hidden cases. `d` is a probe's cases right minus P0's: the spurious minus robust cases in that cell. The cells' d add up to spurious - robust, so every board case is in one of the 7 cells.
