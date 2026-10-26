@@ -61,6 +61,9 @@ Ten lines of state, for whoever picks this up.
    count or direction change that beats K1. K8–K10 (LF-27) put at least 3 of K1's 6 errors in
    gpt-oss's cells, which answer constants: **the next gain is a ranking for gpt-oss** (K14–K19,
    §6), chosen by the generalisation rule in §6, not more tuning to the 21 cases.
+   **Since 15 Oct the harness calls `are_robust` once per case (LF-33).** A batch rank then sees one
+   problem, so K1 now scores 12 and the board's 15 is a batch-era reading. K15–K17 gained 0 before
+   the change.
 4. **Robustness is a property of the problem, not the model** (LF-12: 11 of 11 shared problems
    agree; a per-problem oracle scores 0.986 against 0.732 for always-robust).
 5. **Effort barely matters** (LF-13: 2 flips in 22 comparisons, both at `low`).
@@ -90,9 +93,11 @@ Ten lines of state, for whoever picks this up.
    and label; the friend executes the request files and decides only GPU usage. Re-running the
    pipeline on the returned records regenerates every table.
 10. **Next for the team** (freeze 27 Oct, uploads close 1 Nov):
-    - **upload the 26 Oct queue (§6): K20–K25, K17, K18, K14, K2**, one at a time, and log every
-      score. 3–5 of K1's 6 errors are in gpt-oss's cells (LF-32), so this is where the board can
-      move; `submission/board.csv` has no upload after 15 Oct;
+    - **the 26 Oct queue is withdrawn** (LF-33): per case, every one of its ZIPs equals K1's 12.
+      The next ZIP must decide per problem. Candidate: a Main-Track build of the small track's
+      per-problem policy (E63 or E64) with K1's gpt-oss constants, uploaded as a veto read.
+      Familiarity cutoffs can reach 15–16 on this board, so the board can move by one case at
+      most; the ZIP matters for the per-case private run;
     - decide what G-M1 and G-M3 mean for M11b (LF-28 to LF-30);
     - read the 50 variants in `response_3/human_check.md`;
     - ask the organizers the §7 questions.
@@ -381,8 +386,8 @@ ranking that passes both checks replaces. What waits for labels: Olmo's and Deep
 | 16 Oct | **K18** (Olmo, DeepSeek ranked by Qwen); if K14 reads 13 or 12: **K19**, gpt-oss ranked by its own NLL (loaded once in MXFP4, cached across efforts, constants if the load fails); a per-effort split of the best gpt-oss ranking only if its total gain is ambiguous | gains over K1 | build K19 if the image allows | the gpt-oss ranking to keep |
 | 17–18 Oct | calibration labels land: G-M3 (`m3_gate.py`), the label-side test of the rule; ≤ 5 uploads a day, combinations of kept settings | board and labels must agree | first M4 fit | shortlist for M11b |
 | 19–24 Oct | recent chunks land as they are accepted: the familiarity direction re-tested on unseen problems | — | M11b built | M11b candidate |
-| **26 Oct** (10) | **K20–K25** (one gpt-oss effort each, ranked by Qwen's or Skywork's NLL), **K17**, **K18**, **K14**, **K2** (never scored). One at a time: K1 died when 7 ran at once (LF-25). K15 and K16 are not uploaded, since they equal K20 + K21 + K22 and K23 + K24 + K25 (LF-26) | each upload's gain over K1 = 15 is its own cell's (K20–K25) or cells' gain | `board_probes.py` reads the gains | per effort: Qwen, Skywork or the constant |
-| 27 Oct | **The composite**: per gpt-oss effort, the scorer of K20–K25 with the larger gain if it is > 0 (Qwen on a tie), else the constant; plus K18 and K2 if each gains > 0. Predicted 15 + the kept gains; one line in `make_k.py` (`gptoss_scorers` takes one scorer set per effort). If K17's total beats the composite's gpt-oss gain, also K17 per effort (3 uploads). If K14 reads 13 or 12, build and upload K19 | does the composite score its prediction? | build the composite | the board's best |
+| **26 Oct** (10), **withdrawn 27 Oct** (LF-33: per case each scores K1's 12) | **K20–K25** (one gpt-oss effort each, ranked by Qwen's or Skywork's NLL), **K17**, **K18**, **K14**, **K2** (never scored). One at a time: K1 died when 7 ran at once (LF-25). K15 and K16 are not uploaded, since they equal K20 + K21 + K22 and K23 + K24 + K25 (LF-26) | each upload's gain over K1 = 15 is its own cell's (K20–K25) or cells' gain | `board_probes.py` reads the gains | per effort: Qwen, Skywork or the constant |
+| 27 Oct, **withdrawn** (LF-33) | **The composite**: per gpt-oss effort, the scorer of K20–K25 with the larger gain if it is > 0 (Qwen on a tie), else the constant; plus K18 and K2 if each gains > 0. Predicted 15 + the kept gains; one line in `make_k.py` (`gptoss_scorers` takes one scorer set per effort). If K17's total beats the composite's gpt-oss gain, also K17 per effort (3 uploads). If K14 reads 13 or 12, build and upload K19 | does the composite score its prediction? | build the composite | the board's best |
 | 28–31 Oct | The final pick last, by 31 Oct | — | — | the generalisation rule (below; §7) |
 
 **Instruction 7 is dropped (15 Oct).** It was to run the final ZIP in the evaluation container
@@ -393,13 +398,13 @@ the board is that test.
 
 ## 7. Needs a human
 
-1. **Upload the 26 Oct queue** (§6, `dist/k/`): K20, K21, K22, K23, K24, K25, K17, K18, K14, K2,
-   one ZIP at a time (wait for "Finished"), and log every score in `submission/board.csv`.
-   K11 is low priority (K12 and K13 lost 2 each). Check on Codabench when the daily count resets,
-   whether small-track uploads share it, and, for any failed run, the error behind its "?" icon.
-   Then the 27 Oct composite. The board shows the best upload, but the last upload is the final
-   pick. A per-effort gain of +1 is one case, below the rule's two-case bar for the final pick;
-   one scorer's gain over all three efforts can meet it.
+1. **Choose the per-case Main-Track ZIP** (LF-33). The harness calls `are_robust` once per case, so
+   every K-series ZIP ships as constants (12 on the board). The candidate is a Main-Track build of
+   the small track's per-problem policy (its E63 or E64, whichever its owner ships), with K1's
+   gpt-oss constants, read once on the board as a veto. Log every upload in
+   `submission/board.csv` with its `harness`, and save its ingestion log to `submission/logs/`.
+   The small track's notes say the prize ZIP goes through the organizers' Google Form, not the
+   board; check whether the same holds for the Main Track.
 2. **Read the 50 variants** in `Response_for_experiments/response_3/human_check.md` (G-M1's human
    part). Half an hour; the only human-verified link in the label chain.
 3. **Decide G-M1 and G-M3** (LF-28 to LF-30): whether the pre-registered consequences stand, and

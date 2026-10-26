@@ -13,7 +13,9 @@ Workspace for the **AIMO Interpretability Challenge (NeurIPS 2026)**, entered in
 - **What ships today:** best upload **0.71 (15/21)** (K6, K7 of `submission/make_k.py`, 14 Oct),
   after M11a's 0.67. Every Main-Track upload's score is logged in `submission/board.csv` and read
   by `scripts/board_probes.py` (LF-24, LF-25); the public board shows each team's best upload.
-  What may ship next is decided by the generalisation rule in `PLAN.md` §6.
+  What may ship next is decided by the generalisation rule in `PLAN.md` §6. **That 0.71 is a
+  batch-era reading:** since 15 Oct the harness calls `are_robust` once per case, and K1 scores
+  12/21 per case (LF-33).
 - **Our labels (21 Oct):** 446 labels on calibration and recent chunks 1–3, and **both gates on
   them fail**: G-M1 (rewrite survival < 0.90 in every LLM family, LF-28) and G-M3 (LOTO kappa 0.200
   against official labels, LF-29). The consequence is the team's open decision (`PLAN.md` §7).
@@ -217,6 +219,9 @@ runs/                           Kaggle-era L0/L1 outputs, read by write_results.
 - **`train-main-v2`'s label rule is three-valued on `max_drop`**: robust ≤ 0.10, spurious ≥ 0.25,
   unlabelled in between. Never aggregate it with the older `absolute_accuracy_decay` rule for the
   same pair (small track, Finding 44).
+- **`are_robust` is called once per case** (since 15 Oct, LF-33): `problems` holds one problem,
+  so a within-batch rank or split is a constant. Decide each problem on its own (an absolute
+  threshold), and keep no state across calls.
 - **Robustness is a property of the problem** (LF-12), so a per-problem prediction broadcast to
   every (model, effort) is the default architecture. Anything model-specific has to earn it.
 - **Official variant texts are calibration and style only, never training data or inputs.** They

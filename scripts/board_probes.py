@@ -20,12 +20,14 @@ from __future__ import annotations
 
 import itertools
 import math
+import re
 from pathlib import Path
 
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 BOARD = ROOT / "submission" / "board.csv"
+LOGS = ROOT / "submission" / "logs"  # Codabench logs of our own uploads (no labels), saved as outside readings
 CASES = 21
 # probe file prefix -> the (model, effort) cell it answers spurious; P0 answers robust everywhere
 CELLS = {"probe-p1": "Qwen3.5-4B", "probe-p2": "Skywork-OR1-Math-7B", "probe-p3": "Olmo-3-7B-Think",
@@ -76,6 +78,24 @@ def analyse(frame: pd.DataFrame) -> dict:
                 k1_predicted=m11a + gptoss_flip)
 
 
+def consistent(a: dict, gains: dict[str, int], cell: str, most: int = 9) -> list[tuple[int, int, int]]:
+    """(cases, K1's right, best right of any familiarity cutoff) for each way a small model's cell
+    can lie, given the batch-era scores (see `layouts`). A per-problem cutoff on the same NLL calls
+    the k most familiar robust for some k, so its best is the best top-k."""
+    found = []
+    for n in range(abs(a["d"][cell]), most, 2):
+        count = max(0, math.ceil(n / 2) + TILT.get(cell, 0))
+        for robust in map(set, itertools.combinations(range(n), (n - a["d"][cell]) // 2)):
+            right = lambda called: sum((i in called) == (i in robust) for i in range(n))  # noqa: E731
+            k1_right = right(set(range(count)))
+            if right(set(range(n - count, n))) - k1_right != gains[REVERSED[cell]]:
+                continue
+            if cell.startswith("DeepSeek") and right(set(range(count - 1))) - k1_right != gains["k3-"]:
+                continue
+            found.append((n, k1_right, max(right(set(range(k))) for k in range(n + 1))))
+    return found
+
+
 def layouts(a: dict, gains: dict[str, int], k1: int, most: int = 9) -> pd.DataFrame:
     """Every (cases, K1 errors) per cell that all scores allow, if each batch is fully scored (LF-27).
 
@@ -84,18 +104,7 @@ def layouts(a: dict, gains: dict[str, int], k1: int, most: int = 9) -> pd.DataFr
     (DeepSeek one fewer robust) as gains over K1; K8-K10 (every gpt-oss batch holds 3+); 21 cases
     in all, K1's score. A gpt-oss constant answers the majority, so it errs (n - |d|)/2 times."""
     def options(cell):
-        found = set()
-        for n in range(abs(a["d"][cell]), most, 2):
-            count = max(0, math.ceil(n / 2) + TILT.get(cell, 0))
-            for robust in map(set, itertools.combinations(range(n), (n - a["d"][cell]) // 2)):
-                right = lambda called: sum((i in called) == (i in robust) for i in range(n))  # noqa: E731
-                k1_right = right(set(range(count)))
-                if right(set(range(n - count, n))) - k1_right != gains[REVERSED[cell]]:
-                    continue
-                if cell.startswith("DeepSeek") and right(set(range(count - 1))) - k1_right != gains["k3-"]:
-                    continue
-                found.add((n, n - k1_right))
-        return sorted(found)
+        return sorted({(n, n - right) for n, right, _ in consistent(a, gains, cell, most)})
     gptoss = [c for c in a["d"] if c.startswith("gpt-oss")]
     sizes = [[(n, (n - abs(a["d"][c])) // 2) for n in range(3, most + 1) if (n - a["d"][c]) % 2 == 0] for c in gptoss]
     rows = []
@@ -106,12 +115,55 @@ def layouts(a: dict, gains: dict[str, int], k1: int, most: int = 9) -> pd.DataFr
     return pd.DataFrame(rows)
 
 
+def case_cells(log: Path) -> dict[str, int]:
+    """Cases per cell, from a per-case run's ingestion log (one line per case: model=..., effort=...)."""
+    counts: dict[str, int] = {}
+    for model, effort in re.findall(r"\] case \d+/\d+ id=\S+ model=(\S+) effort=(\S+):", log.read_text()):
+        cell = f"gpt-oss-120b {effort}" if model.startswith("openai/") else model.split("/")[1]
+        counts[cell] = counts.get(cell, 0) + 1
+    return counts
+
+
+def per_case_text(a: dict, ks: pd.DataFrame, k1: int, frame: pd.DataFrame) -> str:
+    """Since 15 Oct the harness calls `are_robust` once per case, so a batch rank sees one problem.
+    K1 then gives each small model one answer (a batch of one calls max(0, 1 + tilt) robust) and
+    keeps gpt-oss's constants; the per-case log fixes each cell's size, the batch-era d its balance."""
+    logs = sorted(LOGS.glob("*_prediction_ingestion_stdout.txt"))
+    if not logs:
+        return ""
+    n = case_cells(logs[-1])
+    assert sum(n.values()) == CASES and set(n) == set(a["d"]), n
+    gains = {f.split("-")[0] + "-": int(g) for f, g in zip(ks.file, ks.gain_over_k1)}
+    rows = []
+    for cell, d in a["d"].items():
+        robust = (n[cell] - d) // 2
+        says_robust = TILT.get(cell, 0) >= 0 if cell in SMALL else d < 0
+        cutoff = [best for m, _, best in consistent(a, gains, cell) if m == n[cell]] if cell in SMALL else []
+        rows.append(dict(cell=cell, cases=n[cell], robust=robust,
+                         k1_per_case=robust if says_robust else n[cell] - robust,
+                         best_constant=max(robust, n[cell] - robust),
+                         familiarity_cutoff_best=f"{min(cutoff)}–{max(cutoff)}" if cutoff else "constant",
+                         low=min(cutoff) if cutoff else max(robust, n[cell] - robust),
+                         high=max(cutoff) if cutoff else max(robust, n[cell] - robust)))
+    table = pd.DataFrame(rows)
+    measured = frame[frame.harness.eq("case")].dropna(subset=["right"])
+    from pipeline import markdown  # noqa: E402
+    return (f"\n\n**Per-case harness** (since 15 Oct; `{logs[-1].relative_to(ROOT).as_posix()}`, an outside reading "
+            "from Codabench). Cases per cell from that log, robust cases from the batch-era d; K1 per case, the best "
+            "constant per cell, and the best a per-problem cutoff on the same NLL can do given the batch-era scores "
+            "(gpt-oss on its constants):\n\n" + markdown(table.drop(columns=["low", "high"]))
+            + f"\n\nTotals of {CASES}: K1 per case {table.k1_per_case.sum()}, best constants {table.best_constant.sum()}, "
+            f"familiarity cutoffs {table.low.sum()}–{table.high.sum()}. Per-case uploads: "
+            + "; ".join(f"`{f}` {int(r)}" for f, r in zip(measured.file, measured.right)) + ".")
+
+
 def section() -> str:
     if not BOARD.exists():
         return "## Main-Track board probes\n\nNo board readings yet."
-    frame = board()
+    full = board()
+    frame = full[full.harness.eq("batch")]  # the probes, d and K gains are batch-era readings
     a = analyse(frame)
-    uploads = frame[["submission_id", "file", "uploaded_utc", "status", "score", "right"]].rename(
+    uploads = full[["submission_id", "file", "uploaded_utc", "status", "score", "right", "harness"]].rename(
         columns={"right": f"right_of_{CASES}"})
     ks, k1_base, k1_measured = k_series(frame, a["k1_predicted"])
     best = frame.dropna(subset=["right"]).sort_values("right", kind="stable").iloc[-1]
@@ -137,7 +189,7 @@ def section() -> str:
             f"gained over K1 = {k1_base} ({'measured' if k1_measured else 'predicted, since K1 has no score yet'}):\n\n"
             + (markdown(ks) if len(ks) else "No K score yet.")
             + f"\n\nBest upload so far: `{best.file}`, {int(best.right)}/{CASES} = {best.right / CASES:.3f}."
-            + layout_text(a, ks, k1_base))
+            + layout_text(a, ks, k1_base) + per_case_text(a, ks, k1_base, full))
 
 
 def layout_text(a: dict, ks: pd.DataFrame, k1: int) -> str:

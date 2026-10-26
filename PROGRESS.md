@@ -546,4 +546,36 @@ over K1, K8–K10's sizes of at least 3, 21 cases and K1's 15.
 
 So `submission/make_k.py` adds K20–K25, which rank one gpt-oss effort each by Qwen's or Skywork's
 familiarity. Each reads one cell's gain exactly, as K8–K10 read one cell's size. K15 = K20 + K21 +
-K22 and K16 = K23 + K24 + K25 by additivity (LF-26), so neither needs an upload.
+K22 and K16 = K23 + K24 + K25 by additivity (LF-26), so neither needs an upload. (Withdrawn the
+next day: LF-33.)
+
+**LF-33. Since 15 Oct the harness scores one case per call, so every within-batch ranking is now
+a constant; K14–K17 were read just before the change.** Codabench's submissions page and our
+uploads' logs, read 27 Oct (`submission/board.csv`, now with a `harness` column;
+`submission/logs/`; `RESULTS.md`, "Main-Track board probes"):
+
+- **Five uploads of 15 Oct had never been logged.**
+  - K14 scored 14 (−1). So the `kernels` package is installed and the MXFP4 kernels are not
+    cached; the image's tag now ends in `kernels0.15.2`.
+  - K15, K16 and K17 scored 15 each, a gain of 0. Their logs show the scorer loaded once per
+    gpt-oss effort and no fallback, so the 0s are real.
+  - K6 again, at 19:51 UTC, scored 12. It scored 15 on 14 Oct.
+- **The harness changed between 16:01 and 19:51 UTC on 15 Oct.**
+  - Every upload up to K17 loaded each model once per batch.
+  - The K6 rerun's ingestion log lists 21 calls of one case each ("case 1/21 … ok in 7s"), with one
+    model load per small-model case.
+  - The small track found the same on 21 Oct (its Finding 79).
+- **What K1 becomes per case.** With one problem per call, K1 answers each small model with a
+  constant (Qwen and DeepSeek robust, Skywork and Olmo spurious) and keeps gpt-oss's constants.
+  From the cells' d and the log's cell sizes that predicts 12/21, and K6 measured 12. The log's
+  sizes (Qwen 2, Skywork 3, Olmo 2, DeepSeek 3, gpt-oss low 5, medium 3, high 3) are one of LF-32's
+  12 layouts.
+- **Consequences.**
+  - The board keeps our batch-era 15/21. Every K-series ZIP, K20–K25 included, now scores K1's
+    12 (K14 scores 11), so the 26 Oct queue was not uploaded.
+  - Per case, the best constant per cell gives 13. A per-problem cutoff on the same NLL can reach
+    at most 15–16 on this board, given the batch-era scores. So the familiarity family can raise
+    our board score by one case at most.
+  - The prize ZIP will be scored per case too, if the private run uses this harness (nothing says
+    otherwise). A within-batch ZIP then ships as constants. The Main-Track ZIP needs a per-problem
+    rule, as the small track's E61, E63 and E64 have.

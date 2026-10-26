@@ -671,31 +671,36 @@ Codabench scores from `submission/board.csv` (an outside reading, entered from t
 
 Uploads:
 
-| submission_id | file | uploaded_utc | status | score | right_of_21 |
-| --- | --- | --- | --- | --- | --- |
-| 985943 | solution-m11a-constant-gptoss-main.zip | 2026-10-13T22:36Z | Finished | 0.670 | 14 |
-| 985957 | probe-p0-all-robust-main.zip | 2026-10-13T23:01Z | Finished | 0.480 | 10 |
-| 985958 | probe-p1-qwen35-4b-spurious-main.zip | 2026-10-13T23:02Z | Finished | 0.480 | 10 |
-| 985959 | probe-p2-skywork-7b-spurious-main.zip | 2026-10-13T23:02Z | Finished | 0.520 | 11 |
-| 985960 | probe-p3-olmo3-7b-think-spurious-main.zip | 2026-10-13T23:02Z | Finished | 0.480 | 10 |
-| 985961 | probe-p4-dsr1-qwen3-8b-spurious-main.zip | 2026-10-13T23:03Z | Finished | 0.520 | 11 |
-| 985965 | probe-p5-gptoss-120b-low-spurious-main.zip | 2026-10-13T23:04Z | Finished | 0.520 | 11 |
-| 985966 | probe-p6-gptoss-120b-medium-spurious-main.zip | 2026-10-13T23:04Z | Finished | 0.430 | 9 |
-| 985968 | probe-p7-gptoss-120b-high-spurious-main.zip | 2026-10-13T23:04Z | Finished | 0.430 | 9 |
-| 987182 | k1-m11a-gptoss-low-spurious-main.zip | 2026-10-14T10:12Z | Failed | nan | <NA> |
-| 987183 | k2-olmo-count-half-main.zip | 2026-10-14T10:12Z | Running | nan | <NA> |
-| 987184 | k3-dsr1-count-minus-one-main.zip | 2026-10-14T10:12Z | Running | 0.670 | 14 |
-| 987186 | k4-qwen-unfamiliar-main.zip | 2026-10-14T10:12Z | Failed | 0.620 | 13 |
-| 987187 | k5-skywork-unfamiliar-main.zip | 2026-10-14T10:13Z | Finished | 0.620 | 13 |
-| 987189 | k6-olmo-unfamiliar-main.zip | 2026-10-14T10:13Z | Finished | 0.710 | 15 |
-| 987190 | k7-dsr1-unfamiliar-main.zip | 2026-10-14T10:13Z | Finished | 0.710 | 15 |
-| 987730 | k1-m11a-gptoss-low-spurious-main.zip | 2026-10-14T15:04Z | Finished | 0.710 | 15 |
-| 989270 | k8-gptoss-low-size3-main.zip | 2026-10-15T07:25Z | Finished | 0.670 | 14 |
-| 989271 | k9-gptoss-medium-size3-main.zip | 2026-10-15T07:25Z | Finished | 0.670 | 14 |
-| 989273 | k10-gptoss-high-size3-main.zip | 2026-10-15T07:26Z | Finished | 0.670 | 14 |
-| 989276 | k11-nll-q90-main.zip | 2026-10-15T07:28Z | Submitting | nan | <NA> |
-| 989292 | k12-nll-max-main.zip | 2026-10-15T07:36Z | Finished | 0.620 | 13 |
-| 989297 | k13-nll-std-main.zip | 2026-10-15T07:37Z | Finished | 0.620 | 13 |
+| submission_id | file | uploaded_utc | status | score | right_of_21 | harness |
+| --- | --- | --- | --- | --- | --- | --- |
+| 985943 | solution-m11a-constant-gptoss-main.zip | 2026-10-13T22:36Z | Finished | 0.670 | 14 | batch |
+| 985957 | probe-p0-all-robust-main.zip | 2026-10-13T23:01Z | Finished | 0.480 | 10 | batch |
+| 985958 | probe-p1-qwen35-4b-spurious-main.zip | 2026-10-13T23:02Z | Finished | 0.480 | 10 | batch |
+| 985959 | probe-p2-skywork-7b-spurious-main.zip | 2026-10-13T23:02Z | Finished | 0.520 | 11 | batch |
+| 985960 | probe-p3-olmo3-7b-think-spurious-main.zip | 2026-10-13T23:02Z | Finished | 0.480 | 10 | batch |
+| 985961 | probe-p4-dsr1-qwen3-8b-spurious-main.zip | 2026-10-13T23:03Z | Finished | 0.520 | 11 | batch |
+| 985965 | probe-p5-gptoss-120b-low-spurious-main.zip | 2026-10-13T23:04Z | Finished | 0.520 | 11 | batch |
+| 985966 | probe-p6-gptoss-120b-medium-spurious-main.zip | 2026-10-13T23:04Z | Finished | 0.430 | 9 | batch |
+| 985968 | probe-p7-gptoss-120b-high-spurious-main.zip | 2026-10-13T23:04Z | Finished | 0.430 | 9 | batch |
+| 987182 | k1-m11a-gptoss-low-spurious-main.zip | 2026-10-14T10:12Z | Failed | nan | <NA> | batch |
+| 987183 | k2-olmo-count-half-main.zip | 2026-10-14T10:12Z | Failed | nan | <NA> | batch |
+| 987184 | k3-dsr1-count-minus-one-main.zip | 2026-10-14T10:12Z | Failed | 0.670 | 14 | batch |
+| 987186 | k4-qwen-unfamiliar-main.zip | 2026-10-14T10:12Z | Failed | 0.620 | 13 | batch |
+| 987187 | k5-skywork-unfamiliar-main.zip | 2026-10-14T10:13Z | Finished | 0.620 | 13 | batch |
+| 987189 | k6-olmo-unfamiliar-main.zip | 2026-10-14T10:13Z | Finished | 0.710 | 15 | batch |
+| 987190 | k7-dsr1-unfamiliar-main.zip | 2026-10-14T10:13Z | Finished | 0.710 | 15 | batch |
+| 987730 | k1-m11a-gptoss-low-spurious-main.zip | 2026-10-14T15:04Z | Finished | 0.710 | 15 | batch |
+| 989270 | k8-gptoss-low-size3-main.zip | 2026-10-15T07:25Z | Finished | 0.670 | 14 | batch |
+| 989271 | k9-gptoss-medium-size3-main.zip | 2026-10-15T07:25Z | Finished | 0.670 | 14 | batch |
+| 989273 | k10-gptoss-high-size3-main.zip | 2026-10-15T07:26Z | Finished | 0.670 | 14 | batch |
+| 989276 | k11-nll-q90-main.zip | 2026-10-15T07:28Z | Submitting | nan | <NA> | batch |
+| 989292 | k12-nll-max-main.zip | 2026-10-15T07:36Z | Finished | 0.620 | 13 | batch |
+| 989297 | k13-nll-std-main.zip | 2026-10-15T07:37Z | Finished | 0.620 | 13 | batch |
+| 990520 | k14-env-mxfp4-probe-main.zip | 2026-10-15T16:00Z | Finished | 0.670 | 14 | batch |
+| 990521 | k15-gptoss-by-qwen-main.zip | 2026-10-15T16:00Z | Finished | 0.710 | 15 | batch |
+| 990523 | k16-gptoss-by-skywork-main.zip | 2026-10-15T16:00Z | Finished | 0.710 | 15 | batch |
+| 990525 | k17-gptoss-by-qwen-skywork-main.zip | 2026-10-15T16:01Z | Finished | 0.710 | 15 | batch |
+| 991062 | k6-olmo-unfamiliar-main.zip | 2026-10-15T19:51Z | Finished | 0.570 | 12 | case |
 
 Per cell:
 
@@ -725,7 +730,7 @@ K-series (`submission/make_k.py`): each changes one setting on top of K1, read a
 
 | file | status | right | gain_over_k1 |
 | --- | --- | --- | --- |
-| k3-dsr1-count-minus-one-main.zip | Running | 14 | -1 |
+| k3-dsr1-count-minus-one-main.zip | Failed | 14 | -1 |
 | k4-qwen-unfamiliar-main.zip | Failed | 13 | -2 |
 | k5-skywork-unfamiliar-main.zip | Finished | 13 | -2 |
 | k6-olmo-unfamiliar-main.zip | Finished | 15 | 0 |
@@ -735,8 +740,12 @@ K-series (`submission/make_k.py`): each changes one setting on top of K1, read a
 | k10-gptoss-high-size3-main.zip | Finished | 14 | -1 |
 | k12-nll-max-main.zip | Finished | 13 | -2 |
 | k13-nll-std-main.zip | Finished | 13 | -2 |
+| k14-env-mxfp4-probe-main.zip | Finished | 14 | -1 |
+| k15-gptoss-by-qwen-main.zip | Finished | 15 | 0 |
+| k16-gptoss-by-skywork-main.zip | Finished | 15 | 0 |
+| k17-gptoss-by-qwen-skywork-main.zip | Finished | 15 | 0 |
 
-Best upload so far: `k1-m11a-gptoss-low-spurious-main.zip`, 15/21 = 0.714.
+Best upload so far: `k17-gptoss-by-qwen-skywork-main.zip`, 15/21 = 0.714.
 
 Where K1's errors can be (`layouts()`): every layout of cases per cell, with K1's errors in brackets, that all of the scores above allow when each batch is fully scored (a batch with unscored problems loosens it), cells of at most 9 cases. 12 layouts; gpt-oss's cells hold 3–5 of K1's 6 errors:
 
@@ -754,3 +763,17 @@ Where K1's errors can be (`layouts()`): every layout of cases per cell, with K1'
 | 2 (0) | 3 (0) | 2 (1) | 3 (1) | 5 (2) | 3 (1) | 3 (1) | 4 |
 | 2 (0) | 7 (2) | 0 (0) | 3 (1) | 3 (1) | 3 (1) | 3 (1) | 3 |
 | 6 (2) | 3 (0) | 0 (0) | 3 (1) | 3 (1) | 3 (1) | 3 (1) | 3 |
+
+**Per-case harness** (since 15 Oct; `submission/logs/991062_prediction_ingestion_stdout.txt`, an outside reading from Codabench). Cases per cell from that log, robust cases from the batch-era d; K1 per case, the best constant per cell, and the best a per-problem cutoff on the same NLL can do given the batch-era scores (gpt-oss on its constants):
+
+| cell | cases | robust | k1_per_case | best_constant | familiarity_cutoff_best |
+| --- | --- | --- | --- | --- | --- |
+| Qwen3.5-4B | 2 | 1 | 1 | 1 | 2–2 |
+| Skywork-OR1-Math-7B | 3 | 1 | 2 | 2 | 3–3 |
+| Olmo-3-7B-Think | 2 | 1 | 1 | 1 | 1–2 |
+| DeepSeek-R1-0528-Qwen3-8B | 3 | 1 | 1 | 2 | 2–2 |
+| gpt-oss-120b low | 5 | 2 | 3 | 3 | constant |
+| gpt-oss-120b medium | 3 | 2 | 2 | 2 | constant |
+| gpt-oss-120b high | 3 | 2 | 2 | 2 | constant |
+
+Totals of 21: K1 per case 12, best constants 13, familiarity cutoffs 15–16. Per-case uploads: `k6-olmo-unfamiliar-main.zip` 12.
