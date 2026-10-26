@@ -737,3 +737,20 @@ K-series (`submission/make_k.py`): each changes one setting on top of K1, read a
 | k13-nll-std-main.zip | Finished | 13 | -2 |
 
 Best upload so far: `k1-m11a-gptoss-low-spurious-main.zip`, 15/21 = 0.714.
+
+Where K1's errors can be (`layouts()`): every layout of cases per cell, with K1's errors in brackets, that all of the scores above allow when each batch is fully scored (a batch with unscored problems loosens it), cells of at most 9 cases. 12 layouts; gpt-oss's cells hold 3–5 of K1's 6 errors:
+
+| Qwen3.5-4B | Skywork-OR1-Math-7B | Olmo-3-7B-Think | DeepSeek-R1-0528-Qwen3-8B | gpt-oss-120b low | gpt-oss-120b medium | gpt-oss-120b high | gpt-oss errors |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2 (0) | 3 (0) | 0 (0) | 3 (1) | 3 (1) | 3 (1) | 7 (3) | 5 |
+| 2 (0) | 3 (0) | 0 (0) | 3 (1) | 3 (1) | 5 (2) | 5 (2) | 5 |
+| 2 (0) | 3 (0) | 0 (0) | 3 (1) | 3 (1) | 7 (3) | 3 (1) | 5 |
+| 2 (0) | 3 (0) | 0 (0) | 3 (1) | 5 (2) | 3 (1) | 5 (2) | 5 |
+| 2 (0) | 3 (0) | 0 (0) | 3 (1) | 5 (2) | 5 (2) | 3 (1) | 5 |
+| 2 (0) | 3 (0) | 0 (0) | 3 (1) | 7 (3) | 3 (1) | 3 (1) | 5 |
+| 2 (0) | 3 (0) | 0 (0) | 7 (3) | 3 (1) | 3 (1) | 3 (1) | 3 |
+| 2 (0) | 3 (0) | 2 (1) | 3 (1) | 3 (1) | 3 (1) | 5 (2) | 4 |
+| 2 (0) | 3 (0) | 2 (1) | 3 (1) | 3 (1) | 5 (2) | 3 (1) | 4 |
+| 2 (0) | 3 (0) | 2 (1) | 3 (1) | 5 (2) | 3 (1) | 3 (1) | 4 |
+| 2 (0) | 7 (2) | 0 (0) | 3 (1) | 3 (1) | 3 (1) | 3 (1) | 3 |
+| 6 (2) | 3 (0) | 0 (0) | 3 (1) | 3 (1) | 3 (1) | 3 (1) | 3 |

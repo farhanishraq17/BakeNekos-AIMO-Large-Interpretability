@@ -22,7 +22,9 @@ from __future__ import annotations
 
 import hashlib
 import math
+import tempfile
 import zipfile
+from pathlib import Path
 
 import make_m11a as M
 
@@ -65,6 +67,13 @@ CANDIDATES = {
     "k17-gptoss-by-qwen-skywork": dict(tilt=M11A_TILT, unfamiliar=set(), gptoss_scorers=(QWEN, SKY)),
     # The same broadcast for the two board-neutral small models (K6, K7): Olmo and DeepSeek ranked by Qwen.
     "k18-olmo-dsr1-by-qwen": dict(tilt=M11A_TILT, unfamiliar=set(), cell_scorers={OLMO: (QWEN,), DSR1: (QWEN,)}),
+    # 26 Oct. Every layout the 23 scores allow puts 3-5 of K1's 6 errors in gpt-oss's cells, of 3, 5
+    # or 7 cases each. K15 and K16 rank all three at once, so one cell's gain can hide another's loss;
+    # these rank one effort each, the way K8-K10 read one cell each. K15 = K20 + K21 + K22 by additivity.
+    **{f"k{20 + 3 * j + i}-gptoss-{effort}-by-{name}": dict(tilt=M11A_TILT, unfamiliar=set(), gptoss_scorers=(scorer,),
+                                                          gptoss_efforts=(effort,))
+       for j, (name, scorer) in enumerate((("qwen", QWEN), ("skywork", SKY)))
+       for i, effort in enumerate(("low", "medium", "high"))},
 }
 # spurious minus robust per gpt-oss effort on the board (LF-24), for the ranked cells' robust counts
 GPTOSS_D = {"low": 1, "medium": -1, "high": -1}
@@ -150,6 +159,11 @@ GPTOSS_RANK_EDIT = (
     "        except (Exception, SystemExit) as exc:  # constants, as K1\n"
     '            print(f"k-series: gpt-oss ranking failed: {type(exc).__name__}: {exc}", file=sys.stderr)\n'
     "        return [CELLS[(model_id, effort)]] * len(problems)\n")
+EFFORTS_EDIT = (
+    "        try:  # rank by the scorers' familiarity, the familiar end robust, in the board's count\n",
+    "        if effort not in GPTOSS_EFFORTS:  # this ZIP ranks only these efforts; the rest keep K1's constants\n"
+    "            return [CELLS[(model_id, effort)]] * len(problems)\n"
+    "        try:  # rank by the scorers' familiarity, the familiar end robust, in the board's count\n")
 CELL_SCORER_EDIT = (
     "        return split_half(problem_nll(model_id, problems), model_id)\n",
     "        if model_id in CELL_SCORERS:  # ranked by another model's familiarity (LF-12)\n"
@@ -183,6 +197,11 @@ def source(spec: dict) -> str:
     if "gptoss_scorers" in spec:
         edits += (GPTOSS_RANK_EDIT, ("MAX_TOKENS = 2048", f"GPTOSS_SCORERS = {spec['gptoss_scorers']!r}\n"
                                     f"GPTOSS_D = {GPTOSS_D!r}\nMAX_TOKENS = 2048"))
+    if isinstance(spec.get("gptoss_scorers"), dict):  # one scorer set per effort; an effort left out keeps its constant
+        spec = {**spec, "gptoss_efforts": tuple(spec["gptoss_scorers"])}
+        edits += (("familiarity(problems, GPTOSS_SCORERS)", "familiarity(problems, GPTOSS_SCORERS[effort])"),)
+    if "gptoss_efforts" in spec:
+        edits += (EFFORTS_EDIT, ("MAX_TOKENS = 2048", f"GPTOSS_EFFORTS = {spec['gptoss_efforts']!r}\nMAX_TOKENS = 2048"))
     if "cell_scorers" in spec:
         edits += (CELL_SCORER_EDIT, ("MAX_TOKENS = 2048", f"CELL_SCORERS = {spec['cell_scorers']!r}\nMAX_TOKENS = 2048"))
     for old, new in edits:
@@ -254,11 +273,16 @@ def check_familiarity(namespace: dict, spec: dict) -> None:
         # Qwen ranks p1, p2, p0; Qwen + Skywork average ranks to p1, then p0 and p2 tied (input order)
         want = {(QWEN,): ([False, True, False], [False, True, True]),
                 (SKY,): ([False, True, False], [True, True, False]),
-                (QWEN, SKY): ([False, True, False], [True, True, False])}[spec["gptoss_scorers"]]
-        for effort, expected in zip(("low", "medium", "high"), (want[0], want[1], want[1])):
+                (QWEN, SKY): ([False, True, False], [True, True, False])}
+        scorers = spec["gptoss_scorers"]
+        if not isinstance(scorers, dict):
+            scorers = dict.fromkeys(spec.get("gptoss_efforts", ("low", "medium", "high")), scorers)
+        for effort in ("low", "medium", "high"):
+            expected = want[scorers[effort]][effort != "low"] if effort in scorers else [CELLS[(M.GPT_OSS, effort)]] * 3
             out = namespace["are_robust"](M.GPT_OSS, reasoning_effort=effort, problems=problems)
             assert out == expected and all(type(v) is bool for v in out), (effort, out, expected)
-        assert sorted(calls) == sorted(spec["gptoss_scorers"]), f"each scorer runs once per problem: {calls}"
+        used = sorted({s for group in scorers.values() for s in group})
+        assert sorted(calls) == used, f"each scorer runs once per problem: {calls}"
         namespace["_NLL"].clear()
         namespace["problem_nll"] = lambda *_: 1 / 0
         for effort in ("low", "medium", "high"):
@@ -304,12 +328,19 @@ def check_stat(namespace: dict, stat: str) -> None:
         assert abs(score - want) < 1e-5, (stat, problem, score, want)
 
 
+def build(path, spec: dict):
+    return M.archive(path, {"solution.py": source(spec).encode(), "tokenizer_check.py": M.TOKENIZER_CHECK.read_bytes()})
+
+
 def main() -> None:
     for name, spec in CANDIDATES.items():
-        path = M.archive(OUT / f"{name}-main.zip",
-                         {"solution.py": source(spec).encode(), "tokenizer_check.py": M.TOKENIZER_CHECK.read_bytes()})
+        path = build(OUT / f"{name}-main.zip", spec)
         check(path, spec)
         print(f"{path.name:40s} {path.stat().st_size:5d} B  sha256 {hashlib.sha256(path.read_bytes()).hexdigest()[:16]}")
+    # the per-effort form a composite of K20-K25 will use, checked here before any candidate needs it
+    with tempfile.TemporaryDirectory() as tmp:
+        spec = dict(tilt=M11A_TILT, unfamiliar=set(), gptoss_scorers={"low": (QWEN,), "high": (SKY,)})
+        check(build(Path(tmp) / "per-effort.zip", spec), spec)
     print(f"k-series: ok ({len(CANDIDATES)} ZIPs in {OUT.relative_to(M.DIST.parent).as_posix()})")
 
 

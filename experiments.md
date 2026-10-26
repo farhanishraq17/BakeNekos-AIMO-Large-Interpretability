@@ -50,6 +50,7 @@ chunks 5–6 have no accept, and the pool has no checked rewrites. **G-M1 and G-
 | K | M11a calibrated by B1: K1 (gpt-oss low spurious, predicted 15/21), K2–K3 robust counts, K4–K7 ranking direction per small model | Codabench | 8 uploads | **Uploaded 14 Oct 10:12 UTC**; K1 failed, re-uploaded alone at 15:04 UTC: **15/21 as predicted** (LF-26); K2 not yet scored | Against K1's 15: K3 −1, K4 (Qwen reversed) −2, K5 (Skywork reversed) −2, K6, K7 0; **best 15/21 = 0.71**; no setting beats K1 (LF-25) |
 | K8–K13 | Where are K1's 6 errors? K8–K10: is each gpt-oss cell more than one case (its constant flips only for a batch of ≥ 3)? K11–K13: rank the small models by the 90th percentile, maximum or spread of the token NLL instead of the mean | Codabench | 6 uploads | **Uploaded 15 Oct 07:25–07:37 UTC**; K11 not yet scored | K8–K10 −1 each: every gpt-oss cell holds 3+ problems, ≥ 3 of K1's errors are there; K12, K13 −2: keep the mean (LF-27) |
 | K14–K18 | K14: does the image keep gpt-oss in MXFP4 (`kernels` installed; MXFP4 kernels cached)? K15–K17: gpt-oss ranked by Qwen's / Skywork's / both models' familiarity; K18: Olmo and DeepSeek ranked by Qwen's | Codabench | 5 uploads | **Built 15 Oct** (`dist/k/`), awaiting upload | — |
+| K20–K25 | Which gpt-oss cells does a small model's familiarity rank well? One effort each, by Qwen (K20 low, K21 medium, K22 high) or Skywork (K23–K25); the other two efforts keep K1's constants | Codabench | 6 uploads | **Built 26 Oct** (`submission/make_k.py`), not uploaded | 3–5 of K1's 6 errors are in gpt-oss's cells in all 12 board layouts the scores allow (LF-32); each upload reads one cell's gain |
 | G1 | Does any K-series ranking pass the generalisation rule's label check (`recent` AUC, template-bootstrap CI lower bound > 0.5)? | team, on Responses 4, 5 | CPU, 24 s (`scripts/generalisation_check.py`) | **Done 24 Oct** | **No, all eight fail** (LF-31): K1 0.463 [0.351, 0.575]; best gpt-oss K19 0.545 [0.407, 0.682], K15 0.523; calibration runs reversed for K15–K17 |
 | M11b | The final ZIP: the K settings that pass the generalisation rule (`PLAN.md` §6), tested on the board itself (Instruction 7 dropped 15 Oct) | team, Codabench | — | Labels license nothing beyond K1 (G1); waits on K14–K18's board scores | G-L3, G-M10 |
 | M12 | Technical report | — | — | 15 Nov | — |
@@ -74,7 +75,7 @@ the runner re-opened chunk 4's last DeepSeek checks, recent chunks 5–6 and the
 - **Open on the team side** (`PLAN.md` §7):
   - G-M1's and G-M3's consequences: both gates fail (LF-28, LF-29);
   - the 50-variant human check in `response_3/human_check.md`;
-  - uploading K14–K18 (built 15 Oct).
+  - uploading the 26 Oct queue, one at a time: K20–K25, K17, K18, K14, K2 (`PLAN.md` §6).
 
 **On the Main-Track board: 0.71 = 15/21** (K1, K6, K7), up from M11a's 0.67; #1 was 0.90 on
 14 Oct. `submission/board.csv` has no upload after 15 Oct; K2 and K11 never recorded a score there.

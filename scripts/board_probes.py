@@ -18,6 +18,8 @@ Run: python scripts/board_probes.py
 
 from __future__ import annotations
 
+import itertools
+import math
 from pathlib import Path
 
 import pandas as pd
@@ -30,6 +32,11 @@ CELLS = {"probe-p1": "Qwen3.5-4B", "probe-p2": "Skywork-OR1-Math-7B", "probe-p3"
          "probe-p4": "DeepSeek-R1-0528-Qwen3-8B", "probe-p5": "gpt-oss-120b low",
          "probe-p6": "gpt-oss-120b medium", "probe-p7": "gpt-oss-120b high"}
 SMALL = list(CELLS.values())[:4]
+# K1's robust count per small model is ceil(n/2) + tilt (`submission/make_k.py`, M11A_TILT), and
+# these uploads reverse one model's ranking each (K4-K7)
+TILT = {"Skywork-OR1-Math-7B": -1, "Olmo-3-7B-Think": -1}
+REVERSED = {"Qwen3.5-4B": "k4-", "Skywork-OR1-Math-7B": "k5-", "Olmo-3-7B-Think": "k6-",
+            "DeepSeek-R1-0528-Qwen3-8B": "k7-"}
 
 
 def board() -> pd.DataFrame:
@@ -69,6 +76,36 @@ def analyse(frame: pd.DataFrame) -> dict:
                 k1_predicted=m11a + gptoss_flip)
 
 
+def layouts(a: dict, gains: dict[str, int], k1: int, most: int = 9) -> pd.DataFrame:
+    """Every (cases, K1 errors) per cell that all scores allow, if each batch is fully scored (LF-27).
+
+    A small model's cases sit at ranks 0..n-1 of its own NLL (0 = most familiar); K1 calls the first
+    ceil(n/2) + tilt robust. Constraints: each cell's d; K4-K7 (the ranking reversed) and K3
+    (DeepSeek one fewer robust) as gains over K1; K8-K10 (every gpt-oss batch holds 3+); 21 cases
+    in all, K1's score. A gpt-oss constant answers the majority, so it errs (n - |d|)/2 times."""
+    def options(cell):
+        found = set()
+        for n in range(abs(a["d"][cell]), most, 2):
+            count = max(0, math.ceil(n / 2) + TILT.get(cell, 0))
+            for robust in map(set, itertools.combinations(range(n), (n - a["d"][cell]) // 2)):
+                right = lambda called: sum((i in called) == (i in robust) for i in range(n))  # noqa: E731
+                k1_right = right(set(range(count)))
+                if right(set(range(n - count, n))) - k1_right != gains[REVERSED[cell]]:
+                    continue
+                if cell.startswith("DeepSeek") and right(set(range(count - 1))) - k1_right != gains["k3-"]:
+                    continue
+                found.add((n, n - k1_right))
+        return sorted(found)
+    gptoss = [c for c in a["d"] if c.startswith("gpt-oss")]
+    sizes = [[(n, (n - abs(a["d"][c])) // 2) for n in range(3, most + 1) if (n - a["d"][c]) % 2 == 0] for c in gptoss]
+    rows = []
+    for combo in itertools.product(*map(options, SMALL), *sizes):
+        if sum(n for n, _ in combo) == CASES and sum(e for _, e in combo) == CASES - k1:
+            rows.append({**{c: f"{n} ({e})" for c, (n, e) in zip(SMALL + gptoss, combo)},
+                         "gpt-oss errors": sum(e for _, e in combo[len(SMALL):])})
+    return pd.DataFrame(rows)
+
+
 def section() -> str:
     if not BOARD.exists():
         return "## Main-Track board probes\n\nNo board readings yet."
@@ -99,7 +136,21 @@ def section() -> str:
             + f"\n\nK-series (`submission/make_k.py`): each changes one setting on top of K1, read as cases "
             f"gained over K1 = {k1_base} ({'measured' if k1_measured else 'predicted, since K1 has no score yet'}):\n\n"
             + (markdown(ks) if len(ks) else "No K score yet.")
-            + f"\n\nBest upload so far: `{best.file}`, {int(best.right)}/{CASES} = {best.right / CASES:.3f}.")
+            + f"\n\nBest upload so far: `{best.file}`, {int(best.right)}/{CASES} = {best.right / CASES:.3f}."
+            + layout_text(a, ks, k1_base))
+
+
+def layout_text(a: dict, ks: pd.DataFrame, k1: int) -> str:
+    gains = {f.split("-")[0] + "-": int(g) for f, g in zip(ks.file, ks.gain_over_k1)}
+    if not all(p in gains for p in [*REVERSED.values(), "k3-", "k8-", "k9-", "k10-"]):
+        return ""
+    found = layouts(a, gains, k1)
+    return ("\n\nWhere K1's errors can be (`layouts()`): every layout of cases per cell, with K1's errors "
+            "in brackets, that all of the scores above allow when each batch is fully scored (a batch "
+            "with unscored problems loosens it), cells of at most 9 cases. "
+            f"{len(found)} layouts; gpt-oss's cells hold {found['gpt-oss errors'].min()}–"
+            f"{found['gpt-oss errors'].max()} of K1's {CASES - k1} errors:\n\n" + __import__("pipeline").markdown(found)
+            if len(found) else "\n\nNo layout of at most 9 cases per cell fits every score.")
 
 
 if __name__ == "__main__":

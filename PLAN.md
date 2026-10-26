@@ -90,10 +90,11 @@ Ten lines of state, for whoever picks this up.
    and label; the friend executes the request files and decides only GPU usage. Re-running the
    pipeline on the returned records regenerates every table.
 10. **Next for the team** (freeze 27 Oct, uploads close 1 Nov):
+    - **upload the 26 Oct queue (§6): K20–K25, K17, K18, K14, K2**, one at a time, and log every
+      score. 3–5 of K1's 6 errors are in gpt-oss's cells (LF-32), so this is where the board can
+      move; `submission/board.csv` has no upload after 15 Oct;
     - decide what G-M1 and G-M3 mean for M11b (LF-28 to LF-30);
     - read the 50 variants in `response_3/human_check.md`;
-    - upload K14–K18 (built 15 Oct, `dist/k/`; `submission/board.csv` has no upload after
-      15 Oct) and log every score;
     - ask the organizers the §7 questions.
 
     Familiarity in `e27k`'s direction fails on the official rows (LF-22) but works on the board
@@ -380,6 +381,9 @@ ranking that passes both checks replaces. What waits for labels: Olmo's and Deep
 | 16 Oct | **K18** (Olmo, DeepSeek ranked by Qwen); if K14 reads 13 or 12: **K19**, gpt-oss ranked by its own NLL (loaded once in MXFP4, cached across efforts, constants if the load fails); a per-effort split of the best gpt-oss ranking only if its total gain is ambiguous | gains over K1 | build K19 if the image allows | the gpt-oss ranking to keep |
 | 17–18 Oct | calibration labels land: G-M3 (`m3_gate.py`), the label-side test of the rule; ≤ 5 uploads a day, combinations of kept settings | board and labels must agree | first M4 fit | shortlist for M11b |
 | 19–24 Oct | recent chunks land as they are accepted: the familiarity direction re-tested on unseen problems | — | M11b built | M11b candidate |
+| **26 Oct** (10) | **K20–K25** (one gpt-oss effort each, ranked by Qwen's or Skywork's NLL), **K17**, **K18**, **K14**, **K2** (never scored). One at a time: K1 died when 7 ran at once (LF-25). K15 and K16 are not uploaded, since they equal K20 + K21 + K22 and K23 + K24 + K25 (LF-26) | each upload's gain over K1 = 15 is its own cell's (K20–K25) or cells' gain | `board_probes.py` reads the gains | per effort: Qwen, Skywork or the constant |
+| 27 Oct | **The composite**: per gpt-oss effort, the scorer of K20–K25 with the larger gain if it is > 0 (Qwen on a tie), else the constant; plus K18 and K2 if each gains > 0. Predicted 15 + the kept gains; one line in `make_k.py` (`gptoss_scorers` takes one scorer set per effort). If K17's total beats the composite's gpt-oss gain, also K17 per effort (3 uploads). If K14 reads 13 or 12, build and upload K19 | does the composite score its prediction? | build the composite | the board's best |
+| 28–31 Oct | The final pick last, by 31 Oct | — | — | the generalisation rule (below; §7) |
 
 **Instruction 7 is dropped (15 Oct).** It was to run the final ZIP in the evaluation container
 before upload; every Codabench upload already runs in the real container, with real model ids, so
@@ -389,10 +393,13 @@ the board is that test.
 
 ## 7. Needs a human
 
-1. **Upload K14–K18** (`dist/k/`), one ZIP at a time, and log every score in
-   `submission/board.csv`, with K2's and K11's (still `Running` / `Submitting` there). Check on
-   Codabench when the daily count resets, whether small-track uploads share it, and, for any
-   failed run, the error behind its "?" icon.
+1. **Upload the 26 Oct queue** (§6, `dist/k/`): K20, K21, K22, K23, K24, K25, K17, K18, K14, K2,
+   one ZIP at a time (wait for "Finished"), and log every score in `submission/board.csv`.
+   K11 is low priority (K12 and K13 lost 2 each). Check on Codabench when the daily count resets,
+   whether small-track uploads share it, and, for any failed run, the error behind its "?" icon.
+   Then the 27 Oct composite. The board shows the best upload, but the last upload is the final
+   pick. A per-effort gain of +1 is one case, below the rule's two-case bar for the final pick;
+   one scorer's gain over all three efforts can meet it.
 2. **Read the 50 variants** in `Response_for_experiments/response_3/human_check.md` (G-M1's human
    part). Half an hour; the only human-verified link in the label chain.
 3. **Decide G-M1 and G-M3** (LF-28 to LF-30): whether the pre-registered consequences stand, and

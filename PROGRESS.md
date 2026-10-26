@@ -525,3 +525,25 @@ written before any AUC was computed.
     can be label noise as much as absent signal. Reversing Olmo's and DeepSeek's direction because
     of these numbers would be a post-hoc choice, and it would still fail (K18 reversed:
     lower bound 1 − 0.508 = 0.492).
+
+**LF-32. The 23 scores allow 12 board layouts, and in all of them gpt-oss's cells hold 3–5 of
+K1's 6 errors.** `scripts/board_probes.py` `layouts()` (`RESULTS.md`, "Main-Track board probes",
+26 Oct) lists every (cases, K1 errors) per cell that every score allows, if each batch is fully
+scored and no cell holds more than 9 cases. The constraints are the per-cell d, K3–K7 as gains
+over K1, K8–K10's sizes of at least 3, 21 cases and K1's 15.
+
+- **gpt-oss holds 9–13 of the 21 cases and 3–5 of the 6 errors.** 9 of the 12 layouts put 4 or 5
+  errors there.
+- **DeepSeek errs in every layout**: 1 error in a cell of 3, or 3 in a cell of 7. In the cell of 3,
+  the one robust case is DeepSeek's second most familiar, which K1 calls robust together with the
+  first; K3's −1 and K7's 0 force that.
+- **Qwen and Skywork are each error-free in 11 of 12 layouts** (both in 10). Olmo has 0 cases in
+  9 layouts, and 2 cases with 1 error in the other 3. K1 calls Olmo's cell all spurious, so K6's 0
+  says nothing about its ranking; K2 (never scored) is the only probe of it.
+- **The cap on a gain.** A gpt-oss cell of n cases, ranked well, gains at most (n − 1)/2. The small
+  models hold only 1–3 of K1's errors, so most of the +4 that the bar (19/21) needs has to come
+  from gpt-oss.
+
+So `submission/make_k.py` adds K20–K25, which rank one gpt-oss effort each by Qwen's or Skywork's
+familiarity. Each reads one cell's gain exactly, as K8–K10 read one cell's size. K15 = K20 + K21 +
+K22 and K16 = K23 + K24 + K25 by additivity (LF-26), so neither needs an upload.
