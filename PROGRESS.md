@@ -746,3 +746,41 @@ beats neither.**
 - **For the ID pick** (`PLAN.md` §7, item 2): this is a third point beside runtime and the veto.
   1010444 carries the whole measured white-box effect, and 1013026 adds only an unmeasured part.
   The pre-registered rule still names 1013026, and the team decides.
+
+**LF-39. The White-Box ablation's board text arm: length scores 12 for E64-main and 9 for E66-main,
+against 14 for both with the read-out. On the board, the hidden-state read-out beats both
+ablations for both IDs.**
+
+- **The uploads** (Main task; outside readings from Codabench, `submission/board.csv`,
+  `submission/logs/`). The bytes match the builds:
+  - **1013902**, `ablation-e64-main-text.zip`, sha256 `e2fa1f51…`: 0.57 = **12/21**. Ingestion
+    took 1.9 s, with no model loaded.
+  - **1013913**, `ablation-e66-main-text.zip`, sha256 `559cb492…`: 0.43 = **9/21**, in 2.4 s.
+- **How they got there:**
+  - 1013643 was `dist/solution-e64-main.zip` picked by mistake. It is E64-main again: 14/21, the
+    same 21 predictions as 1010444, in 59.0 s.
+  - 1013794, the first `ablation-e64-main-text.zip`, stored its file, but Codabench's submit call
+    returned 500. It stays at "Submitting" with no task, like 989276.
+  - The E66 text ZIP went to both tasks: parent 1013912, Main child 1013913, and Small child
+    1013914. The form's Small box showed unticked, but the form had kept the task. 1013914 scored
+    0.00 with 14 invalid predictions on the Small task (a Main ZIP there), and it is the small
+    track's to note.
+- **Against NONE** (991062, 12), per cell (`scripts/whitebox_ablation.py`, RESULTS.md):
+  - TEXT-E64 changes two Olmo cases, and they cancel: 12.
+  - TEXT-E66 also changes five gpt-oss cases: three low to robust, one medium and one high to
+    spurious. Net −3: 9.
+- **The ablation on the board**, by ID:
+
+  | ID | with the read-out (WB) | cell constants (NONE) | text length (TEXT) |
+  | --- | --- | --- | --- |
+  | E64-main | 14 | 12 | 12 |
+  | E66-main | 14 | 12 | 9 |
+
+  - On the board, E64-main's read-out is worth +2 over both ablations, all from the small models.
+  - E66-main's gpt-oss read-out is worth 0 over the constants and +3 over length.
+- **Reading, with LF-38.**
+  - The small-model component beats both ablations on the board and on the official rows. That is
+    the White-Box claim the report can make, with D2's caveat for the official rows.
+  - For gpt-oss, the read-out ties the constants everywhere. Against length it wins on the board
+    (+3) and loses one row on the official rows. Each population is small (11 board cases, 37
+    rows), so the report calls this a null.

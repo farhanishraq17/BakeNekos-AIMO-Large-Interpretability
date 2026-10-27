@@ -32,3 +32,6 @@ submission_id,file,uploaded_utc,status,score,harness
 1010992,solution-e66-main.zip,2026-10-26T21:40Z,Cancelled,,case
 1013026,solution-e66-main.zip,2026-10-27T12:43Z,Cancelled,0.67,case
 1013643,solution-e64-main.zip,2026-10-27T16:43Z,Finished,0.67,case
+1013794,ablation-e64-main-text.zip,2026-10-27T17:59Z,Submitting,,case
+1013902,ablation-e64-main-text.zip,2026-10-27T18:54Z,Finished,0.57,case
+1013913,ablation-e66-main-text.zip,2026-10-27T18:58Z,Finished,0.43,case

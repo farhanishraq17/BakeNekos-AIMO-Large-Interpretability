@@ -99,9 +99,9 @@ Ten lines of state, for whoever picks this up.
 10. **Next for the team** (freeze 27 Oct, uploads close 1 Nov, the report is due 5 Nov AoE):
     - **the joint OpenReview report includes the Main Track** (decided 27 Oct; §7, item 1):
       prizes rank only the IDs it names. Every author needs an OpenReview profile first. The
-      White-Box ablation's official rows are done (LF-38): E64's read-out beats the constants
-      and text length on the small-model rows, and E66's gpt-oss read-out beats neither. Its
-      board text arm needs two uploads (`dist/ablation/`);
+      White-Box ablation is done (LF-38, LF-39). E64's read-out beats the constants and text
+      length on the small-model rows and on the board, where it scores 14 against 12 and 12.
+      E66's gpt-oss read-out ties the constants on both;
     - **E66-main**, the last Main experiment: gpt-oss's cases read Qwen's E64 difficulty against a
       cutoff per effort (`protocols/E66_MAIN_PROTOCOL.md`). Its gate passed on 27 Oct by one row
       (LF-36: AUC 0.853; 26 right against K1's 25, but 8 against 11 on the rows E64 never saw).
@@ -435,8 +435,10 @@ the board is that test.
    - the board breaks ties by runtime, and 1010444's ingestion took 59.9 s against 1013026's
      122.2 s;
    - an organizer "no" to loading another model (item 5) still vetoes 1013026;
-   - the White-Box ablation (LF-38) finds the measured white-box effect in E64-main's part.
-     E66-main's gpt-oss part gains nothing measurable on the board or the official rows.
+   - the White-Box ablation (LF-38, LF-39) finds the measured white-box effect in E64-main's
+     part. E66-main's gpt-oss part ties the constants on the board and the official rows;
+   - Codabench now shows 1013026 as "Cancelled" (it keeps its 0.67), while 1010444 and its
+     identical re-run 1013643 are "Finished".
 
    Log every upload in `submission/board.csv` with its `harness`, and save its ingestion log to
    `submission/logs/`. The prize pick is the IDs the report names, not the last upload and not a

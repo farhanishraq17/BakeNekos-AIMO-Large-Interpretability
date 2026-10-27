@@ -705,8 +705,8 @@ Pre-registered in `protocols/WHITEBOX_ABLATION_PROTOCOL.md` (commit `511dc40`) b
 | NONE | 991062 | 12 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | WB, E64-main | 1010444 | 14 | 2 | 0 | 1 | 1 | 0 | 0 | 0 | 0 |
 | WB, E66-main | 1013026 | 14 | 2 | 0 | 1 | 1 | 0 | 2 | 0 | 0 |
-| TEXT, E64-main | not uploaded | — | — | — | — | — | — | — | — | — |
-| TEXT, E66-main | not uploaded | — | — | — | — | — | — | — | — | — |
+| TEXT, E64-main | 1013902 | 12 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 0 |
+| TEXT, E66-main | 1013913 | 9 | -3 | 0 | 0 | 2 | 0 | 3 | 1 | 1 |
 | E63-main (token NLL; reference, not an arm) | 1010405 | 13 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
 
 **O, the official rows** (`train-main-v2` at `23791d9b`, 71 labelled rows). Rows right per arm; differences in accuracy and AUCs (minus the signal) with template-bootstrap 95% CIs (2,000 resamples). O-small is the small track's D2, read when it chose E64, so it is not a clean test; O-gptoss was read once, by E66's gate:
@@ -771,6 +771,9 @@ Uploads:
 | 1010992 | solution-e66-main.zip | 2026-10-26T21:40Z | Cancelled | nan | <NA> | case |
 | 1013026 | solution-e66-main.zip | 2026-10-27T12:43Z | Cancelled | 0.670 | 14 | case |
 | 1013643 | solution-e64-main.zip | 2026-10-27T16:43Z | Finished | 0.670 | 14 | case |
+| 1013794 | ablation-e64-main-text.zip | 2026-10-27T17:59Z | Submitting | nan | <NA> | case |
+| 1013902 | ablation-e64-main-text.zip | 2026-10-27T18:54Z | Finished | 0.570 | 12 | case |
+| 1013913 | ablation-e66-main-text.zip | 2026-10-27T18:58Z | Finished | 0.430 | 9 | case |
 
 Per cell:
 
@@ -846,4 +849,4 @@ Where K1's errors can be (`layouts()`): every layout of cases per cell, with K1'
 | gpt-oss-120b medium | 3 | 2 | 2 | 2 | constant |
 | gpt-oss-120b high | 3 | 2 | 2 | 2 | constant |
 
-Totals of 21: K1 per case 12, best constants 13, familiarity cutoffs 15–16. Per-case uploads: `k6-olmo-unfamiliar-main.zip` 12; `solution-e63-main.zip` 13; `solution-e64-main.zip` 14; `solution-e66-main.zip` 14; `solution-e64-main.zip` 14.
+Totals of 21: K1 per case 12, best constants 13, familiarity cutoffs 15–16. Per-case uploads: `k6-olmo-unfamiliar-main.zip` 12; `solution-e63-main.zip` 13; `solution-e64-main.zip` 14; `solution-e66-main.zip` 14; `solution-e64-main.zip` 14; `ablation-e64-main-text.zip` 12; `ablation-e66-main-text.zip` 9.
