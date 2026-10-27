@@ -675,3 +675,35 @@ per-case runs, which puts us 19th.**
 - **What decides it.** It is not uploaded yet. One board read decides: at least 14/21 keeps it
   as the Main ID, by the protocol. An organizer "no" to loading a model other than the one scored
   vetoes it (`PLAN.md` §7, item 5).
+
+**LF-37. E66-main scores 14/21, the same as E64-main. On the board it changes only two gpt-oss
+low cases, and they cancel. By its protocol, it becomes the Main prize ID.**
+
+- **The uploads** (`submission/board.csv`, `submission/logs/`; outside readings from Codabench):
+  - **1010992** (26 Oct 21:40 UTC): prediction finished cleanly (21 cases, 0 invalid, 0
+    timeouts, 124.8 s), but scoring never started. At 27 Oct 12:48 UTC it was still "Running"
+    after 15 hours, with no scoring logs and no leaderboard entry. It is logged as stuck, with no
+    score.
+  - **1013026** (27 Oct 12:43 UTC): the same ZIP. Codabench's copy of both uploads has sha256
+    `4ac82cbf…`, the build's. It scored **0.67 = 14/21**, with 0 invalid and 122.2 s of ingestion.
+    The score was on the leaderboard by 12:47 UTC, although the status still read "Running" at
+    12:53, and that is the status `board.csv` records.
+  - Every gpt-oss case loaded Qwen's weights, and no case fell back to K1's constants.
+- **What changed on the board.** Both runs' predictions are identical, and they differ from
+  E64-main's (1010444) on exactly two cases. Both are gpt-oss low, `case-d076…` and `case-86b4…`,
+  and E66 calls them robust where K1's constant says spurious.
+  - The score is unchanged, so exactly one of the two is robust. Low stays at 3 of 5.
+  - At medium and high, Qwen's difficulty is under the cutoff for all six board cases, so E66
+    calls each one robust, as K1's constants do.
+  - gpt-oss stays at K1's 7 of 11. On this board, E66 acts only at low, and it breaks even there.
+- **Reading.** The gate's one-row margin (LF-36) carried over as no gain at all. Broadcasting
+  Qwen's difficulty to gpt-oss neither helps nor hurts on the 11 board cases. The board's 0.86
+  still needs gpt-oss cases that neither the constants nor E66 get right.
+- **The ship rule** (`protocols/E66_MAIN_PROTOCOL.md` §3): at least 14/21 makes E66-main
+  (**1013026**) the Main prize ID. Two things for the team's pick (`PLAN.md` §7, item 2):
+  - the board breaks ties by runtime (`COMPETITION.md` §3), and 1010444's ingestion took 59.9 s
+    against 122.2 s;
+  - the organizers have not answered the loading question that would veto E66.
+- **The board** (27 Oct 12:49 UTC, `get_leaderboard`, best accuracy per Codabench user on the
+  Main task): 86 users. The top is 0.86, then three users at 0.81 and one at 0.76. Twelve users
+  are above our 0.67, and ten more tie with it.

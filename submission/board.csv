@@ -29,3 +29,5 @@ submission_id,file,uploaded_utc,status,score,harness
 991062,k6-olmo-unfamiliar-main.zip,2026-10-15T19:51Z,Finished,0.57,case
 1010405,solution-e63-main.zip,2026-10-26T18:41Z,Finished,0.62,case
 1010444,solution-e64-main.zip,2026-10-26T18:49Z,Finished,0.67,case
+1010992,solution-e66-main.zip,2026-10-26T21:40Z,Running,,case
+1013026,solution-e66-main.zip,2026-10-27T12:43Z,Running,0.67,case

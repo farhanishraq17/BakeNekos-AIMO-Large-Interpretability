@@ -17,7 +17,8 @@ Workspace for the **AIMO Interpretability Challenge (NeurIPS 2026)**, entered in
   batch-era reading:** since 15 Oct the harness calls `are_robust` once per case, and K1 scores
   12/21 per case (LF-33). The board now lists per-case runs only. Our best there is
   **E64-main, 0.67 (14/21)** (`submission/make_e64_main.py`, 26 Oct, LF-35), after E63-main's
-  0.62 (LF-34).
+  0.62 (LF-34). **E66-main** ties it at 14/21 (submission 1013026, 27 Oct, LF-37), and by its
+  pre-registered rule it is the Main prize ID.
 - **Our labels (21 Oct):** 446 labels on calibration and recent chunks 1–3, and **both gates on
   them fail**: G-M1 (rewrite survival < 0.90 in every LLM family, LF-28) and G-M3 (LOTO kappa 0.200
   against official labels, LF-29). The consequence is the team's open decision (`PLAN.md` §7).

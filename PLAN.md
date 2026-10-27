@@ -102,7 +102,9 @@ Ten lines of state, for whoever picks this up.
     - **E66-main**, the last Main experiment: gpt-oss's cases read Qwen's E64 difficulty against a
       cutoff per effort (`protocols/E66_MAIN_PROTOCOL.md`). Its gate passed on 27 Oct by one row
       (LF-36: AUC 0.853; 26 right against K1's 25, but 8 against 11 on the rows E64 never saw).
-      Built and checked; one upload decides it, kept at 14/21 or better;
+      It scored 14/21 on 27 Oct (submission 1013026; the first upload, 1010992, stuck in
+      scoring). That ties E64-main: the two gpt-oss low cases it changes cancel (LF-37). By its
+      rule, 1013026 is the Main prize ID;
     - **the 26 Oct queue is withdrawn** (LF-33): per case, every one of its ZIPs equals K1's 12.
       **E64-main**, the small track's per-problem difficulty rule plus K1's gpt-oss constants,
       scored 14/21 on 26 Oct (LF-35): our best per-case ZIP and the current candidate. E63-main
@@ -398,7 +400,7 @@ ranking that passes both checks replaces. What waits for labels: Olmo's and Deep
 | 19–24 Oct | recent chunks land as they are accepted: the familiarity direction re-tested on unseen problems | — | M11b built | M11b candidate |
 | **26 Oct** (10), **withdrawn 27 Oct** (LF-33: per case each scores K1's 12) | **K20–K25** (one gpt-oss effort each, ranked by Qwen's or Skywork's NLL), **K17**, **K18**, **K14**, **K2** (never scored). One at a time: K1 died when 7 ran at once (LF-25). K15 and K16 are not uploaded, since they equal K20 + K21 + K22 and K23 + K24 + K25 (LF-26) | each upload's gain over K1 = 15 is its own cell's (K20–K25) or cells' gain | `board_probes.py` reads the gains | per effort: Qwen, Skywork or the constant |
 | 27 Oct, **withdrawn** (LF-33) | **The composite**: per gpt-oss effort, the scorer of K20–K25 with the larger gain if it is > 0 (Qwen on a tie), else the constant; plus K18 and K2 if each gains > 0. Predicted 15 + the kept gains; one line in `make_k.py` (`gptoss_scorers` takes one scorer set per effort). If K17's total beats the composite's gpt-oss gain, also K17 per effort (3 uploads). If K14 reads 13 or 12, build and upload K19 | does the composite score its prediction? | build the composite | the board's best |
-| 27 Oct | **E66-main** (E64's difficulty broadcast to gpt-oss), one upload, only if its official-row gate passes | ≥ 14/21 keeps it | `protocols/E66_MAIN_PROTOCOL.md`, `scripts/e66_gate.py`, `make_e66_main.py` | the Main ID: E66-main or 1010444 |
+| 27 Oct, **done** | **E66-main** (E64's difficulty broadcast to gpt-oss), one upload, only if its official-row gate passes | ≥ 14/21 keeps it: **14/21** (1013026; 1010992 stuck in scoring; LF-37) | `protocols/E66_MAIN_PROTOCOL.md`, `scripts/e66_gate.py`, `make_e66_main.py` | the Main ID: **1013026** |
 | 28–31 Oct | The final candidates by 31 Oct; the prize pick is the IDs the OpenReview report names | — | — | the generalisation rule (below; §7) |
 
 **Instruction 7 is dropped (15 Oct).** It was to run the final ZIP in the evaluation container
@@ -420,12 +422,17 @@ the board is that test.
      or the submission is desk-rejected.
    - Tick the White-Box Award for E64-based IDs, and include the ablation with vs. without the
      white-box part.
-2. **Choose the per-case Main-Track ID** (LF-33 to LF-35). The harness calls `are_robust` once
+2. **Choose the per-case Main-Track ID** (LF-33 to LF-37). The harness calls `are_robust` once
    per case, so every K-series ZIP ships as constants (12 on the board). E64-main
    (`dist/solution-e64-main.zip`, submission 1010444) scored 14/21 and E63-main 13/21. E64 is
    also the only one of the two the White-Box Award accepts (E63 reads token NLL). E66-main (§0,
-   `protocols/E66_MAIN_PROTOCOL.md`) replaces 1010444 only by its own pre-registered rule. Log
-   every upload in `submission/board.csv` with its `harness`, and save its ingestion log to
+   `protocols/E66_MAIN_PROTOCOL.md`) also scored 14/21 (submission 1013026, LF-37), so by its
+   pre-registered rule it replaces 1010444 as the Main ID. Two points for the report's pick:
+   - the board breaks ties by runtime, and 1010444's ingestion took 59.9 s against 1013026's
+     122.2 s;
+   - an organizer "no" to loading another model (item 5) still vetoes 1013026.
+
+   Log every upload in `submission/board.csv` with its `harness`, and save its ingestion log to
    `submission/logs/`. The prize pick is the IDs the report names, not the last upload and not a
    Google Form.
 3. **Read the 50 variants** in `Response_for_experiments/response_3/human_check.md` (G-M1's human
