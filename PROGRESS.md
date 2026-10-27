@@ -707,3 +707,42 @@ low cases, and they cancel. By its protocol, it becomes the Main prize ID.**
 - **The board** (27 Oct 12:49 UTC, `get_leaderboard`, best accuracy per Codabench user on the
   Main task): 86 users. The top is 0.86, then three users at 0.81 and one at 0.76. Twelve users
   are above our 0.67, and ten more tie with it.
+
+**LF-38. The White-Box ablation, official rows and the measured board arms: E64's read-out beats
+both the cell constants and a text-length surrogate on the small-model rows. E66's gpt-oss read-out
+beats neither.**
+
+- **The design** (`protocols/WHITEBOX_ABLATION_PROTOCOL.md`, commit `511dc40`, frozen before any
+  length was computed). There is one rule: robust iff the signal is at or below its cell's quantile
+  over the 36 `train-main-v2` problems. Only the signal changes between arms:
+  - WB is E64's hidden-state read-out, as shipped;
+  - NONE is the cell constants, the rule's fallback;
+  - TEXT is the problem's length in characters, with no model loaded.
+- **The board** (`scripts/whitebox_ablation.py`, RESULTS.md; outside readings):
+  - NONE is 991062, whose predictions equal the fallback on all 21 cases: 12/21.
+  - E64-main's read-out changes two cases against NONE (one Skywork, one Olmo), and both changes
+    are right: 14.
+  - E66-main also changes two gpt-oss low cases, which cancel: 14.
+  - TEXT needs two uploads, both built and checked (`dist/ablation/`, C1 passes).
+- **The official rows** (71 labelled rows at `23791d9b`; template-bootstrap 95% CIs):
+  - **Small-model rows** (34, 24 robust): NONE 18, WB 28, TEXT 24.
+    - WB − NONE is +0.294 [+0.062, +0.519], and WB − TEXT is +0.118 [+0.024, +0.259].
+    - AUC: WB 0.883 [0.706, 1.000], TEXT 0.529 [0.216, 0.944]. Length carries no ranking here.
+    - Caveat: these rows are the small track's D2, read when it chose E64.
+  - **gpt-oss rows** (37, 28 robust): NONE 25, WB 26, TEXT 27.
+    - WB − NONE is +0.027 [−0.205, +0.231], and WB − TEXT is −0.027 [−0.194, +0.118].
+    - AUC: WB 0.853, TEXT 0.762 [0.553, 0.918]. Length ranks gpt-oss's rows almost as well.
+  - **All 71 rows:**
+    - E64-main: NONE 43, WB 53, TEXT 49. WB − NONE is +0.141 [+0.033, +0.258], and WB − TEXT is
+      +0.056 [+0.013, +0.121].
+    - E66-main: NONE 43, WB 54, TEXT 51. WB − NONE is +0.155 [−0.014, +0.312], and WB − TEXT is
+      +0.042 [−0.048, +0.149].
+- **Reading.**
+  - The award's ablation holds for E64-main's component: on the small-model rows it beats both the
+    constants and length, with CIs above zero, and it gains two cases on the board.
+  - E66-main's extra component, Qwen's read-out for gpt-oss, gains nothing measurable: 0 on the
+    board, +1 row over the constants and −1 against length.
+  - The report can claim the first, with the D2 caveat, and has to report the second as a null.
+- **For the ID pick** (`PLAN.md` §7, item 2): this is a third point beside runtime and the veto.
+  1010444 carries the whole measured white-box effect, and 1013026 adds only an unmeasured part.
+  The pre-registered rule still names 1013026, and the team decides.

@@ -208,6 +208,8 @@ python submission/make_e63_main.py                                 # per-case E6
 python submission/make_e64_main.py                                 # per-case E64-main -> dist/, must print: e64-main: ok
 python scripts/e66_gate.py                                         # E66-main's official-row gate (LF-36); feeds RESULTS.md
 python submission/make_e66_main.py                                 # E66-main -> dist/, must print: e66-main: ok
+python submission/make_ablation_text.py                            # the White-Box ablation's text arm -> dist/ablation/, must print: ablation-text: ok
+python scripts/whitebox_ablation.py                                # the White-Box ablation (LF-38); feeds RESULTS.md
 python scripts/board_probes.py                                     # board.csv's scores as cases of 21, per-cell d, predictions
 
 # History: the aimo-interp mirror, the L1 panel list, RESULTS.md (~35 s)
@@ -222,10 +224,10 @@ Instructions_for_experiments/   instruction_<n>.md, forwarded to the friend; REA
 Response_for_experiments/       response_<n>.md + response_<n>/ small files from the friend (no raw records)
 model_weights/                  fine-tuned weights, one folder per set + meta.json (local only, git-ignored)
 protocols/                      pre-registrations, frozen before the run they judge
-scripts/                        pipeline (+ test), m3_gate (+ test), familiarity_check, generalisation_check, e66_gate, board_probes, download_data, build_items, write_results
+scripts/                        pipeline (+ test), m3_gate (+ test), familiarity_check, generalisation_check, e66_gate, whitebox_ablation, board_probes, download_data, build_items, write_results
 jobs/                           forward.py: features and the budget audit, run in the competition image
 submission/                     make_m11a.py (+ test), make_probes.py, make_k.py; board.csv, every Main-Track upload's score
-dist/                           built submission ZIPs: M11a, probes/, k/ (committed: the rules require open source)
+dist/                           built submission ZIPs: M11a, probes/, k/, ablation/ (committed: the rules require open source)
 vendor/small_track/             frozen copies of the small-track brief and files imported here
 data/inputs/ data/requests/     built by pipeline.py inputs (git-ignored, deterministic)
 data/records/ data/derived/     records from the GPU side; tables pipeline.py makes from them

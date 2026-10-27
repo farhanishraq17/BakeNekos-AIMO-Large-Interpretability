@@ -694,6 +694,42 @@ R3, the 19 rows whose problem has no labelled small-model row (E64's D2 never re
 
 **Verdict: G1 and G2 pass; E66-main may be built, checked and uploaded once.**
 
+## The White-Box ablation: E64-main and E66-main (`scripts/whitebox_ablation.py`)
+
+Pre-registered in `protocols/WHITEBOX_ABLATION_PROTOCOL.md` (commit `511dc40`) before any length was computed; it gates nothing. One rule in every arm: robust iff the signal is at or below its cell's quantile over the 36 `train-main-v2` problems. **WB** is E64's hidden-state read-out as shipped, **NONE** the cell constants (the rule's fallback), **TEXT** the problem's length in characters with no model loaded.
+
+**B, the board** (21 hidden validation cases; outside readings from Codabench, `submission/board.csv` and `submission/logs/`). Per cell, the cases each arm decides differently from NONE:
+
+| arm | submission | right | net_vs_none | Qwen3.5-4B | Skywork-OR1-Math-7B | Olmo-3-7B-Think | DeepSeek-R1-0528-Qwen3-8B | gpt-oss-120b low | gpt-oss-120b medium | gpt-oss-120b high |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| NONE | 991062 | 12 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| WB, E64-main | 1010444 | 14 | 2 | 0 | 1 | 1 | 0 | 0 | 0 | 0 |
+| WB, E66-main | 1013026 | 14 | 2 | 0 | 1 | 1 | 0 | 2 | 0 | 0 |
+| TEXT, E64-main | not uploaded | — | — | — | — | — | — | — | — | — |
+| TEXT, E66-main | not uploaded | — | — | — | — | — | — | — | — | — |
+| E63-main (token NLL; reference, not an arm) | 1010405 | 13 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
+
+**O, the official rows** (`train-main-v2` at `23791d9b`, 71 labelled rows). Rows right per arm; differences in accuracy and AUCs (minus the signal) with template-bootstrap 95% CIs (2,000 resamples). O-small is the small track's D2, read when it chose E64, so it is not a clean test; O-gptoss was read once, by E66's gate:
+
+| population | rows | robust | none_right | wb_right | text_right | wb_minus_none | wb_minus_text | auc_wb | auc_text |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| O-small: the small-model rows (both IDs) | 34 | 24 | 18 | 28 | 24 | +0.294 [+0.062, +0.519] | +0.118 [+0.024, +0.259] | 0.883 [0.706, 1.000] | 0.529 [0.216, 0.944] |
+| O-gptoss: E66-main's gpt-oss rows | 37 | 28 | 25 | 26 | 27 | +0.027 [-0.205, +0.231] | -0.027 [-0.194, +0.118] | 0.853 [0.663, 0.980] | 0.762 [0.553, 0.918] |
+| O-all, E64-main (gpt-oss on K1) | 71 | 52 | 43 | 53 | 49 | +0.141 [+0.033, +0.258] | +0.056 [+0.013, +0.121] | nan | nan |
+| O-all, E66-main | 71 | 52 | 43 | 54 | 51 | +0.155 [-0.014, +0.312] | +0.042 [-0.048, +0.149] | nan | nan |
+
+Cutoffs per cell (`p`; WB in predicted log trace length, TEXT in characters):
+
+| cell | p | wb_cut | text_cut |
+| --- | --- | --- | --- |
+| Qwen3.5-4B | 0.600 | 10.386 | 448.000 |
+| Skywork-OR1-Math-7B | 0.333 | 9.969 | 278.667 |
+| Olmo-3-7B-Think | 0.333 | 9.944 | 278.667 |
+| DeepSeek-R1-0528-Qwen3-8B | 0.667 | 10.392 | 457.000 |
+| gpt-oss high | 0.667 | 10.413 | 457.000 |
+| gpt-oss low | 0.400 | 10.116 | 305.000 |
+| gpt-oss medium | 0.667 | 10.413 | 457.000 |
+
 ## Main-Track board probes (`scripts/board_probes.py`)
 
 Codabench scores from `submission/board.csv` (an outside reading, entered from the submissions page), as cases right of the 21 hidden cases. `d` is a probe's cases right minus P0's: the spurious minus robust cases in that cell. The cells' d add up to spurious - robust, so every board case is in one of the 7 cells.

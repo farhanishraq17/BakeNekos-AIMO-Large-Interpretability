@@ -507,6 +507,7 @@ def main() -> None:
     import familiarity_check  # noqa: E402
     import generalisation_check  # noqa: E402
     import m3_gate  # noqa: E402
+    import whitebox_ablation  # noqa: E402
 
     # data/inputs/ is git-ignored (pipeline.py inputs builds it): a fresh clone carries these sections too
     problems = ROOT / "data/inputs/problems.jsonl"
@@ -534,6 +535,7 @@ def main() -> None:
         (m3_gate.HEADING, m3_gate.section, [m3_gate.OFFICIAL], lambda: m3_not_here(m3_gate)),
         (generalisation_check.HEADING, generalisation_check.section, [], None),
         (e66_gate.HEADING, e66_gate.section, [e66_gate.X.TRAIN], None),
+        (whitebox_ablation.HEADING, whitebox_ablation.section, [whitebox_ablation.X.TRAIN], None),
         ("## Main-Track board probes", board_probes.section, [], None),
     ]
     sections, kept = [], []
