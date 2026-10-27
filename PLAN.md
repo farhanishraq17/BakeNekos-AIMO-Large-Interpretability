@@ -97,8 +97,9 @@ Ten lines of state, for whoever picks this up.
    and label; the friend executes the request files and decides only GPU usage. Re-running the
    pipeline on the returned records regenerates every table.
 10. **Next for the team** (freeze 27 Oct, uploads close 1 Nov, the report is due 5 Nov AoE):
-    - **decide the joint OpenReview report now** (§7, item 1): prizes rank only the IDs it names,
-      and every author needs an OpenReview profile first;
+    - **the joint OpenReview report includes the Main Track** (decided 27 Oct; §7, item 1):
+      prizes rank only the IDs it names. Every author needs an OpenReview profile first, and
+      the White-Box ablation for E64-main and E66-main is under way;
     - **E66-main**, the last Main experiment: gpt-oss's cases read Qwen's E64 difficulty against a
       cutoff per effort (`protocols/E66_MAIN_PROTOCOL.md`). Its gate passed on 27 Oct by one row
       (LF-36: AUC 0.853; 26 right against K1's 25, but 8 against 11 on the rows E64 never saw).
@@ -411,17 +412,18 @@ the board is that test.
 
 ## 7. Needs a human
 
-1. **Decide the report, now** (`COMPETITION.md` §3, read 26 Oct). Prizes rank only the Codabench
-   IDs that one OpenReview report names, at most two, from our one account. So one joint report
-   covers both tracks, due 5 Nov AoE (the form closes 6 Nov 12:59 UTC). Without it, neither track
-   is considered.
-   - Decide whether the joint report includes the Main Track. That means lifting `CLAUDE.md`'s
-     no-paper rule for it; otherwise the Main ZIP is never evaluated.
+1. **The report** (`COMPETITION.md` §3, read 26 Oct). Prizes rank only the Codabench IDs that one
+   OpenReview report names, at most two, from our one account. So one joint report covers both
+   tracks, due 5 Nov AoE (the form closes 6 Nov 12:59 UTC). Without it, neither track is
+   considered.
+   - **Decided 27 Oct: the joint report includes the Main Track.** `CLAUDE.md`'s no-paper rule is
+     lifted, and its Main sections go into the small track's `PAPER_DRAFT/`, every number from
+     `RESULTS.md` or a dated outside reading.
    - Create an OpenReview profile for every author now; a new profile can wait in moderation.
    - Nominate the reciprocal reviewers. They must be authors and review three reports by 12 Nov,
      or the submission is desk-rejected.
    - Tick the White-Box Award for E64-based IDs, and include the ablation with vs. without the
-     white-box part.
+     white-box part (`protocols/WHITEBOX_ABLATION_PROTOCOL.md`, `scripts/whitebox_ablation.py`).
 2. **Choose the per-case Main-Track ID** (LF-33 to LF-37). The harness calls `are_robust` once
    per case, so every K-series ZIP ships as constants (12 on the board). E64-main
    (`dist/solution-e64-main.zip`, submission 1010444) scored 14/21 and E63-main 13/21. E64 is

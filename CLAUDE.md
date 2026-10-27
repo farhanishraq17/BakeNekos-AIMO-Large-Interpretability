@@ -52,18 +52,21 @@ Workspace for the **AIMO Interpretability Challenge (NeurIPS 2026)**, entered in
   two, from our one account, so a single joint report covers both tracks (`COMPETITION.md` §3,
   read 26 Oct). Without a report, neither track is considered.
 
-## NO PAPER WRITING FOR THE MAIN TRACK
+## The joint report includes the Main Track (rule lifted 27 Oct)
 
-**The Main Track's experiments are not complete, so do not write any paper or report content for
-it.** Paper writing is for the **Small Models Track only**. Do not add Main Track sections,
-claims, results or `LF-n` findings to the small-track repository's `PAPER_DRAFT/`, and do not
-draft a Main Track report anywhere else. Work in this repository is experiments only until this
-rule is lifted by the team.
+**The team lifted the no-paper rule on 27 Oct 2026.** The one OpenReview report, due 5 Nov AoE,
+covers both tracks (`COMPETITION.md` §3), and without it neither track is ranked. So the Main
+Track's sections may now be written, in the joint report the small track drafts in its
+repository's `PAPER_DRAFT/`. The rule's reasons still bound what goes in:
 
-The prize rules read on 26 Oct make an OpenReview report, due 5 Nov AoE, the condition of any
-prize, and one report covers both tracks (`COMPETITION.md` §3). So whether the joint report
-includes the Main Track is now an open team decision (`PLAN.md` §7, item 1); this rule stands
-until the team makes it.
+- **Every number** comes from a script in this repo, by way of `RESULTS.md`, or is an outside
+  reading with its source and time. A Main Track claim cites its `LF-n` finding.
+- **Claims stop at what was measured.** The board's 21 cases are a validation set, not the private
+  test set, and the failed gates (G-M1, G-M3; LF-28, LF-29) are reported as failures.
+- **The White-Box Award needs an ablation with and without the white-box part** for every ticked
+  ID (`protocols/WHITEBOX_ABLATION_PROTOCOL.md`).
+
+Experiments still follow the loop below; the report reads their results and adds none of its own.
 
 ## Documents: read before changing direction
 

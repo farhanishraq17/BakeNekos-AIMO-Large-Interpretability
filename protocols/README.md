@@ -14,6 +14,7 @@ and a gate that fails is a publishable result rather than a setback.
 | --- | --- | --- |
 | `M3_PROTOCOL.md` | **G-M3** — do our own labels reproduce the organizers' 71? | Frozen 27 Sep 2026, amended 11 Oct (before any sample) and 14 Oct (before any label); **run 17 Oct: FAIL** (`scripts/m3_gate.py`, `PROGRESS.md` LF-29) |
 | `E66_MAIN_PROTOCOL.md` | **G1, G2** — does Qwen's E64 difficulty, broadcast to gpt-oss, beat K1's constants on the 37 official gpt-oss rows? | Frozen 27 Oct 2026 (`dbfbc1f`), before any cutoff or score was computed; **run 27 Oct: P1, G1 and G2 pass**, G2 by one row (`scripts/e66_gate.py`, `PROGRESS.md` LF-36); **board 27 Oct: 14/21, ships** (submission 1013026, LF-37) |
+| `WHITEBOX_ABLATION_PROTOCOL.md` | none (reported): E64-main and E66-main with the hidden-state read-out, without it (the cell constants) and with a text-length surrogate, on the board and the 71 official rows | Frozen 27 Oct 2026, before any text-length number was computed |
 
 Each protocol ends with a table of fields to record before the first sample (hardware, engine
 version, checkpoint revisions, seeds). Fill it in then; leaving it blank afterwards is the same as
