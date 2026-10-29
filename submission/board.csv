@@ -35,3 +35,8 @@ submission_id,file,uploaded_utc,status,score,harness
 1013794,ablation-e64-main-text.zip,2026-10-27T17:59Z,Submitting,,case
 1013902,ablation-e64-main-text.zip,2026-10-27T18:54Z,Finished,0.57,case
 1013913,ablation-e66-main-text.zip,2026-10-27T18:58Z,Finished,0.43,case
+1014016,k14-env-mxfp4-probe-main.zip,2026-10-27T20:05Z,Finished,0.52,case
+1014018,k15-gptoss-by-qwen-main.zip,2026-10-27T20:06Z,Finished,0.57,case
+1014019,k16-gptoss-by-skywork-main.zip,2026-10-27T20:06Z,Finished,0.57,case
+1014022,k17-gptoss-by-qwen-skywork-main.zip,2026-10-27T20:06Z,Finished,0.57,case
+1014026,k18-olmo-dsr1-by-qwen-main.zip,2026-10-27T20:06Z,Finished,0.57,case

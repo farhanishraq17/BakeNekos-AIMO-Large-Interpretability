@@ -784,3 +784,21 @@ ablations for both IDs.**
   - For gpt-oss, the read-out ties the constants everywhere. Against length it wins on the board
     (+3) and loses one row on the official rows. Each population is small (11 board cases, 37
     rows), so the report calls this a null.
+
+**LF-40. K14–K18, uploaded again per case, score what LF-33 predicted: K14 11, K15–K18 12 each.
+K14 reads the same image as on 15 Oct.**
+
+- **The uploads** (Main task, 27 Oct 20:05–20:06 UTC; scores from Codabench's submissions page,
+  read 29 Oct, an outside reading; `submission/board.csv`): 1014016 K14 0.52 = **11/21**; 1014018
+  K15, 1014019 K16, 1014022 K17 and 1014026 K18, each 0.57 = **12/21**. K18 had never been scored.
+  Their ingestion logs are not saved: the browser that read them was not signed in to Codabench.
+- **Read against LF-33.** One problem per call turns every within-batch rank into a constant.
+  - K15–K17 answer gpt-oss low with (1 − 1)//2 = 0 robust and medium and high with (1 + 1)//2 = 1,
+    which are K1's constants. K18 ranks one Olmo or DeepSeek problem by Qwen's NLL and keeps K1's
+    counts, which are K1's constants too. Each equals K1 per case (991062): 12.
+  - K14 flips gpt-oss low to robust when `kernels` imports, and medium and high when the MXFP4
+    kernels are cached. Per case, each flip costs one (low: 5 cases, 2 robust; medium and high:
+    3 cases, 2 robust). 11 = `kernels` installed, MXFP4 kernels not cached, as the batch-era 14 read
+    (LF-33). gpt-oss still cannot run its own forward pass in MXFP4 offline (LF-21).
+- **Consequence.** Nothing that ships changes. The per-case best stays 14/21 (E64-main, E66-main;
+  LF-35, LF-37), and the K-series is closed.

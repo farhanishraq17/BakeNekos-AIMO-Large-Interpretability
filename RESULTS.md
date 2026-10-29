@@ -774,6 +774,11 @@ Uploads:
 | 1013794 | ablation-e64-main-text.zip | 2026-10-27T17:59Z | Submitting | nan | <NA> | case |
 | 1013902 | ablation-e64-main-text.zip | 2026-10-27T18:54Z | Finished | 0.570 | 12 | case |
 | 1013913 | ablation-e66-main-text.zip | 2026-10-27T18:58Z | Finished | 0.430 | 9 | case |
+| 1014016 | k14-env-mxfp4-probe-main.zip | 2026-10-27T20:05Z | Finished | 0.520 | 11 | case |
+| 1014018 | k15-gptoss-by-qwen-main.zip | 2026-10-27T20:06Z | Finished | 0.570 | 12 | case |
+| 1014019 | k16-gptoss-by-skywork-main.zip | 2026-10-27T20:06Z | Finished | 0.570 | 12 | case |
+| 1014022 | k17-gptoss-by-qwen-skywork-main.zip | 2026-10-27T20:06Z | Finished | 0.570 | 12 | case |
+| 1014026 | k18-olmo-dsr1-by-qwen-main.zip | 2026-10-27T20:06Z | Finished | 0.570 | 12 | case |
 
 Per cell:
 
@@ -849,4 +854,4 @@ Where K1's errors can be (`layouts()`): every layout of cases per cell, with K1'
 | gpt-oss-120b medium | 3 | 2 | 2 | 2 | constant |
 | gpt-oss-120b high | 3 | 2 | 2 | 2 | constant |
 
-Totals of 21: K1 per case 12, best constants 13, familiarity cutoffs 15–16. Per-case uploads: `k6-olmo-unfamiliar-main.zip` 12; `solution-e63-main.zip` 13; `solution-e64-main.zip` 14; `solution-e66-main.zip` 14; `solution-e64-main.zip` 14; `ablation-e64-main-text.zip` 12; `ablation-e66-main-text.zip` 9.
+Totals of 21: K1 per case 12, best constants 13, familiarity cutoffs 15–16. Per-case uploads: `k6-olmo-unfamiliar-main.zip` 12; `solution-e63-main.zip` 13; `solution-e64-main.zip` 14; `solution-e66-main.zip` 14; `solution-e64-main.zip` 14; `ablation-e64-main-text.zip` 12; `ablation-e66-main-text.zip` 9; `k14-env-mxfp4-probe-main.zip` 11; `k15-gptoss-by-qwen-main.zip` 12; `k16-gptoss-by-skywork-main.zip` 12; `k17-gptoss-by-qwen-skywork-main.zip` 12; `k18-olmo-dsr1-by-qwen-main.zip` 12.

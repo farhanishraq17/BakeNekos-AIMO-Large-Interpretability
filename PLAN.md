@@ -65,7 +65,8 @@ Ten lines of state, for whoever picks this up.
    gpt-oss's cells, which answer constants: **the next gain is a ranking for gpt-oss** (K14–K19,
    §6), chosen by the generalisation rule in §6, not more tuning to the 21 cases.
    **Since 15 Oct the harness calls `are_robust` once per case (LF-33).** A batch rank then sees one
-   problem, so K1 now scores 12. K15–K17 gained 0 before the change. **The board now lists per-case
+   problem, so K1 now scores 12. K15–K17 gained 0 before the change, and per case K14–K18 scored
+   11 and 12 as predicted, so the K-series is closed (LF-40). **The board now lists per-case
    runs only** (LF-34). Our best there is E64-main's 0.67 = 14/21 (LF-35), which 9 of 75 teams
    beat and 9 tie; the top is 0.86. E63-main scored 0.62.
 4. **Robustness is a property of the problem, not the model** (LF-12: 11 of 11 shared problems
@@ -355,8 +356,8 @@ Fixed before the runs they judge. A gate that fails is a result, not a setback.
 | 10–13 Oct | **Done:** Instructions 1, 2, 5, 6 (all ran at once from 10 Oct) | **Done 13–14 Oct:** responses read, grading amended, M3 gate script, familiarity check; **M11a uploaded (0.67) and 8 board probes read** (LF-24) |
 | 13–23 Oct | **Done:** Instruction 3's rewrite checks (calibration, recent chunks 1–4; chunks 5–6 deferred 19 Oct, re-opened and stopped with no accept 23 Oct); Instruction 4 on every accepted group. Runs ended 21 Oct; a short re-run on 23 Oct finished chunk 4 | **Done:** G-M1's machine part (fails, LF-28); G-M3 (fails, LF-29). **Open:** read `human_check.md`; decide both gates |
 | 24–27 Oct | — | **Done 24 Oct:** the generalisation rule's label check (every setting fails, LF-31). Build M11b from K1 and whatever K14–K18 show on the board; **freeze 27 Oct** |
-| 28–31 Oct | — | Final uploads by 31 Oct. The prize pick is the IDs the OpenReview report names, not the last upload |
-| 1–5 Nov | — | The joint report through OpenReview by 5 Nov AoE (Main Track only if the team lifts the rule); reviews 5–12 Nov |
+| 28–31 Oct | — | **27 Oct:** K14–K18 again per case, 11 and 12 as predicted (LF-40). No candidate is left to upload; the prize pick is the IDs the OpenReview report names (§7, item 2), not the last upload |
+| 1–5 Nov | — | The joint report through OpenReview by 5 Nov AoE (Main Track included: rule lifted 27 Oct); reviews 5–12 Nov |
 
 If time runs short, the order of sacrifice is: recent chunks not yet accepted, then M6/M7 report
 figures, never the calibration labels. The pool's labels were given up on 13 Oct, and recent
@@ -404,7 +405,8 @@ ranking that passes both checks replaces. What waits for labels: Olmo's and Deep
 | **26 Oct** (10), **withdrawn 27 Oct** (LF-33: per case each scores K1's 12) | **K20–K25** (one gpt-oss effort each, ranked by Qwen's or Skywork's NLL), **K17**, **K18**, **K14**, **K2** (never scored). One at a time: K1 died when 7 ran at once (LF-25). K15 and K16 are not uploaded, since they equal K20 + K21 + K22 and K23 + K24 + K25 (LF-26) | each upload's gain over K1 = 15 is its own cell's (K20–K25) or cells' gain | `board_probes.py` reads the gains | per effort: Qwen, Skywork or the constant |
 | 27 Oct, **withdrawn** (LF-33) | **The composite**: per gpt-oss effort, the scorer of K20–K25 with the larger gain if it is > 0 (Qwen on a tie), else the constant; plus K18 and K2 if each gains > 0. Predicted 15 + the kept gains; one line in `make_k.py` (`gptoss_scorers` takes one scorer set per effort). If K17's total beats the composite's gpt-oss gain, also K17 per effort (3 uploads). If K14 reads 13 or 12, build and upload K19 | does the composite score its prediction? | build the composite | the board's best |
 | 27 Oct, **done** | **E66-main** (E64's difficulty broadcast to gpt-oss), one upload, only if its official-row gate passes | ≥ 14/21 keeps it: **14/21** (1013026; 1010992 stuck in scoring; LF-37) | `protocols/E66_MAIN_PROTOCOL.md`, `scripts/e66_gate.py`, `make_e66_main.py` | the Main ID: **1013026** |
-| 28–31 Oct | The final candidates by 31 Oct; the prize pick is the IDs the OpenReview report names | — | — | the generalisation rule (below; §7) |
+| 27 Oct 20:05, **done** | K14–K18 again per case (1014016–1014026) | K14 11, K15–K18 12: LF-33's prediction (LF-40) | — | nothing changes |
+| 28 Oct–1 Nov | No candidate left; the prize pick is the IDs the OpenReview report names | — | — | §7, item 2 |
 
 **Instruction 7 is dropped (15 Oct).** It was to run the final ZIP in the evaluation container
 before upload; every Codabench upload already runs in the real container, with real model ids, so

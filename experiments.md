@@ -50,7 +50,7 @@ chunks 5–6 have no accept, and the pool has no checked rewrites. **G-M1 and G-
 | B1 | What is the hidden board made of? 8 constant probes, one cell flipped each | Codabench | 8 uploads | **Done 13 Oct** | 10 robust / 11 spurious; spurious − robust per cell: Qwen 0, Skywork +1, Olmo 0, DeepSeek +1, gpt-oss low +1, medium −1, high −1; best constants 13/21 (LF-24) |
 | K | M11a calibrated by B1: K1 (gpt-oss low spurious, predicted 15/21), K2–K3 robust counts, K4–K7 ranking direction per small model | Codabench | 8 uploads | **Uploaded 14 Oct 10:12 UTC**; K1 failed, re-uploaded alone at 15:04 UTC: **15/21 as predicted** (LF-26); K2 not yet scored | Against K1's 15: K3 −1, K4 (Qwen reversed) −2, K5 (Skywork reversed) −2, K6, K7 0; **best 15/21 = 0.71**; no setting beats K1 (LF-25) |
 | K8–K13 | Where are K1's 6 errors? K8–K10: is each gpt-oss cell more than one case (its constant flips only for a batch of ≥ 3)? K11–K13: rank the small models by the 90th percentile, maximum or spread of the token NLL instead of the mean | Codabench | 6 uploads | **Uploaded 15 Oct 07:25–07:37 UTC**; K11 not yet scored | K8–K10 −1 each: every gpt-oss cell holds 3+ problems, ≥ 3 of K1's errors are there; K12, K13 −2: keep the mean (LF-27) |
-| K14–K18 | K14: does the image keep gpt-oss in MXFP4 (`kernels` installed; MXFP4 kernels cached)? K15–K17: gpt-oss ranked by Qwen's / Skywork's / both models' familiarity; K18: Olmo and DeepSeek ranked by Qwen's | Codabench | 5 uploads | **K14–K17 uploaded 15 Oct 16:00 UTC** (found unlogged 27 Oct); K18 not uploaded | K14 14: `kernels` installed, MXFP4 kernels not cached; **K15, K16, K17 15 each: gain 0** (rankings ran, no fallback). Batch harness, the last before the per-case switch (LF-33) |
+| K14–K18 | K14: does the image keep gpt-oss in MXFP4 (`kernels` installed; MXFP4 kernels cached)? K15–K17: gpt-oss ranked by Qwen's / Skywork's / both models' familiarity; K18: Olmo and DeepSeek ranked by Qwen's | Codabench | 5 uploads, then 5 per case | **K14–K17 uploaded 15 Oct 16:00 UTC** (found unlogged 27 Oct); **all five again per case, 27 Oct 20:05–20:06 UTC** (1014016–1014026) | K14 14: `kernels` installed, MXFP4 kernels not cached; **K15, K16, K17 15 each: gain 0** (rankings ran, no fallback). Batch harness, the last before the per-case switch (LF-33). **Per case: K14 11, K15–K18 12 each, as LF-33 predicted;** K14 reads the same image (LF-40) |
 | K20–K25 | Which gpt-oss cells does a small model's familiarity rank well? One effort each, by Qwen (K20 low, K21 medium, K22 high) or Skywork (K23–K25); the other two efforts keep K1's constants | Codabench | 6 uploads | **Built 26 Oct, withdrawn 27 Oct** | The harness has scored one case per call since 15 Oct (LF-33), so each would score K1's 12 |
 | E63-main | Does the small track's per-problem familiarity rule (E63: cutoffs from the organizers' 36 problems, Qwen on `True`) beat K1's per-case constants, with K1's gpt-oss constants? | Codabench | 1 upload (1010405, 26 Oct 18:41 UTC) | **Done** (`submission/make_e63_main.py`) | **0.62 = 13/21**, coverage 1.0, 0 invalid: K1 per case + 1, equal to the best constants; 18 of 75 teams above it on the per-case board (LF-34) |
 | E64-main | Does the small track's per-problem difficulty rule (E64: per-layer ridges on prompt states, all four small models) beat E63-main, with K1's gpt-oss constants? | Codabench | 1 upload (1010444, 26 Oct 18:49 UTC) | **Done** (`submission/make_e64_main.py`) | **0.67 = 14/21**, coverage 1.0, 0 invalid, no fallback: E63-main + 1; the small models' 10 cases score 7 (E63-main 6, K1 5); 9 of 75 teams above, 9 tie (LF-35) |
@@ -58,7 +58,7 @@ chunks 5–6 have no accept, and the pool has no checked rewrites. **G-M1 and G-
 | WB-ablation | For the White-Box Award: how much of E64-main's and E66-main's verdicts comes from the hidden-state read-out? With it, without it (the cell constants), and with a text-length surrogate | team (CPU) on the 71 official rows; Codabench for the board | 2 uploads (the text arm); the other arms are measured | **Done 27 Oct** (`protocols/WHITEBOX_ABLATION_PROTOCOL.md`, `scripts/whitebox_ablation.py`, `submission/make_ablation_text.py`, `dist/ablation/`) | Small-model rows: WB 28 of 34, NONE 18, TEXT 24 (WB − TEXT +0.118 [+0.024, +0.259]); gpt-oss rows: WB 26 of 37, NONE 25, TEXT 27; board: WB 14 for both IDs, NONE 12, TEXT 12 (E64-main) and 9 (E66-main; 1013902, 1013913) (LF-38, LF-39) |
 | H1 | What does the per-case harness do to the K-series? | Codabench logs | 1 upload (K6 rerun, 15 Oct 19:51 UTC) | **Read 27 Oct** | K1 per case predicted 12 (each small model on a constant), K6 measured 12; best constants 13; familiarity cutoffs at most 15–16 (LF-33) |
 | G1 | Does any K-series ranking pass the generalisation rule's label check (`recent` AUC, template-bootstrap CI lower bound > 0.5)? | team, on Responses 4, 5 | CPU, 24 s (`scripts/generalisation_check.py`) | **Done 24 Oct** | **No, all eight fail** (LF-31): K1 0.463 [0.351, 0.575]; best gpt-oss K19 0.545 [0.407, 0.682], K15 0.523; calibration runs reversed for K15–K17 |
-| M11b | The final ZIP: the K settings that pass the generalisation rule (`PLAN.md` §6), tested on the board itself (Instruction 7 dropped 15 Oct) | team, Codabench | — | Labels license nothing beyond K1 (G1); waits on K14–K18's board scores | G-L3, G-M10 |
+| M11b | The final ZIP: the K settings that pass the generalisation rule (`PLAN.md` §6), tested on the board itself (Instruction 7 dropped 15 Oct) | team, Codabench | — | **Superseded** by the per-case IDs (E64-main, E66-main; `PLAN.md` §7, item 2): labels license nothing beyond K1 (G1), and per case every K setting is a constant (LF-33, LF-40) | G-L3, G-M10 |
 | M12 | Technical report | — | — | 15 Nov | — |
 | M8, M9 | Sparse features; cross-scale transfer | — | — | **Deferred** (cannot change the submission before 1 Nov) | — |
 
@@ -81,11 +81,13 @@ the runner re-opened chunk 4's last DeepSeek checks, recent chunks 5–6 and the
 - **Open on the team side** (`PLAN.md` §7):
   - G-M1's and G-M3's consequences: both gates fail (LF-28, LF-29);
   - the 50-variant human check in `response_3/human_check.md`;
-  - a per-case Main-Track ZIP (LF-33): the 26 Oct queue is withdrawn, since every K-series ZIP
-    now scores K1's 12 (`PLAN.md` §7).
+  - the Main prize ID: E66-main (1013026, by its rule) or E64-main (1010444), both 14/21
+    (`PLAN.md` §7, item 2); the K-series is closed, since per case every K ZIP scores K1's 12
+    or less (LF-33, LF-40).
 
-**On the Main-Track board: 0.71 = 15/21** (K1, K6, K7), up from M11a's 0.67; #1 was 0.90 on
-14 Oct. `submission/board.csv` has no upload after 15 Oct; K2 and K11 never recorded a score there.
+**On the Main-Track board (per-case runs only, LF-34): 0.67 = 14/21** (E64-main, E66-main); the
+batch-era 0.71 (K1, K6, K7) is no longer listed. Last upload logged: K18 per case, 27 Oct 20:06 UTC
+(`submission/board.csv`). K2 and K11 never recorded a score.
 
 ---
 
