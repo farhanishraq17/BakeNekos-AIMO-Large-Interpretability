@@ -837,3 +837,5 @@ the final score is the best of two nominations.**
 - **Still open.** They do not say whether the 2 nominations span both tracks (`PLAN.md` §7, item 5).
   The form takes one or two IDs from either track, so 1010444 needs one of the two slots
   (`REPORT_MAIN_TRACK.md`).
+- **The close moved.** The small track re-read the phase's `end` on 1 Nov as 2 Nov, 12:00 UTC (its Finding 96). On
+  31 Oct it read 1 Nov, 11:55 UTC, which commit `d83ef1e` recorded here. Nothing is left to upload.

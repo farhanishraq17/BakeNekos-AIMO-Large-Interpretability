@@ -1,33 +1,32 @@
 # Main Track sections for the joint report
 
-Draft of 1 Nov 2026, to merge into the joint report (`PAPER_DRAFT/PAPER.md` in the small track's
-repository). Numbers come from `RESULTS.md`, or are outside readings marked with source and time.
-`LF-n` cites a finding in `PROGRESS.md`.
+Draft of 1 Nov 2026. Numbers come from `RESULTS.md`, or are outside readings marked with source and
+time. `LF-n` cites a finding in `PROGRESS.md`.
 
-## Merge notes (not part of the report)
+## Status (not part of the report)
+
+**Merged on 1 Nov** into the small track's repository, branch `e58-gate`. Parts 1 to 3 are
+`PAPER_DRAFT/PAPER.md` §16, which the build puts in the appendix. `PAPER_DRAFT/report.tex`, the 5-page
+PDF source, has a shorter §8, plus Main Track lines in its abstract, limitations and AI use statement.
+Edit them there from now on: this file only records what was drafted.
+
+Still open:
 
 1. **Name both IDs in the form: `1010961, 1010444`.** `leaderboard_submission_ids` takes one or two
-   IDs, from either track (the small track's reading of the form, 31 Oct). The small track's plan
-   puts 1010961 first and leaves the second open. If the second is not 1010444, the Main Track is
-   not ranked.
-2. **One question is still open.** The organizers say "the final score is the best of the 2
-   nominations" (`getting-started` issue #6, read 1 Nov 11:33 UTC). They do not say whether the two
-   span both tracks. `PLAN.md` §7, item 5 has the question ready to send.
-3. **The body limit is 5 pages, anonymized, in the NeurIPS template.** Part 1 is about one page.
-   `PAPER.md` is about 18,000 words and shows an author's name, an email and a repository with the
-   team's name, so it needs cutting and anonymizing. Its `README.md` still says 15 Nov and "no Main
-   Track content". This draft does not touch that repository.
-4. **Name clash.** `PAPER.md` §6.12's E66 is the 64k-cap refit. This file's E66-main is a different
-   experiment, so Part 1 calls it "the broadcast".
-5. **Section numbers.** §4, §4.2 and §4.3 below are `PAPER.md`'s current numbers. Update them after
-   the cut.
-6. **Re-read the board after Codabench closes**, and replace the reading in Part 1.
-7. **The AI use statement must cover the Main Track too.** Claude Code drafted these sections and
-   wrote much of this repository's code and documents (the commits' `Co-Authored-By` lines). The
-   form's checklist has to match it.
-8. **Fill in `[CODE]`:** an anonymized repository link, or a ZIP of at most 50 MB.
-9. **The White-Box tick covers 1010444.** Part 1 says plainly that gpt-oss's verdicts have no
-   white-box part.
+   IDs, from either track (the small track's reading of the form, 31 Oct). If the second is not
+   1010444, the Main Track is not ranked.
+2. **One question for the organizers.** They say "the final score is the best of the 2 nominations"
+   (`getting-started` issue #6, read 1 Nov 11:33 UTC), but not whether the two span both tracks.
+   `PLAN.md` §7, item 5 has it ready to send.
+3. **Re-read the board after Codabench closes**, and replace the reading in `PAPER.md` §16.1. The
+   small track read the phase's `end` as 2 Nov, 12:00 UTC on 1 Nov (its Finding 96).
+4. **The White-Box tick for 1010444 is the owner's.** The text says plainly that gpt-oss's verdicts
+   have no white-box part.
+5. **The code is not open.** This repository also returned 404 to an anonymous request (1 Nov), has no
+   licence file, and keeps the report's work on `IQ-BRANCH`, 28 commits ahead of `main`. Open it with
+   a licence, or include it in the supplementary ZIP of at most 50 MB.
+6. **The AI use statement is still the authors' to finish.** The merge added this repository's commit
+   count and the rewrite models. The red marks stay.
 
 ---
 
@@ -139,18 +138,19 @@ changes are both right (LF-38), which gives the last column.
 
 The code is at `[CODE]`.
 
-- **Bundle:** `dist/solution-e64-main.zip`, sha256
-  `44909bd75820f35a1f1618362d72881f61390ba2254a2474692eab2698cd9281`. Its members are
-  `e64_difficulty.npz`, `solution.py`, `system_prompt.txt` and `tokenizer_check.py`.
-- **Source:** the small track's E64 bundle, sha256
-  `665f86ddd28730c2a232fba6b19ab2f7073018209a58a0ecf12880f3bd6ab220`, vendored unchanged. The build
-  drops `small.txt`, adds one gpt-oss branch to `solution.py`, and copies every other member byte for
+- **Bundle:** `dist/solution-e64-main.zip`. Its members are `e64_difficulty.npz`, `solution.py`,
+  `system_prompt.txt` and `tokenizer_check.py`.
+- **Source:** the small track's E64 bundle, vendored unchanged. The build drops `small.txt`, adds one gpt-oss branch to `solution.py`, and copies every other member byte for
   byte.
 - **Training data and code:** §4.3. No robustness label enters the fit, and the Main Track fits
   nothing new.
 - **Time limit:** the organizers enforce 160 s per call in the final run (issue #6, read 1 Nov;
-  LF-42). A
-  small-model case took about 6 s on the board, and a gpt-oss case about 0 s (LF-35).
+  LF-42). A small-model case took about 6 s on the board, and a gpt-oss case about 0 s (LF-35).
+
+```
+bundle sha256 44909bd75820f35a1f1618362d72881f61390ba2254a2474692eab2698cd9281
+source sha256 665f86ddd28730c2a232fba6b19ab2f7073018209a58a0ecf12880f3bd6ab220
+```
 
 ```bash
 python submission/make_e64_main.py       # must print: e64-main: ok
