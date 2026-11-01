@@ -84,7 +84,16 @@ is 21 cases at about 6 s each, about 126 s in all. G-M10's 1,800 s allows about 
 
 ## 8. Amendments
 
-None.
+- **1 Nov 2026: the team names E64-main (1010444) the Main prize ID, overriding §3.** §3 made
+  E66-main (1013026) the ID on its 14/21 (LF-37). This is the team's decision after those reads,
+  not a result of the rule, and §1, §2 and the measured results stand. E64-main also scores 14/21,
+  so the board does not separate them. The reasons (LF-41):
+  - ties rank by runtime (`COMPETITION.md` §3), and ingestion took 59.9 s against 122.2 s;
+  - E66-main's gpt-oss read-out adds nothing measurable: 0 cases on the board and 1 row of 37 on
+    the official rows (LF-37, LF-38);
+  - E64-main loads only the model it scores, so §3's veto cannot reach it;
+  - Codabench shows 1013026 as "Cancelled" (it keeps its 0.67), and 1010444 and its identical
+    re-run 1013643 as "Finished".
 
 ## 9. Recorded before the first number
 

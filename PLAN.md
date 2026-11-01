@@ -107,16 +107,17 @@ Ten lines of state, for whoever picks this up.
       cutoff per effort (`protocols/E66_MAIN_PROTOCOL.md`). Its gate passed on 27 Oct by one row
       (LF-36: AUC 0.853; 26 right against K1's 25, but 8 against 11 on the rows E64 never saw).
       It scored 14/21 on 27 Oct (submission 1013026; the first upload, 1010992, stuck in
-      scoring). That ties E64-main: the two gpt-oss low cases it changes cancel (LF-37). By its
-      rule, 1013026 is the Main prize ID;
+      scoring). That ties E64-main: the two gpt-oss low cases it changes cancel (LF-37). Its
+      rule named 1013026, but on 1 Nov the team named **1010444 (E64-main) the Main prize ID**
+      (§7, item 2; LF-41);
     - **the 26 Oct queue is withdrawn** (LF-33): per case, every one of its ZIPs equals K1's 12.
       **E64-main**, the small track's per-problem difficulty rule plus K1's gpt-oss constants,
-      scored 14/21 on 26 Oct (LF-35): our best per-case ZIP and the current candidate. E63-main
+      scored 14/21 on 26 Oct (LF-35): our best per-case ZIP and the Main prize ID. E63-main
       (familiarity cutoffs) scored 13 (LF-34). On gpt-oss's constants a run tops out at 17,
       against the board's 18;
     - decide what G-M1 and G-M3 mean for M11b (LF-28 to LF-30);
     - read the 50 variants in `response_3/human_check.md`;
-    - ask the organizers the §7 questions.
+    - ask the organizers §7's question on the two IDs.
 
     Familiarity in `e27k`'s direction fails on the official rows (LF-22) but works on the board
     (LF-24): choose by both.
@@ -404,9 +405,9 @@ ranking that passes both checks replaces. What waits for labels: Olmo's and Deep
 | 19–24 Oct | recent chunks land as they are accepted: the familiarity direction re-tested on unseen problems | — | M11b built | M11b candidate |
 | **26 Oct** (10), **withdrawn 27 Oct** (LF-33: per case each scores K1's 12) | **K20–K25** (one gpt-oss effort each, ranked by Qwen's or Skywork's NLL), **K17**, **K18**, **K14**, **K2** (never scored). One at a time: K1 died when 7 ran at once (LF-25). K15 and K16 are not uploaded, since they equal K20 + K21 + K22 and K23 + K24 + K25 (LF-26) | each upload's gain over K1 = 15 is its own cell's (K20–K25) or cells' gain | `board_probes.py` reads the gains | per effort: Qwen, Skywork or the constant |
 | 27 Oct, **withdrawn** (LF-33) | **The composite**: per gpt-oss effort, the scorer of K20–K25 with the larger gain if it is > 0 (Qwen on a tie), else the constant; plus K18 and K2 if each gains > 0. Predicted 15 + the kept gains; one line in `make_k.py` (`gptoss_scorers` takes one scorer set per effort). If K17's total beats the composite's gpt-oss gain, also K17 per effort (3 uploads). If K14 reads 13 or 12, build and upload K19 | does the composite score its prediction? | build the composite | the board's best |
-| 27 Oct, **done** | **E66-main** (E64's difficulty broadcast to gpt-oss), one upload, only if its official-row gate passes | ≥ 14/21 keeps it: **14/21** (1013026; 1010992 stuck in scoring; LF-37) | `protocols/E66_MAIN_PROTOCOL.md`, `scripts/e66_gate.py`, `make_e66_main.py` | the Main ID: **1013026** |
+| 27 Oct, **done** | **E66-main** (E64's difficulty broadcast to gpt-oss), one upload, only if its official-row gate passes | ≥ 14/21 keeps it: **14/21** (1013026; 1010992 stuck in scoring; LF-37) | `protocols/E66_MAIN_PROTOCOL.md`, `scripts/e66_gate.py`, `make_e66_main.py` | its rule's Main ID, 1013026; **the team named 1010444 on 1 Nov** (§7, item 2; LF-41) |
 | 27 Oct 20:05, **done** | K14–K18 again per case (1014016–1014026) | K14 11, K15–K18 12: LF-33's prediction (LF-40) | — | nothing changes |
-| 28 Oct–1 Nov | No candidate left; the prize pick is the IDs the OpenReview report names | — | — | §7, item 2 |
+| 28 Oct–1 Nov | No candidate left; the prize pick is the IDs the OpenReview report names | — | — | the Main ID: **1010444** (§7, item 2) |
 
 **Instruction 7 is dropped (15 Oct).** It was to run the final ZIP in the evaluation container
 before upload; every Codabench upload already runs in the real container, with real model ids, so
@@ -428,15 +429,16 @@ the board is that test.
      or the submission is desk-rejected.
    - Tick the White-Box Award for E64-based IDs, and include the ablation with vs. without the
      white-box part (`protocols/WHITEBOX_ABLATION_PROTOCOL.md`, `scripts/whitebox_ablation.py`).
-2. **Choose the per-case Main-Track ID** (LF-33 to LF-37). The harness calls `are_robust` once
-   per case, so every K-series ZIP ships as constants (12 on the board). E64-main
-   (`dist/solution-e64-main.zip`, submission 1010444) scored 14/21 and E63-main 13/21. E64 is
+2. **The per-case Main-Track ID: E64-main, submission 1010444 (decided 1 Nov, LF-41).** The
+   harness calls `are_robust` once per case, so every K-series ZIP ships as constants (12 on the
+   board). E64-main (`dist/solution-e64-main.zip`) scored 14/21 and E63-main 13/21. E64 is
    also the only one of the two the White-Box Award accepts (E63 reads token NLL). E66-main (§0,
-   `protocols/E66_MAIN_PROTOCOL.md`) also scored 14/21 (submission 1013026, LF-37), so by its
-   pre-registered rule it replaces 1010444 as the Main ID. Two points for the report's pick:
+   `protocols/E66_MAIN_PROTOCOL.md`) also scored 14/21 (submission 1013026, LF-37), and its
+   pre-registered rule named it the Main ID. The team overrode that rule (the protocol's §8):
    - the board breaks ties by runtime, and 1010444's ingestion took 59.9 s against 1013026's
      122.2 s;
-   - an organizer "no" to loading another model (item 5) still vetoes 1013026;
+   - an organizer "no" to loading another model (item 5) would veto 1013026, and 1010444 loads
+     only the model it scores;
    - the White-Box ablation (LF-38, LF-39) finds the measured white-box effect in E64-main's
      part. E66-main's gpt-oss part ties the constants on the board and the official rows;
    - Codabench now shows 1013026 as "Cancelled" (it keeps its 0.67), while 1010444 and its
@@ -455,8 +457,8 @@ the board is that test.
    generalisation check (LF-31) fails every ranking on these labels, so keeping them changes
    nothing that ships unless the team also rewrites the rule. The decision is mostly about what
    the November report may claim.
-5. **Ask the organizers** (Discord or aimo.interp@gmail.com), before 1 Nov; the second and third
-   matter now, ready to paste:
+5. **Ask the organizers** (Discord or aimo.interp@gmail.com). With 1010444 as the Main ID, only
+   the third still bears on the pick. All three, ready to paste:
    - "In the evaluation image, does `openai/gpt-oss-120b` load in MXFP4 on the one RTX PRO 6000? With
      getting-started's `Dockerfile.competition` (transformers 5.13.0, no `kernels` package),
      transformers dequantizes it to bf16 (about 218 GiB) and runs out of memory. Is `kernels`

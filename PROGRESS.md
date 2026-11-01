@@ -802,3 +802,22 @@ K14 reads the same image as on 15 Oct.**
     (LF-33). gpt-oss still cannot run its own forward pass in MXFP4 offline (LF-21).
 - **Consequence.** Nothing that ships changes. The per-case best stays 14/21 (E64-main, E66-main;
   LF-35, LF-37), and the K-series is closed.
+
+**LF-41. The team names E64-main (1010444) the Main prize ID, overriding E66's pre-registered
+rule.**
+
+- **The decision** (1 Nov, `protocols/E66_MAIN_PROTOCOL.md` §8). §3 of that protocol named 1013026
+  after its 14/21 (LF-37). E64-main also scores 14/21, so no board number separates them. The team
+  overrode the rule on four points:
+  - ties rank by runtime (`COMPETITION.md` §3), and ingestion took 59.9 s against 122.2 s;
+  - E66-main's gpt-oss read-out adds nothing measurable: 0 cases on the board and 1 row of 37 on
+    the official rows (LF-37, LF-38);
+  - E64-main loads only the model it scores and never loads gpt-oss, so an organizer "no" to
+    loading another model cannot reach it;
+  - Codabench shows 1013026 as "Cancelled" (it keeps its 0.67), and 1010444 and its identical
+    re-run 1013643 as "Finished".
+- **What it is not.** It is a decision, not a measurement, and it was made after those reads. The
+  gate (LF-36), the board read (LF-37) and the ablation (LF-38, LF-39) stand.
+- **For the report.** It names 1010444, says the rule was overridden, and reports E66-main's
+  gpt-oss part as a null. In `PLAN.md` §7, item 5, only the two-ID question still bears on the
+  pick.
