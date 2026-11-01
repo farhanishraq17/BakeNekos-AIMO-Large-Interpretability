@@ -63,6 +63,14 @@ def predictions(submission_id: int) -> dict[str, bool] | None:
     return {r["id"]: r["is_robust"] for r in map(json.loads, path.read_text().splitlines())}
 
 
+def run_summary(submission_id: int) -> dict[str, float]:
+    """The harness's own last line for a run: invalid predictions, timeouts and seconds."""
+    log = (B.LOGS / f"{submission_id}_prediction_ingestion_stdout.txt").read_text()
+    invalid, timeouts, seconds = re.findall(
+        r"'invalid_predictions': (\d+), 'timeouts': (\d+),.*'elapsed_s': ([\d.]+)", log)[-1]
+    return dict(invalid=int(invalid), timeouts=int(timeouts), ingestion_s=float(seconds))
+
+
 def board() -> pd.DataFrame:
     """Cases right per arm, and per cell the cases each arm decides differently from NONE."""
     frame = pd.read_csv(B.BOARD).dropna(subset=["score"])
@@ -81,7 +89,7 @@ def board() -> pd.DataFrame:
         right = round(float(upload.score) * B.CASES)
         changed = {c: sum(pred[i] != none[i] for i, cell in cells if cell == c) for c in CELLS} if pred else {}
         rows.append(dict(arm=arm, submission=int(upload.submission_id), right=right,
-                         net_vs_none=right - none_right, **changed))
+                         net_vs_none=right - none_right, **run_summary(int(upload.submission_id)), **changed))
     frame = pd.DataFrame(rows)
     counts = ["right", "net_vs_none", *CELLS]
     frame[counts] = frame[counts].astype("Int64").astype(object).fillna("—")  # an arm not yet uploaded

@@ -470,6 +470,8 @@ From `Response_for_experiments/response_6/`: `forward.py audit` over 30 calibrat
 
 > OutOfMemoryError: CUDA out of memory. Tried to allocate 3.96 GiB. GPU 0 has a total capacity of 94.97 GiB of which 3.40 GiB is free. Including non-PyTorch memor...
 
+Dequantized to bf16 the checkpoint is 217.6 GiB (116,829,156,672 parameters × 2 bytes, `response_6.md`).
+
 M11a (`dist/solution-m11a-constant-gptoss-main.zip`) under `run_local.py` on the validation sample (`run_local.log`):
 
 | coverage | invalid_predictions | accuracy |
@@ -700,14 +702,14 @@ Pre-registered in `protocols/WHITEBOX_ABLATION_PROTOCOL.md` (commit `511dc40`) b
 
 **B, the board** (21 hidden validation cases; outside readings from Codabench, `submission/board.csv` and `submission/logs/`). Per cell, the cases each arm decides differently from NONE:
 
-| arm | submission | right | net_vs_none | Qwen3.5-4B | Skywork-OR1-Math-7B | Olmo-3-7B-Think | DeepSeek-R1-0528-Qwen3-8B | gpt-oss-120b low | gpt-oss-120b medium | gpt-oss-120b high |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| NONE | 991062 | 12 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| WB, E64-main | 1010444 | 14 | 2 | 0 | 1 | 1 | 0 | 0 | 0 | 0 |
-| WB, E66-main | 1013026 | 14 | 2 | 0 | 1 | 1 | 0 | 2 | 0 | 0 |
-| TEXT, E64-main | 1013902 | 12 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 0 |
-| TEXT, E66-main | 1013913 | 9 | -3 | 0 | 0 | 2 | 0 | 3 | 1 | 1 |
-| E63-main (token NLL; reference, not an arm) | 1010405 | 13 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
+| arm | submission | right | net_vs_none | invalid | timeouts | ingestion_s | Qwen3.5-4B | Skywork-OR1-Math-7B | Olmo-3-7B-Think | DeepSeek-R1-0528-Qwen3-8B | gpt-oss-120b low | gpt-oss-120b medium | gpt-oss-120b high |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| NONE | 991062 | 12 | 0 | 0 | 0 | 62.000 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| WB, E64-main | 1010444 | 14 | 2 | 0 | 0 | 59.900 | 0 | 1 | 1 | 0 | 0 | 0 | 0 |
+| WB, E66-main | 1013026 | 14 | 2 | 0 | 0 | 122.200 | 0 | 1 | 1 | 0 | 2 | 0 | 0 |
+| TEXT, E64-main | 1013902 | 12 | 0 | 0 | 0 | 1.900 | 0 | 0 | 2 | 0 | 0 | 0 | 0 |
+| TEXT, E66-main | 1013913 | 9 | -3 | 0 | 0 | 2.400 | 0 | 0 | 2 | 0 | 3 | 1 | 1 |
+| E63-main (token NLL; reference, not an arm) | 1010405 | 13 | 1 | 0 | 0 | 47.500 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
 
 **O, the official rows** (`train-main-v2` at `23791d9b`, 71 labelled rows). Rows right per arm; differences in accuracy and AUCs (minus the signal) with template-bootstrap 95% CIs (2,000 resamples). O-small is the small track's D2, read when it chose E64, so it is not a clean test; O-gptoss was read once, by E66's gate:
 

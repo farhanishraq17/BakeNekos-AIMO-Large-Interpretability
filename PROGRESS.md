@@ -821,3 +821,19 @@ rule.**
 - **For the report.** It names 1010444, says the rule was overridden, and reports E66-main's
   gpt-oss part as a null. In `PLAN.md` §7, item 5, only the two-ID question still bears on the
   pick.
+
+**LF-42. Before the close, the board's top is 1.00 and 21 users are above our 0.67. The organizers say
+the final score is the best of two nominations.**
+
+- **The board** (Codabench leaderboard API, phase 30038, both pages, read 1 Nov 11:30-11:31 UTC, an
+  outside reading; best accuracy per user on the Main task): 1.00, 0.90, 0.86 (two users), 0.81
+  (four), 0.76 and 0.71 (twelve). That is 21 users above our 0.67, and 14 more tie with it. On
+  27 Oct the top was 0.86 and 12 users were above us (LF-37).
+- **`getting-started` issue #6** (organizers, read 1 Nov 11:33 UTC):
+  - the final score is the best of the 2 nominations;
+  - the private set has 30-50 questions;
+  - 160 s is enforced on each call, and a call over it is scored wrong. E64-main's small-model cases
+    took about 6 s on the board (LF-35).
+- **Still open.** They do not say whether the 2 nominations span both tracks (`PLAN.md` §7, item 5).
+  The form takes one or two IDs from either track, so 1010444 needs one of the two slots
+  (`REPORT_MAIN_TRACK.md`).

@@ -38,7 +38,7 @@ the small track's board has our `e27k` at 0.86 (12/14), now #2 among several 0.8
 | **21 Oct 2026** | **GPU runs end.** Chunk 4 accepted without `hmmt-nov-2025:27` (user decision); Responses 3 and 4 final. The labels mostly disagree across cells (LF-30) |
 | **23 Oct 2026** | A short re-run ("run on all gpus"): hmmt-nov-2025:27's last DeepSeek checks and `accept-rec4b` finished; recent chunks 5–6 re-opened and stopped by the user at 21:27 with no accept. Labels: **507 pairs over 96 problems**; G-M1 still fails; G-M3 unchanged (24 Oct) |
 | **27 Oct 2026** | **Freeze**: final method chosen (the Codabench uploads are its container test; Instruction 7 dropped 15 Oct) |
-| 1 Nov 2026, 12:55 UTC | Codabench submissions close |
+| 1 Nov 2026, 11:55 UTC | Codabench submissions close (the phase's `end` in its API, the small track's reading of 31 Oct; this said 12:55 before) |
 | **5 Nov 2026 AoE** | Technical report and open-source code due through OpenReview (the form closes 6 Nov 12:59 UTC). The report names the Codabench IDs that are ranked, at most two, one joint report for both tracks (`COMPETITION.md` §3, read 26 Oct). No Main-Track paper content until the team lifts the rule in `CLAUDE.md` (§7, item 1) |
 | 5–12 Nov 2026 | Reciprocal reviews: each nominated reviewer reviews three reports |
 | 15 Nov 2026 | Award decisions |
@@ -99,7 +99,8 @@ Ten lines of state, for whoever picks this up.
    pipeline on the returned records regenerates every table.
 10. **Next for the team** (freeze 27 Oct, uploads close 1 Nov, the report is due 5 Nov AoE):
     - **the joint OpenReview report includes the Main Track** (decided 27 Oct; §7, item 1):
-      prizes rank only the IDs it names. Every author needs an OpenReview profile first. The
+      prizes rank only the IDs it names. Its Main sections are drafted in
+      `REPORT_MAIN_TRACK.md`. Every author needs an OpenReview profile first. The
       White-Box ablation is done (LF-38, LF-39). E64's read-out beats the constants and text
       length on the small-model rows and on the board, where it scores 14 against 12 and 12.
       E66's gpt-oss read-out ties the constants on both;
@@ -366,7 +367,7 @@ chunks 5–6 on 19 Oct (a re-run on 23 Oct was stopped before any of their accep
 
 ### Submissions: 10 a day, read as cases of 21
 
-**Budget.** 10 uploads a day until 1 Nov 12:55 UTC, 300 in all; whether the day resets at 00:00
+**Budget.** 10 uploads a day until 1 Nov 11:55 UTC, 300 in all; whether the day resets at 00:00
 UTC and whether small-track uploads share the count is still to be checked on Codabench. The board
 shows each team's best upload, so a probe never costs the board position. Every score goes into
 `submission/board.csv`, and `scripts/board_probes.py` turns it into cases (`RESULTS.md`).
@@ -471,7 +472,9 @@ the board is that test.
    whether the one-model-for-all predictor LF-12 suggests is allowed: E66-main reads Qwen for
    gpt-oss's cases, and a "no" vetoes it (its protocol). The harness ran K15–K17 that way in the
    batch era without complaint, and the rules restrict signals, not which cached model gives them.
-   The third decides how many IDs each track gets.
+   The third decides how many IDs each track gets. On `getting-started` issue #6 (read 1 Nov,
+   LF-42) the organizers say the final score is the best of the 2 nominations, but not whether
+   the 2 span both tracks.
 
 ---
 

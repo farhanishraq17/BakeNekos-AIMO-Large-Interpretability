@@ -463,6 +463,9 @@ def budget_audit() -> str:
         error = json.loads(gptoss_path.read_text())["models"]["gptoss-120b"].get("error", "no error entry")
         gptoss = (f"`gptoss-120b` has no timings. Its entry in `run1_gptoss_nosampling.json` is an error "
                   f"(the `totals_s` of 0 there come from that entry and are not times):\n\n> {error[:160]}...")
+        params = re.search(r"([\d,]+) parameters × 2 bytes", (RESPONSES / "response_6.md").read_text(encoding="utf-8"))
+        gptoss += (f"\n\nDequantized to bf16 the checkpoint is {int(params[1].replace(',', '')) * 2 / 2**30:.1f} GiB "
+                   f"({params[1]} parameters × 2 bytes, `response_6.md`).")
     else:
         gptoss = NOT_RETURNED
 

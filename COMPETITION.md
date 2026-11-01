@@ -87,6 +87,10 @@ latest upload, and not a Google Form.
   `user_id`. Both tracks' uploads are on our one account, so **one joint report names one Main ID
   and one Small ID**. Whether two IDs are evaluated in total or per track is not stated (§7 of
   `PLAN.md` asks).
+- **Organizers on `getting-started` issue #6** (read 1 Nov 2026, 11:33 UTC): the final score is the
+  best of the 2 nominations; the private set has 30–50 questions; 160 s is enforced on each call,
+  and a call over it is scored wrong. They do not say whether the 2 span both tracks. Codabench
+  closes at 11:55 UTC, the phase's `end` in its API (the small track's reading, 31 Oct).
 - **No report, no prize consideration.** The report is due **5 Nov 2026 AoE** (the form closes
   6 Nov 12:59 UTC), with the open-source implementation. The main body is at most 5 pages and
   anonymized; an AI Use Statement (after the main text), limitations, references and an appendix
