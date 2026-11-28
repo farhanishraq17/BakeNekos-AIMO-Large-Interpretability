@@ -1,6 +1,6 @@
 """The White-Box ablation: E64-main and E66-main with the hidden-state read-out, without it, and with length.
 
-`protocols/WHITEBOX_ABLATION_PROTOCOL.md` froze the arms before any length was computed. One rule throughout:
+`experiments/whitebox-ablation/WHITEBOX_ABLATION_PROTOCOL.md` froze the arms before any length was computed. One rule throughout:
 robust iff the signal is at or below its cell's quantile over the 36 `train-main-v2` problems.
 
 - WB: E64's read-out, as shipped (E64-main: small models only; E66-main: gpt-oss too, through Qwen);
@@ -169,7 +169,7 @@ def section() -> str:
     r = result()
     return "\n".join([
         HEADING, "",
-        "Pre-registered in `protocols/WHITEBOX_ABLATION_PROTOCOL.md` (commit `511dc40`) before any length was "
+        "Pre-registered in `experiments/whitebox-ablation/WHITEBOX_ABLATION_PROTOCOL.md` (commit `511dc40`) before any length was "
         "computed; it gates nothing. One rule in every arm: robust iff the signal is at or below its cell's quantile "
         "over the 36 `train-main-v2` problems. **WB** is E64's hidden-state read-out as shipped, **NONE** the cell "
         "constants (the rule's fallback), **TEXT** the problem's length in characters with no model loaded.", "",

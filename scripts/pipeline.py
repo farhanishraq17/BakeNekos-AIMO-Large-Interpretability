@@ -1,6 +1,6 @@
 """Request builder, grader and labeller for the Main Track labelling programme (Instructions 1-4).
 
-The GPU work runs on a friend's hardware, driven by `Instructions_for_experiments/`. So every
+The GPU work runs on a friend's hardware, driven by the instructions in `experiments/`. So every
 decision that shapes a number is made here, on CPU, and travels as a file: which problems, the
 exact prompt, every seed, what counts as correct, which variants are accepted, and what the label
 is. The GPU side only turns request files into record files (the runner contract is in

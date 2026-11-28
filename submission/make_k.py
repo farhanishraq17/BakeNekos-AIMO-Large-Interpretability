@@ -1,4 +1,4 @@
-"""K-series: M11a calibrated by the board probes of 13 Oct (PLAN.md §6, LF-24).
+"""K-series: M11a calibrated by the board probes of 13 Oct (LF-24).
 
 Each K ZIP is M11a's source (the small track's `e27k` on the four small models: one forward pass,
 the familiar half robust) with three settings per candidate:

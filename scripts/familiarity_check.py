@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import pipeline as P  # noqa: E402
 
-FEATURES = ROOT / "Response_for_experiments" / "response_5"
+FEATURES = ROOT / "experiments" / "5-forward-features" / "response_5"
 TRAIN = ROOT / "data" / "hf" / "train-main-v2" / "data" / "train-00000-of-00001.parquet"
 # Response 5 extracted gpt-oss once (folder `gptoss-120b`); its bare-text NLL is the same at every effort.
 FEATURE_DIR = {m["hf_id"]: ("gptoss-120b" if k.startswith("gptoss") else k)

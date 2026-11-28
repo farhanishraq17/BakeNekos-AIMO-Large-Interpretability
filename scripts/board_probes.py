@@ -1,4 +1,4 @@
-"""What the Main-Track board probes say (PLAN.md §6, LF-24).
+"""What the Main-Track board probes say (LF-24).
 
 `submission/board.csv` holds every Main-Track upload's score as Codabench showed it: an outside
 reading, entered by hand from the submissions page (times in UTC; the page shows local time). The

@@ -1,6 +1,6 @@
 """E66-main: E64-main, with gpt-oss's cases read by Qwen's E64 difficulty (LF-36).
 
-`protocols/E66_MAIN_PROTOCOL.md` fixed this rule before any number was read. Robustness is a property of
+`experiments/e66-main/E66_MAIN_PROTOCOL.md` fixed this rule before any number was read. Robustness is a property of
 the problem (LF-12), so gpt-oss's problems get the small models' hidden-state read-out. Qwen loads, E64's
 Qwen ridges read the problem's difficulty, and the problem is robust iff that is at or below the cutoff for
 gpt-oss's effort. Each cutoff is the `P_GPTOSS` quantile of Qwen's predicted difficulty over the 36

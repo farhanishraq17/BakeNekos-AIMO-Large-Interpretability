@@ -1,6 +1,6 @@
 """E66-main's gate: does Qwen's E64 difficulty, broadcast to gpt-oss, beat K1's constants on the official rows?
 
-`protocols/E66_MAIN_PROTOCOL.md` was frozen before this script existed. P1 comes first: the vendored E64 table
+`experiments/e66-main/E66_MAIN_PROTOCOL.md` was frozen before this script existed. P1 comes first: the vendored E64 table
 must reproduce the cutoffs the E64 ZIP ships, or no label is read. Then, on the 37 labelled gpt-oss rows of
 `train-main-v2` (revision `23791d9b`):
 
@@ -101,7 +101,7 @@ def section() -> str:
         return f"{HEADING}\n\nNot run: train-main-v2 or the vendored E64 table is absent."
     r = result()
     text = [HEADING, "",
-            "Pre-registered in `protocols/E66_MAIN_PROTOCOL.md` (commit `dbfbc1f`) before this script existed. "
+            "Pre-registered in `experiments/e66-main/E66_MAIN_PROTOCOL.md` (commit `dbfbc1f`) before this script existed. "
             "E66-main reads gpt-oss's problems with Qwen's E64 difficulty, against one cutoff per effort: the "
             "board's robust share in that cell, as a quantile of the 36 `train-main-v2` problems' predicted "
             "difficulty. Labels: the 37 labelled gpt-oss rows of `train-main-v2` at `23791d9b`.", "",

@@ -8,7 +8,7 @@ covers all four small models, Qwen included, and is per-problem, so it suits the
 gpt-oss-120b answers K1's per-effort constants (LF-24) and is never loaded. `small.txt` is dropped.
 
 The source is a byte-identical copy of the small track's `dist/solution-e64-difficulty-small.zip`
-(commit `bb89bdd`; vendor/README.md).
+(commit `bb89bdd`; README.md, "Vendored files").
 
 Run:  python submission/make_e64_main.py   # -> dist/solution-e64-main.zip, then the CPU checks
 """

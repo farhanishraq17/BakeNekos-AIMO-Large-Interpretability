@@ -9,7 +9,7 @@ Both commands load a model the way a submission does (the small track's e27d pol
             entropy and the last-prompt-token hidden state at every layer; for gpt-oss, router
             entropy, top-4 mass and the expert-load distribution per layer.
   audit     load time, forward-pass time per problem in three shapes, and (gpt-oss) k=4
-            sampling at `low`, for the 3600 s budget (PLAN.md M10).
+            sampling at `low`, for the 3600 s budget (M10, LF-21).
 
 Run: python jobs/forward.py features --model-key gptoss-120b --out-dir data/features
      python jobs/forward.py audit --out data/audit.json

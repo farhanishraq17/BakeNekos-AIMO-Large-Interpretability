@@ -5,13 +5,13 @@ can be rebuilt for the report. This one rewrites the whole file each run (no han
 label inventory, the official reference-problem table, the panel item list, the L0 hardware
 probes, and the health of every downloaded L1 panel run (completions, truncation, boxed answers).
 Nothing is graded here: the public tables carry no reference answers.
-The last sections hold the values of the friend's committed responses (`Response_for_experiments/`).
+The last sections hold the values of the friend's committed responses (`experiments/<n>-*/response_<n>/`).
 
 The official files (data/hf: the labels and the aimo-interp mirror), runs/ and data/panel/ live only on
 the team's machine; the GPU side never sees official labels (leakage guard). Run elsewhere, a section
 whose inputs are absent keeps its text from the RESULTS.md being replaced, and the header names it.
 
-Run: python scripts/write_results.py   (with .venv; see CLAUDE.md)
+Run: python scripts/write_results.py   (with .venv; see README.md)
 """
 
 from __future__ import annotations
@@ -28,14 +28,23 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 HF = ROOT / "data" / "hf"
 RUNS = ROOT / "runs"
-OUT = ROOT / "RESULTS.md"
-# What the friend returns (small files only; Instructions_for_experiments/ says what each holds).
-RESPONSES = ROOT / "Response_for_experiments"
+EXP = ROOT / "experiments"
+OUT = EXP / "RESULTS.md"
+# What the friend returns, one folder per GPU experiment (small files only; its instruction_<n>.md
+# says what each holds).
+RESPONSES = {
+    1: EXP / "1-m0-setup-smoke-test" / "response_1",
+    2: EXP / "2-m2-base-phase" / "response_2",
+    3: EXP / "3-m1-rewrites" / "response_3",
+    4: EXP / "4-m2-variants-and-labels" / "response_4",
+    5: EXP / "5-forward-features" / "response_5",
+    6: EXP / "6-m10-budget-audit" / "response_6",
+}
 NOT_RETURNED = "Not returned yet."
 # The small track's E24a key: an answer only where all 8 Skywork samples agreed (model-derived).
 # Copied from that repo's data/official_check/ (built by its datagen/perturb/answer_key.py).
 E24A_KEY = ROOT / "data" / "official_check" / "pool_keyed.parquet"
-# Frozen copies of the small-track files this repo imports; see vendor/README.md.
+# Frozen copies of the small-track files this repo imports; see README.md, "Vendored files".
 SMALL_TRACK = ROOT / "vendor" / "small_track"
 # Official reference rows for the checkpoint each proxy stands in for (aliases in the public table).
 OFFICIAL_ALIAS = {"gpt-oss:20b": "gpt-oss-120b:low", "deepseek-r1:8b": "qwen3-8b:low"}
@@ -205,21 +214,21 @@ def csv_table(path: Path) -> str:
 
 
 def smoke() -> str:
-    tokens = RESPONSES / "response_1" / "max_tokens.json"
+    tokens = RESPONSES[1] / "max_tokens.json"
     final = (table(pd.DataFrame(json.loads(tokens.read_text()).items(), columns=["model_key", "max_tokens"]))
              if tokens.exists() else NOT_RETURNED)
-    return ("## Response 1 (smoke test, G-M0)\n\nFrom `Response_for_experiments/response_1/`: the CSVs are "
+    return ("## Response 1 (smoke test, G-M0)\n\nFrom `experiments/1-m0-setup-smoke-test/response_1/`: the CSVs are "
             "`pipeline.py summary` over the smoke records (the generator row is not a grade) and over the "
             "ceiling re-run; `max_tokens.json` is the final cap per `model_key` after the gate.\n\n"
-            "Smoke test (`smoke_summary.csv`):\n\n" + csv_table(RESPONSES / "response_1/smoke_summary.csv")
+            "Smoke test (`smoke_summary.csv`):\n\n" + csv_table(RESPONSES[1] / "smoke_summary.csv")
             + "\n\nCeiling re-run (`smoke_ceiling_summary.csv`):\n\n"
-            + csv_table(RESPONSES / "response_1/smoke_ceiling_summary.csv")
+            + csv_table(RESPONSES[1] / "smoke_ceiling_summary.csv")
             + "\n\nFinal `max_tokens` (`max_tokens.json`):\n\n" + final)
 
 
 def base_phase() -> str:
     """Response 2: the friend's two summaries, then per-split accuracy and solved counts from the graded rows."""
-    folder = RESPONSES / "response_2"
+    folder = RESPONSES[2]
     graded_path = folder / "base_summary_keyed.graded.parquet"
     if graded_path.exists():
         graded = pd.read_parquet(graded_path).merge(
@@ -241,7 +250,7 @@ def base_phase() -> str:
                     + "\n\nProblems with a key, solved at least once and solved in all 8 samples:\n\n" + table(solved))
     else:
         by_split = NOT_RETURNED
-    return ("## Response 2 (base phase)\n\nFrom `Response_for_experiments/response_2/`: 8 samples of every "
+    return ("## Response 2 (base phase)\n\nFrom `experiments/2-m2-base-phase/response_2/`: 8 samples of every "
             "original problem per cell. Grading is as of the response, before M3 Amendment 2 (14 Oct: the "
             "grader now reads gpt-oss's equation boxes); the friend's next re-grade picks it up.\n\n"
             "Official keys only (`base_summary.csv`):\n\n" + csv_table(folder / "base_summary.csv")
@@ -273,7 +282,7 @@ def grouped(frame: pd.DataFrame) -> pd.Series:
 def panel_programme() -> str:
     """Response 3: generator and panel summaries, G-M1 as of the last accept, and what each group holds."""
     heading = "## Response 3 (generator, panel and G-M1)"
-    folder = RESPONSES / "response_3"
+    folder = RESPONSES[3]
     if not (folder / "graded_panel_variants.parquet").exists():
         return f"{heading}\n\n{NOT_RETURNED}"
     graded = pd.read_parquet(folder / "graded_panel_variants.parquet", columns=[
@@ -288,7 +297,7 @@ def panel_programme() -> str:
     selected = (variants[variants.selected.astype(bool)].groupby(["family", "group"], observed=True).size()
                 .unstack(fill_value=0).reset_index())
     selected.columns = [str(c) for c in selected.columns]
-    return (f"{heading}\n\nFrom `Response_for_experiments/response_3/`. Groups: calibration, the {REC_CHUNKS} recent "
+    return (f"{heading}\n\nFrom `experiments/3-m1-rewrites/response_3/`. Groups: calibration, the {REC_CHUNKS} recent "
             "chunks the panel checks one at a time (`giants.chunk_of`'s rule) and pool; a problem's group "
             "comes from `data/inputs/problems.jsonl`. The last accept is chunk 4's second, `accept-rec4b` (23 Oct), "
             "which includes hmmt-nov-2025:27 once its last DeepSeek checks had run. Recent chunks 5-6, re-opened on "
@@ -311,7 +320,7 @@ def panel_programme() -> str:
             + "\n\nSelected variants per family and group (`variants.parquet`, `selected`):\n\n" + table(selected))
 
 
-# G-M1's bar, pre-registered in PLAN.md (gate table) and instruction_3.md §4 before Step C began.
+# G-M1's bar, pre-registered in instruction_3.md §4 before Step C began.
 SURVIVAL_BAR = 0.90
 
 
@@ -345,7 +354,7 @@ def variant_labels() -> str:
     """Response 4: the variant phase per cell and group, and the labels per group and cell."""
     from pipeline import MIN_FAMILIES  # noqa: PLC0415  (scripts/ is on the path from main())
     heading = "## Response 4 (variant phase and labels)"
-    folder = RESPONSES / "response_4"
+    folder = RESPONSES[4]
     if not (folder / "labels.parquet").exists():
         return f"{heading}\n\n{NOT_RETURNED}"
     graded = pd.read_parquet(folder / "graded_variant_phase.parquet", columns=["model_key", "problem_id"])
@@ -364,7 +373,7 @@ def variant_labels() -> str:
     by_group = labels.groupby("group", observed=True).agg(**counts).reset_index()
     labelled = [str(g) for g in by_group.group[by_group.labelled > 0]]
     by_cell = labels[labels.group.isin(labelled)].groupby("model_key").agg(**counts).reset_index()
-    return (f"{heading}\n\nFrom `Response_for_experiments/response_4/`. Groups with labels: {', '.join(labelled)} "
+    return (f"{heading}\n\nFrom `experiments/4-m2-variants-and-labels/response_4/`. Groups with labels: {', '.join(labelled)} "
             "(the last accept was chunk 4's second, `accept-rec4b`, 23 Oct; chunks 5-6 and the pool have none). "
             "Labels are `label_official_cuts` "
             f"(robust <= 0.10, spurious >= 0.25, in between unlabelled; at least {MIN_FAMILIES} families, "
@@ -380,7 +389,7 @@ def variant_labels() -> str:
 def label_agreement() -> str:
     """Response 4's labels across cells: does LF-12 (every model gives a problem the same label) hold on them?"""
     heading = "## Our labels across cells (LF-12 on Response 4)"
-    path = RESPONSES / "response_4" / "labels.parquet"
+    path = RESPONSES[4] / "labels.parquet"
     if not path.exists():
         return f"{heading}\n\n{NOT_RETURNED}"
     labels = pd.read_parquet(path, columns=["problem_id", "model_key", "split", "label_official_cuts"])
@@ -412,7 +421,7 @@ def label_agreement() -> str:
     for a, b in itertools.combinations(sorted(wide.columns), 2):
         both = wide[[a, b]].dropna()
         pairs.append(dict(cells=f"{a} vs {b}", shared_problems=len(both), agreement=float(both[a].eq(both[b]).mean())))
-    return (f"{heading}\n\nFrom `Response_for_experiments/response_4/labels.parquet`: the labelled pairs "
+    return (f"{heading}\n\nFrom `experiments/4-m2-variants-and-labels/response_4/labels.parquet`: the labelled pairs "
             "(`label_official_cuts`), all from calibration and recent chunks 1-4. LF-12 found all 11 official problems "
             "labelled for two or more models agreeing. Here a problem is unanimous when every cell that labels it "
             "gives the same label.\n\nCoverage per split:\n\n" + table(coverage)
@@ -423,7 +432,7 @@ def label_agreement() -> str:
 def forward_features() -> str:
     """Response 5: the run metadata and the spread of the two scalar features, per model."""
     rows = []
-    for meta_path in sorted((RESPONSES / "response_5").glob("*/meta.json")):
+    for meta_path in sorted(RESPONSES[5].glob("*/meta.json")):
         meta = json.loads(meta_path.read_text())
         index = pd.read_json(meta_path.with_name("index.jsonl.gz"), lines=True)
         row = dict(model_key=meta["model_key"], rows=meta["rows"], index_rows=len(index),
@@ -435,7 +444,7 @@ def forward_features() -> str:
                 row[f"{column}_{stat}"] = fmt.format(getattr(index[column], stat)())
         rows.append(row)
     body = table(pd.DataFrame(rows)) if rows else NOT_RETURNED
-    return ("## Response 5 (forward-pass features)\n\nFrom each `Response_for_experiments/response_5/<model-key>/"
+    return ("## Response 5 (forward-pass features)\n\nFrom each `experiments/5-forward-features/response_5/<model-key>/"
             "meta.json` and `index.jsonl.gz`. `rows` is `meta.json`'s, `index_rows` the lines of "
             "`index.jsonl.gz`; `hidden_shape` is per row, as in `meta.json`. The statistics are over the "
             "index rows (gpt-oss has one row per effort).\n\n" + body)
@@ -443,7 +452,7 @@ def forward_features() -> str:
 
 def budget_audit() -> str:
     """Response 6: the four small models' timings, why gpt-oss has none, and the M11a ZIP's local run."""
-    folder = RESPONSES / "response_6"
+    folder = RESPONSES[6]
     models, totals = [], []
     for name in ("run1_small", "run2_small"):
         path = folder / f"{name}.json"
@@ -463,7 +472,7 @@ def budget_audit() -> str:
         error = json.loads(gptoss_path.read_text())["models"]["gptoss-120b"].get("error", "no error entry")
         gptoss = (f"`gptoss-120b` has no timings. Its entry in `run1_gptoss_nosampling.json` is an error "
                   f"(the `totals_s` of 0 there come from that entry and are not times):\n\n> {error[:160]}...")
-        params = re.search(r"([\d,]+) parameters × 2 bytes", (RESPONSES / "response_6.md").read_text(encoding="utf-8"))
+        params = re.search(r"([\d,]+) parameters × 2 bytes", (RESPONSES[6].parent / "response_6.md").read_text(encoding="utf-8"))
         gptoss += (f"\n\nDequantized to bf16 the checkpoint is {int(params[1].replace(',', '')) * 2 / 2**30:.1f} GiB "
                    f"({params[1]} parameters × 2 bytes, `response_6.md`).")
     else:
@@ -477,7 +486,7 @@ def budget_audit() -> str:
         m11a = table(pd.DataFrame([{k: score[k] for k in ("coverage", "invalid_predictions", "accuracy")}]))
     else:
         m11a = NOT_RETURNED
-    return ("## Response 6 (budget audit, G-M10)\n\nFrom `Response_for_experiments/response_6/`: "
+    return ("## Response 6 (budget audit, G-M10)\n\nFrom `experiments/6-m10-budget-audit/response_6/`: "
             "`forward.py audit` over 30 calibration problems, one card, offline. Two runs of the four small "
             "models:\n\n" + shapes + "\n\n" + gptoss
             + "\n\nM11a (`dist/solution-m11a-constant-gptoss-main.zip`) under `run_local.py` on the "
@@ -552,7 +561,7 @@ def main() -> None:
         else:
             sections.append(fallback() if fallback else f"{prefix}\n\nNot run on this machine: {', '.join(missing)} absent.")
     header = ("# Results: Large Models (Main) Track\n\nGenerated by `scripts/write_results.py`; "
-              "do not hand-edit. Narrative and interpretation live in `PROGRESS.md`.\n")
+              "do not hand-edit. Interpretation: the findings (LF-n) in `README.md`.\n")
     if kept:
         header += ("\nCarried over unchanged from the previous `RESULTS.md`, because their inputs (the official "
                    "files, `runs/`, `data/panel/`, `data/inputs/`) are not on the machine that last ran this: "

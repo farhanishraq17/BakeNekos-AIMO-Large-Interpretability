@@ -1,4 +1,4 @@
-"""M11a: the first Main-Track ZIP (PLAN.md §4.12).
+"""M11a: the first Main-Track ZIP (LF-16).
 
 The Main Track scores five models. Four are the small track's checkpoints, where `e27k` already
 scores 0.86 on that track's leaderboard, so they ship its policy unchanged: load the model being
@@ -29,7 +29,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
-# Frozen copies of the small-track files this repo imports; see vendor/README.md.
+# Frozen copies of the small-track files this repo imports; see README.md, "Vendored files".
 SMALL_TRACK = ROOT / "vendor" / "small_track"
 POLICY = SMALL_TRACK / "submission" / "e27d-familiarity" / "solution.py"
 TOKENIZER_CHECK = SMALL_TRACK / "datagen" / "tokenizer_check.py"

@@ -1,6 +1,6 @@
 """Gate G-M3: do our labels reproduce the official labels of `train-main-v2`?
 
-Computes the gate exactly as `protocols/M3_PROTOCOL.md` pre-registers it ("Frozen decision" as
+Computes the gate exactly as `experiments/m3-label-gate/M3_PROTOCOL.md` pre-registers it ("Frozen decision" as
 amended by "Amendment 1"), from the labels.parquet of `pipeline.py labels` and the pinned official
 parquet. This is the comparison step, the only place the official `is_robust` and `max_drop` are
 read (leakage guard). `section()` returns the report for `RESULTS.md`.
@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pipeline import DERIVED, EVALUATED, INPUTS, MIN_FAMILIES, MODELS, ROOT, TM2, key, markdown, read_jsonl  # noqa: E402
 
 OFFICIAL = ROOT / "data" / "hf" / "train-main-v2" / TM2[2]
-LABELS = (ROOT / "Response_for_experiments" / "response_4" / "labels.parquet", DERIVED / "labels.parquet")
+LABELS = (ROOT / "experiments" / "4-m2-variants-and-labels" / "response_4" / "labels.parquet", DERIVED / "labels.parquet")
 OUT = DERIVED / "m3_gate.json"
 HEADING = "## Gate G-M3 (our labels against `train-main-v2`)"
 
@@ -240,7 +240,7 @@ def render(result: dict) -> str:
                               spearman_ci=ci(p.get("spearman_ci")))
                          for name, p in result["populations"].items()])
     parts = [HEADING, f"`scripts/m3_gate.py` on `{result['labels']}` (sha256 `{result['labels_sha256'][:16]}`), against "
-             f"`train-main-v2` at `{TM2[1][:8]}`, as pre-registered in `protocols/M3_PROTOCOL.md` (frozen decision "
+             f"`train-main-v2` at `{TM2[1][:8]}`, as pre-registered in `experiments/m3-label-gate/M3_PROTOCOL.md` (frozen decision "
              "and Amendment 1). Our label: robust if `max_drop` <= robust_cut, spurious if >= spurious_cut; a row we "
              "leave between the cuts counts as a disagreement in kappa. Bootstraps resample templates, "
              f"{RESAMPLES:,} times, seed {SEED}.",

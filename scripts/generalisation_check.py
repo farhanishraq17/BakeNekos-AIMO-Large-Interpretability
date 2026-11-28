@@ -1,4 +1,4 @@
-"""The generalisation rule's label check (PLAN.md §6, fixed 14 Oct), on Response 4's labels.
+"""The generalisation rule's label check (fixed 14 Oct, LF-31), on Response 4's labels.
 
 A setting ships only if, on the `recent` split (problems the models are unlikely to have seen, like
 the private test set), its ranking's AUC in the shipped direction has a template-bootstrap 95% CI
@@ -30,7 +30,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import familiarity_check as F  # noqa: E402
 import pipeline as P  # noqa: E402
 
-LABELS = ROOT / "Response_for_experiments" / "response_4" / "labels.parquet"
+LABELS = ROOT / "experiments" / "4-m2-variants-and-labels" / "response_4" / "labels.parquet"
 HEADING = "## Generalisation check on our labels (`scripts/generalisation_check.py`)"
 RESAMPLES, SEED = 2000, 20261014  # the rule's freeze date
 SMALL = ["qwen35-4b", "skywork-7b", "olmo3-7b-think", "dsr1-qwen3-8b"]
@@ -120,7 +120,7 @@ def section() -> str:
     if not LABELS.exists() or not (F.FEATURES / "qwen35-4b" / "index.jsonl.gz").exists():
         return f"{HEADING}\n\nNot run: Response 4's labels or Response 5's features are absent."
     pooled, cells = evaluate(*load())
-    return (f"{HEADING}\n\n`PLAN.md` §6's label check: on `recent`, a setting passes if its AUC in the shipped "
+    return (f"{HEADING}\n\nThe generalisation rule's label check: on `recent`, a setting passes if its AUC in the shipped "
             "direction (higher score = called robust) has a template-bootstrap 95% CI lower bound above 0.5, "
             f"pooled over the cells it ranks ({RESAMPLES:,} resamples, seed {SEED}). Labels: Response 4's "
             "`label_official_cuts`, which fail G-M3 (LF-29). Calibration is reported and gates nothing.\n\n"

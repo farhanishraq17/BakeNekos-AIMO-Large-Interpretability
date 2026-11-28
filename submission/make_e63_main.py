@@ -9,7 +9,7 @@ constants from the board probes (low spurious, medium and high robust; LF-24), a
 No cutoff is chosen here, and none from this board.
 
 The source is a frozen copy of the `solution.py` inside the small track's
-`dist/solution-e63-official-quantile-small.zip` (commit `130ad5b`; vendor/README.md), whose ZIP
+`dist/solution-e63-official-quantile-small.zip` (commit `130ad5b`; README.md, "Vendored files"), whose ZIP
 also carries `small.txt`. This one must not.
 
 Run:  python submission/make_e63_main.py   # -> dist/solution-e63-main.zip, then the CPU checks

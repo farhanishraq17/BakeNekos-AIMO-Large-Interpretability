@@ -1,4 +1,4 @@
-"""The 8 Main-Track probes of PLAN.md §6: constant ZIPs that measure the hidden board.
+"""The 8 Main-Track probes (B1, LF-24): constant ZIPs that measure the hidden board.
 
 P0 answers robust in every cell. Each other probe flips one (model, effort) cell to spurious and
 keeps the rest robust. With A a probe's board accuracy over the 21 hidden cases:

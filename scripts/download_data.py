@@ -5,7 +5,7 @@ linked from nowhere (`train-main-v2` was found by listing the org). So enumerate
 trusting a hand-kept list, pin each snapshot's revision, and record what could not be fetched
 (e.g. `problems-public`, which answers 401) in data/MANIFEST.json.
 
-Run: python scripts/download_data.py   (with .venv; see CLAUDE.md)
+Run: python scripts/download_data.py   (with .venv; see README.md)
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from huggingface_hub import HfApi, snapshot_download
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 ORG = "aimo-interp"
-# Known from COMPETITION.md even if the org listing hides them; failures are recorded, not raised.
+# Known from the competition brief even if the org listing hides them; failures are recorded, not raised.
 EXTRA = ["aimo-interp/problems-public"]
 WEBSITE = "https://aimo-interp.github.io/"
 

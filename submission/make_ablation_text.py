@@ -1,6 +1,6 @@
 """The White-Box ablation's text arm: E64-main and E66-main with problem length in place of the read-out.
 
-`protocols/WHITEBOX_ABLATION_PROTOCOL.md` froze this before any length was computed. Every cell keeps its
+`experiments/whitebox-ablation/WHITEBOX_ABLATION_PROTOCOL.md` froze this before any length was computed. Every cell keeps its
 quantile of the 36 `train-main-v2` problems (E64's p_m; E66's p_e for gpt-oss), but the signal is the problem's
 length in characters after whitespace normalisation, longer = harder, so no model is loaded. The two ZIPs are
 measurements for the report, never prize IDs. No label is read here.
