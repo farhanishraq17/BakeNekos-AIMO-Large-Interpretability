@@ -4,7 +4,7 @@ Team BakeNekos's entry to the **Main Track** of the AIMO Interpretability Challe
 scored on [Codabench competition 16180](https://www.codabench.org/competitions/16180/). The Small
 Models Track entry is in
 [BakeNekos-AIMO-Smol-Interpretability](https://github.com/farhanishraq17/BakeNekos-AIMO-Smol-Interpretability);
-one joint technical report covers both tracks.
+one joint paper covers both tracks ([Citation](#citation)).
 
 Findings are cited as **LF-n** ([Findings](#findings)). Every value is in
 [`experiments/RESULTS.md`](experiments/RESULTS.md), which `scripts/write_results.py` generates from
@@ -228,3 +228,16 @@ Do not edit them here.
 ## Licence
 
 MIT; see [`LICENSE`](LICENSE).
+
+## Citation
+
+If you find this work useful, please cite:
+
+```bibtex
+@inproceedings{ishraq2026easy,
+  title     = {Easy to Solve, Hard to Break? {L}abel-Free Prediction of Answer Robustness in Reasoning Models},
+  author    = {Ishraq, Md Farhan and Nahid, Didhiti and Saleh, Nakib and Ishmam, Md Farhan},
+  booktitle = {AIMO Workshop at the 40th Conference on Neural Information Processing Systems (NeurIPS 2026)},
+  year      = {2026}
+}
+```
